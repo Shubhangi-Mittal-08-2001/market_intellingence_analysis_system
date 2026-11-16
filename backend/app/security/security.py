@@ -1,0 +1,242 @@
+# security.py
+import os
+import time
+import requests
+from typing import Dict, Any, Optional
+
+from fastapi import Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
+from jose import jwt, JWTError
+
+from app.config.settings import (
+    auth0_domain as AUTH0_DOMAIN,
+    auth0_audience as API_AUDIENCE,
+    auth0_algorithms as ALGORITHMS,
+    auth_enabled as AUTH_ENABLED,
+)
+
+try:
+    from observability import observe
+except ImportError:
+    def observe():
+        def decorator(func):
+            return func
+        return decorator
+
+##  the security.py file to handle JWT authentication and authorization.
+
+AUTH0_DOMAIN = AUTH0_DOMAIN
+API_AUDIENCE = API_AUDIENCE
+ALGORITHMS = ALGORITHMS
+
+if AUTH_ENABLED and (not AUTH0_DOMAIN or not API_AUDIENCE):
+    raise RuntimeError("AUTH0_DOMAIN and API_AUDIENCE must be set in environment")
+
+JWKS_URL = f"https://{AUTH0_DOMAIN}/.well-known/jwks.json" if AUTH0_DOMAIN else ""
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")  # tokenUrl not used but required by class
+
+# Simple JWKS cache
+_jwks_cache: Dict[str, Any] = {"keys": [], "fetched_at": 0}
+JWKS_CACHE_SECONDS = 60 * 60  # 1 hour
+
+@observe()
+def _fetch_jwks(force: bool = False) -> Dict[str, Any]:
+    """Fetch JWKS from Auth0 with simple caching."""
+    now = time.time()
+    if force or not _jwks_cache["keys"] or (now - _jwks_cache["fetched_at"] > JWKS_CACHE_SECONDS):
+        resp = requests.get(JWKS_URL, timeout=5)
+        resp.raise_for_status()
+        _jwks_cache["keys"] = resp.json().get("keys", [])
+        _jwks_cache["fetched_at"] = now
+    return _jwks_cache
+
+
+def _get_rsa_key(unverified_header: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    jwks = _fetch_jwks()
+    for key in jwks.get("keys", []):
+        if key.get("kid") == unverified_header.get("kid"):
+            return {
+                "kty": key.get("kty"),
+                "kid": key.get("kid"),
+                "use": key.get("use"),
+                "n": key.get("n"),
+                "e": key.get("e"),
+            }
+    return None
+
+
+def validate_token(token: str = Depends(oauth2_scheme)) -> Dict[str, Any]:
+    """
+    FastAPI dependency to validate a JWT from Auth0.
+    Returns the decoded payload (claims) if validation succeeded.
+    Raises HTTPException(401) on failure.
+    """
+    try:
+        unverified_header = jwt.get_unverified_header(token)
+    except JWTError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token header.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    rsa_key = _get_rsa_key(unverified_header)
+    if not rsa_key:
+        # refresh JWKS once and retry (in case key rotated)
+        _fetch_jwks(force=True)
+        rsa_key = _get_rsa_key(unverified_header)
+        if not rsa_key:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Unable to find appropriate key",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
+    try:
+        payload = jwt.decode(
+            token,
+            rsa_key,
+            algorithms=ALGORITHMS,
+            audience=API_AUDIENCE,
+            issuer=f"https://{AUTH0_DOMAIN}/",
+        )
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token expired",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    except jwt.JWTClaimsError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect claims. Check audience and issuer.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Unable to parse authentication token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    payload["_raw_token"] = token
+    return payload
+
+@observe()
+def get_user_email_from_auth0(token: str) -> Optional[str]:
+    """
+    Fetch user email from Auth0's userinfo endpoint using the access token.
+    """
+    try:
+        userinfo_url = f"https://{AUTH0_DOMAIN}/userinfo"
+        headers = {"Authorization": f"Bearer {token}"}
+        response = requests.get(userinfo_url, headers=headers, timeout=5)
+        response.raise_for_status()
+        userinfo = response.json()
+        return userinfo.get("email")
+    except Exception:
+        return None
+
+
+def get_user_role(payload: Dict[str, Any]) -> str:
+    """
+    Extract user role from Auth0 JWT claims.
+    Auth0 stores custom claims with namespace: https://medlearn.local/roles
+    Requires a recognized role claim.
+    
+    Args:
+        payload: Validated JWT payload from validate_token()
+        
+    Returns:
+        User role: 'admin' or 'user'
+    """
+    # Auth0 stores custom claims with namespace to avoid conflicts
+    custom_namespace = os.getenv("AUTH0_CUSTOM_NAMESPACE", "https://medlearn.local")
+    roles_claim = f"{custom_namespace}/roles"
+    
+    # Get roles array from claims (Auth0 typically returns as list)
+    roles = payload.get(roles_claim, [])
+    
+    # Handle case where roles might be a single string instead of list
+    if isinstance(roles, str):
+        roles = [roles]
+    elif not isinstance(roles, (list, tuple, set)):
+        roles = []
+    
+    normalized_roles = {
+        role.strip().lower()
+        for role in roles
+        if isinstance(role, str) and role.strip()
+    }
+    if "admin" in normalized_roles:
+        return "admin"
+    if "user" in normalized_roles:
+        return "user"
+
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Token does not contain a recognized role.",
+    )
+
+
+def require_role(allowed_roles: list[str]):
+    """
+    FastAPI dependency factory that requires user to have one of the specified roles.
+    
+    Usage:
+        @router.post("/admin-only")
+        async def admin_endpoint(role: str = Depends(require_role(["admin"]))):
+            ...
+    
+    Args:
+        allowed_roles: List of allowed role names (e.g., ["admin"])
+        
+    Returns:
+        Dependency function that validates role
+    """
+    if not AUTH_ENABLED:
+        async def _require_role_without_auth() -> str:
+            return "anonymous"
+
+        return _require_role_without_auth
+
+    async def _require_role(
+        payload: Dict[str, Any] = Depends(validate_token),
+    ) -> str:
+        user_role = get_user_role(payload)
+        if user_role not in allowed_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    f"Insufficient permissions. Required roles: "
+                    f"{', '.join(allowed_roles)}. User role: {user_role}"
+                ),
+            )
+        return user_role
+
+    return _require_role
+
+
+if AUTH_ENABLED:
+    async def get_authenticated_user(
+        payload: Dict[str, Any] = Depends(validate_token),
+    ) -> Dict[str, Any]:
+        """Return the authenticated user after token and role validation."""
+        return {
+            "user_id": payload.get("sub", "unknown"),
+            "email": payload.get("email", "unknown"),
+            "role": get_user_role(payload),
+            "iss": payload.get("iss"),
+            "aud": payload.get("aud"),
+        }
+else:
+    async def get_authenticated_user() -> Dict[str, Any]:
+        """Return an anonymous user when authentication is disabled."""
+        return {
+            "user_id": "anonymous",
+            "email": "anonymous",
+            "role": "anonymous",
+            "iss": None,
+            "aud": None,
+        }
