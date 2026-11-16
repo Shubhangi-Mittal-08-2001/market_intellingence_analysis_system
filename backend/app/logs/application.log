@@ -1,0 +1,413 @@
+2026-11-16 17:10:52 | INFO | main | Application startup
+2026-11-16 17:13:08 | DEBUG | logging_verification | DEBUG file logging verification
+2026-11-16 17:13:55 | INFO | app.routes.document | [UPLOAD] Upload initiated by user anonymous: 02_Competitor_Product_Strategy_Overview.pdf
+2026-11-16 17:14:00 | INFO | app.service.document_management.repository | Persisted document in table market_document_uploads: document_id=6a86dae6-d1b0-4eb8-8fb0-6d4e9a434ef5 user_id=anonymous status=processing
+2026-11-16 17:14:00 | DEBUG | app.service.ingestion.recursive_character_chunking | Semantic chunker initialized.
+2026-11-16 17:14:00 | INFO | app.service.ingestion.document_processing | Parsing uploaded document: 02_Competitor_Product_Strategy_Overview.pdf
+2026-11-16 17:14:00 | DEBUG | asyncio | Using proactor: IocpProactor
+2026-11-16 17:14:00 | DEBUG | fsspec.local | open file: C:/Users/PRATHA~1/AppData/Local/Temp/tmp8_6m5xtx.pdf
+2026-11-16 17:14:00 | DEBUG | httpcore.connection | connect_tcp.started host='api.cloud.llamaindex.ai' port=443 local_address=None timeout=2000 socket_options=None
+2026-11-16 17:14:01 | DEBUG | httpcore.connection | connect_tcp.complete return_value=<httpcore._backends.anyio.AnyIOStream object at 0x0000015A26B9E120>
+2026-11-16 17:14:01 | DEBUG | httpcore.connection | start_tls.started ssl_context=<ssl.SSLContext object at 0x0000015A26B8D4F0> server_hostname='api.cloud.llamaindex.ai' timeout=2000
+2026-11-16 17:14:01 | DEBUG | httpcore.connection | start_tls.complete return_value=<httpcore._backends.anyio.AnyIOStream object at 0x0000015A26BAC050>
+2026-11-16 17:14:01 | DEBUG | httpcore.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-16 17:14:01 | DEBUG | httpcore.http11 | send_request_headers.complete
+2026-11-16 17:14:01 | DEBUG | httpcore.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-16 17:14:01 | DEBUG | httpcore.http11 | send_request_body.complete
+2026-11-16 17:14:01 | DEBUG | httpcore.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-16 17:14:02 | DEBUG | httpcore.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Date', b'Mon, 16 Nov 2026 11:44:02 GMT'), (b'Content-Type', b'application/json'), (b'Content-Length', b'103'), (b'Connection', b'keep-alive'), (b'Cache-Control', b'no-cache, no-store'), (b'Content-Security-Policy', b"default-src 'none'; frame-ancestors 'none'; base-uri 'none'"), (b'Expires', b'0'), (b'Permissions-Policy', b'accelerometer=(), autoplay=(), camera=(), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), usb=(), xr-spatial-tracking=()'), (b'Pragma', b'no-cache'), (b'Referrer-Policy', b'no-referrer'), (b'Server', b'uvicorn'), (b'Strict-Transport-Security', b'max-age=63072000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'X-Correlation-Id', b'dd558118-e3cd-4030-bb4c-2bd65b56ab1c'), (b'X-Frame-Options', b'DENY'), (b'X-Permitted-Cross-Domain-Policies', b'none'), (b'X-Session-Id', b'efd14e16-e619-406a-b212-8be61dfd3633')])
+2026-11-16 17:14:02 | DEBUG | httpcore.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-16 17:14:02 | DEBUG | httpcore.http11 | receive_response_body.complete
+2026-11-16 17:14:02 | DEBUG | httpcore.http11 | response_closed.started
+2026-11-16 17:14:02 | DEBUG | httpcore.http11 | response_closed.complete
+2026-11-16 17:14:03 | DEBUG | httpcore.http11 | send_request_headers.started request=<Request [b'GET']>
+2026-11-16 17:14:03 | DEBUG | httpcore.http11 | send_request_headers.complete
+2026-11-16 17:14:03 | DEBUG | httpcore.http11 | send_request_body.started request=<Request [b'GET']>
+2026-11-16 17:14:03 | DEBUG | httpcore.http11 | send_request_body.complete
+2026-11-16 17:14:03 | DEBUG | httpcore.http11 | receive_response_headers.started request=<Request [b'GET']>
+2026-11-16 17:14:03 | DEBUG | httpcore.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Date', b'Mon, 16 Nov 2026 11:44:03 GMT'), (b'Content-Type', b'application/json'), (b'Content-Length', b'64'), (b'Connection', b'keep-alive'), (b'Cache-Control', b'no-cache, no-store'), (b'Content-Security-Policy', b"default-src 'none'; frame-ancestors 'none'; base-uri 'none'"), (b'Expires', b'0'), (b'Permissions-Policy', b'accelerometer=(), autoplay=(), camera=(), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), usb=(), xr-spatial-tracking=()'), (b'Pragma', b'no-cache'), (b'Referrer-Policy', b'no-referrer'), (b'Server', b'uvicorn'), (b'Strict-Transport-Security', b'max-age=63072000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'X-Correlation-Id', b'4d1db45a-acfe-4686-9e1f-fff59f7153cc'), (b'X-Frame-Options', b'DENY'), (b'X-Permitted-Cross-Domain-Policies', b'none'), (b'X-Session-Id', b'd1b026ff-c727-419c-998e-a993dea71d8a')])
+2026-11-16 17:14:03 | DEBUG | httpcore.http11 | receive_response_body.started request=<Request [b'GET']>
+2026-11-16 17:14:03 | DEBUG | httpcore.http11 | receive_response_body.complete
+2026-11-16 17:14:03 | DEBUG | httpcore.http11 | response_closed.started
+2026-11-16 17:14:03 | DEBUG | httpcore.http11 | response_closed.complete
+2026-11-16 17:14:03 | DEBUG | httpcore.http11 | send_request_headers.started request=<Request [b'GET']>
+2026-11-16 17:14:03 | DEBUG | httpcore.http11 | send_request_headers.complete
+2026-11-16 17:14:03 | DEBUG | httpcore.http11 | send_request_body.started request=<Request [b'GET']>
+2026-11-16 17:14:03 | DEBUG | httpcore.http11 | send_request_body.complete
+2026-11-16 17:14:03 | DEBUG | httpcore.http11 | receive_response_headers.started request=<Request [b'GET']>
+2026-11-16 17:14:03 | DEBUG | httpcore.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Date', b'Mon, 16 Nov 2026 11:44:04 GMT'), (b'Content-Type', b'application/json'), (b'Content-Length', b'6108'), (b'Connection', b'keep-alive'), (b'Cache-Control', b'no-cache, no-store'), (b'Content-Security-Policy', b"default-src 'none'; frame-ancestors 'none'; base-uri 'none'"), (b'Expires', b'0'), (b'Permissions-Policy', b'accelerometer=(), autoplay=(), camera=(), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), usb=(), xr-spatial-tracking=()'), (b'Pragma', b'no-cache'), (b'Referrer-Policy', b'no-referrer'), (b'Server', b'uvicorn'), (b'Strict-Transport-Security', b'max-age=63072000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'X-Correlation-Id', b'9b1cc00c-6cb3-4928-ab21-0a11c0632ed5'), (b'X-Frame-Options', b'DENY'), (b'X-Permitted-Cross-Domain-Policies', b'none'), (b'X-Session-Id', b'e050685f-6b91-42e1-a4fb-1c3184ef4ac6')])
+2026-11-16 17:14:03 | DEBUG | httpcore.http11 | receive_response_body.started request=<Request [b'GET']>
+2026-11-16 17:14:03 | DEBUG | httpcore.http11 | receive_response_body.complete
+2026-11-16 17:14:03 | DEBUG | httpcore.http11 | response_closed.started
+2026-11-16 17:14:03 | DEBUG | httpcore.http11 | response_closed.complete
+2026-11-16 17:14:03 | DEBUG | app.service.ingestion.table_extraction | Searching parsed document for Markdown tables.
+2026-11-16 17:14:03 | DEBUG | app.service.ingestion.table_extraction | Scanning 3022 characters for Markdown table delimiters.
+2026-11-16 17:14:03 | DEBUG | app.service.ingestion.table_extraction | Found Markdown table on lines 15-20 (659 characters).
+2026-11-16 17:14:03 | DEBUG | app.service.ingestion.table_extraction | Extracted 1 Markdown table(s) from parsed document.
+2026-11-16 17:14:03 | DEBUG | app.service.ingestion.recursive_character_chunking | Chunking 2365 characters of document text.
+2026-11-16 17:14:03 | DEBUG | app.service.ingestion.recursive_character_chunking | Split text into 3 chunks
+2026-11-16 17:14:03 | INFO | app.service.ingestion.recursive_character_chunking | Created 3 recursive-character chunk(s) for page 1.
+2026-11-16 17:14:03 | DEBUG | app.service.ingestion.table_processing | Creating summary nodes for 1 extracted table(s).
+2026-11-16 17:14:03 | DEBUG | app.service.ingestion.table_processing | Summarizing table 1 of 1.
+2026-11-16 17:14:03 | DEBUG | app.service.ingestion.table_processing | Requesting summary for Markdown table (659 characters).
+2026-11-16 17:14:04 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-16 17:14:04 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-16 17:14:04 | DEBUG | httpcore2.connection | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=5.0 socket_options=None
+2026-11-16 17:14:04 | DEBUG | httpcore2.connection | connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000015A26B9C1A0>
+2026-11-16 17:14:04 | DEBUG | httpcore2.connection | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x0000015A09CF31B0> server_hostname='shubhangichatassistant.openai.azure.com' timeout=5.0
+2026-11-16 17:14:04 | DEBUG | httpcore2.connection | start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000015A26AF2FD0>
+2026-11-16 17:14:04 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-16 17:14:04 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-16 17:14:04 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-16 17:14:04 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-16 17:14:04 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-16 17:14:05 | DEBUG | urllib3.connectionpool | Starting new HTTPS connection (1): cloud.langfuse.com:443
+2026-11-16 17:14:07 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'1901'), (b'Content-Type', b'application/json'), (b'Date', b'Mon, 16 Nov 2026 11:44:05 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261104122734-f434841f'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'249837'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'b751f2f7-b50d-4d4b-97cc-90de50c3fdc1'), (b'apim-request-id', b'40dce26c-8023-47f0-8e64-47040907ad5c'), (b'x-http2-stream-id', b'993'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-16 17:14:07 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-16 17:14:07 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-16 17:14:07 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-16 17:14:07 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-16 17:14:07 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-16 17:14:07 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-16 17:14:07 | DEBUG | openai._base_client | request_id: b751f2f7-b50d-4d4b-97cc-90de50c3fdc1
+2026-11-16 17:14:07 | DEBUG | app.service.ingestion.table_processing | Generated table summary (391 characters).
+2026-11-16 17:14:07 | DEBUG | app.service.ingestion.table_processing | Created 1 table-summary node(s).
+2026-11-16 17:14:07 | DEBUG | app.service.ingestion.table_extraction | Searching parsed document for Markdown tables.
+2026-11-16 17:14:07 | DEBUG | app.service.ingestion.table_extraction | Scanning 2785 characters for Markdown table delimiters.
+2026-11-16 17:14:07 | DEBUG | app.service.ingestion.table_extraction | Found Markdown table on lines 18-25 (639 characters).
+2026-11-16 17:14:07 | DEBUG | app.service.ingestion.table_extraction | Found Markdown table on lines 42-46 (729 characters).
+2026-11-16 17:14:07 | DEBUG | app.service.ingestion.table_extraction | Extracted 2 Markdown table(s) from parsed document.
+2026-11-16 17:14:07 | DEBUG | app.service.ingestion.recursive_character_chunking | Chunking 1421 characters of document text.
+2026-11-16 17:14:07 | DEBUG | app.service.ingestion.recursive_character_chunking | Split text into 2 chunks
+2026-11-16 17:14:07 | INFO | app.service.ingestion.recursive_character_chunking | Created 2 recursive-character chunk(s) for page 2.
+2026-11-16 17:14:07 | DEBUG | app.service.ingestion.table_processing | Creating summary nodes for 1 extracted table(s).
+2026-11-16 17:14:07 | DEBUG | app.service.ingestion.table_processing | Summarizing table 1 of 1.
+2026-11-16 17:14:07 | DEBUG | app.service.ingestion.table_processing | Requesting summary for Markdown table (639 characters).
+2026-11-16 17:14:07 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-16 17:14:07 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-16 17:14:07 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-16 17:14:07 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-16 17:14:07 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-16 17:14:07 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-16 17:14:07 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-16 17:14:09 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-16 17:14:13 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'2124'), (b'Content-Type', b'application/json'), (b'Date', b'Mon, 16 Nov 2026 11:44:07 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261108060646-d3411749'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'249826'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'1d54c116-c3dc-4b46-a0e4-280c5223161d'), (b'apim-request-id', b'74e1514f-5db8-4eaa-8d69-58f25b9a78bb'), (b'x-http2-stream-id', b'901'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-16 17:14:13 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-16 17:14:13 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-16 17:14:13 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-16 17:14:13 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-16 17:14:13 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-16 17:14:13 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-16 17:14:13 | DEBUG | openai._base_client | request_id: 1d54c116-c3dc-4b46-a0e4-280c5223161d
+2026-11-16 17:14:13 | DEBUG | app.service.ingestion.table_processing | Generated table summary (614 characters).
+2026-11-16 17:14:13 | DEBUG | app.service.ingestion.table_processing | Created 1 table-summary node(s).
+2026-11-16 17:14:13 | DEBUG | app.service.ingestion.table_processing | Creating summary nodes for 1 extracted table(s).
+2026-11-16 17:14:13 | DEBUG | app.service.ingestion.table_processing | Summarizing table 1 of 1.
+2026-11-16 17:14:13 | DEBUG | app.service.ingestion.table_processing | Requesting summary for Markdown table (729 characters).
+2026-11-16 17:14:13 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-16 17:14:13 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-16 17:14:13 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-16 17:14:13 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-16 17:14:13 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-16 17:14:13 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-16 17:14:13 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-16 17:14:14 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-16 17:14:16 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'1930'), (b'Content-Type', b'application/json'), (b'Date', b'Mon, 16 Nov 2026 11:44:13 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261107070452-dbf584d7'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'249870'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'a4ce1eed-a6d4-4879-852d-497c432d8263'), (b'apim-request-id', b'8344ab72-03b6-401c-a30f-9f9bc1cb7558'), (b'x-http2-stream-id', b'747'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-16 17:14:16 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-16 17:14:16 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-16 17:14:16 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-16 17:14:16 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-16 17:14:16 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-16 17:14:16 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-16 17:14:16 | DEBUG | openai._base_client | request_id: a4ce1eed-a6d4-4879-852d-497c432d8263
+2026-11-16 17:14:16 | DEBUG | app.service.ingestion.table_processing | Generated table summary (416 characters).
+2026-11-16 17:14:16 | DEBUG | app.service.ingestion.table_processing | Created 1 table-summary node(s).
+2026-11-16 17:14:16 | DEBUG | app.service.ingestion.image_extraction | Extracting images from PDF: C:\Users\PRATHA~1\AppData\Local\Temp\tmp8_6m5xtx.pdf
+2026-11-16 17:14:16 | DEBUG | app.service.ingestion.image_extraction | Processing page 1/2
+2026-11-16 17:14:16 | DEBUG | app.service.ingestion.image_extraction | No images found on page 1
+2026-11-16 17:14:16 | DEBUG | app.service.ingestion.image_extraction | Processing page 2/2
+2026-11-16 17:14:16 | DEBUG | app.service.ingestion.image_extraction | No images found on page 2
+2026-11-16 17:14:16 | INFO | app.service.ingestion.image_extraction | No images found in the PDF
+2026-11-16 17:14:16 | DEBUG | app.service.ingestion.image_extraction | PDF document closed
+2026-11-16 17:14:16 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-16 17:14:16 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-16 17:14:16 | DEBUG | httpcore2.connection | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=5.0 socket_options=None
+2026-11-16 17:14:16 | DEBUG | httpcore2.connection | connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000015A26C5C2D0>
+2026-11-16 17:14:16 | DEBUG | httpcore2.connection | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x0000015A26C474D0> server_hostname='shubhangichatassistant.openai.azure.com' timeout=5.0
+2026-11-16 17:14:17 | DEBUG | httpcore2.connection | start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000015A26CA8050>
+2026-11-16 17:14:17 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-16 17:14:17 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-16 17:14:17 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-16 17:14:17 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-16 17:14:17 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-16 17:14:17 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'66030'), (b'Content-Type', b'application/json'), (b'Date', b'Mon, 16 Nov 2026 11:44:17 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'apim-request-id', b'c7fdacaa-9617-4be3-a75e-e5f1550ade02'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2'), (b'x-ratelimit-remaining-tokens', b'147921'), (b'x-ratelimit-limit-tokens', b'150000'), (b'azureml-model-session', b'd20261112031329-2a6cb30f'), (b'x-ms-served-model', b'text-embedding-3-small-1'), (b'x-request-id', b'c7f499ee-107f-49eb-940a-2f17be1126d8'), (b'x-http2-stream-id', b'381'), (b'x-ms-deployment-name', b'text-embedding-3-small')])
+2026-11-16 17:14:17 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/text-embedding-3-small/embeddings?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-16 17:14:17 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-16 17:14:18 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-16 17:14:18 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-16 17:14:18 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-16 17:14:18 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-16 17:14:18 | DEBUG | openai._base_client | request_id: c7f499ee-107f-49eb-940a-2f17be1126d8
+2026-11-16 17:14:19 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-16 17:14:26 | INFO | app.service.ingestion.document_processing | Processed and saved 8 node(s) for 02_Competitor_Product_Strategy_Overview.pdf
+2026-11-16 17:14:27 | INFO | app.service.document_management.repository | Updated document in table market_document_uploads: document_id=6a86dae6-d1b0-4eb8-8fb0-6d4e9a434ef5 status=processed
+2026-11-16 17:14:27 | DEBUG | app.routes.document | [UPLOAD] Cleaned up temporary file: C:\Users\PRATHA~1\AppData\Local\Temp\tmp8_6m5xtx.pdf
+2026-11-16 17:14:29 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-16 17:21:36 | INFO | main | Application shutdown
+2026-11-16 17:21:43 | INFO | main | Application startup
+2026-11-16 17:22:04 | INFO | main | Application shutdown
+2026-11-16 17:22:10 | INFO | main | Application startup
+2026-11-16 17:23:14 | INFO | app.routes.document | [UPLOAD] Upload initiated by user anonymous: 01_Industry_Market_Landscape_Report.pdf
+2026-11-16 17:23:19 | INFO | app.service.document_management.repository | Persisted document in table market_document_uploads: document_id=138723f0-e77d-49be-8cfe-c35e8cde0e5b user_id=anonymous status=processing
+2026-11-16 17:23:19 | DEBUG | app.service.ingestion.recursive_character_chunking | Semantic chunker initialized.
+2026-11-16 17:23:19 | INFO | app.service.ingestion.document_processing | Parsing uploaded document: 01_Industry_Market_Landscape_Report.pdf
+2026-11-16 17:23:19 | DEBUG | asyncio | Using proactor: IocpProactor
+2026-11-16 17:23:19 | DEBUG | fsspec.local | open file: C:/Users/PRATHA~1/AppData/Local/Temp/tmpdbv12wlj.pdf
+2026-11-16 17:23:19 | DEBUG | httpcore.connection | connect_tcp.started host='api.cloud.llamaindex.ai' port=443 local_address=None timeout=2000 socket_options=None
+2026-11-16 17:23:20 | DEBUG | httpcore.connection | connect_tcp.complete return_value=<httpcore._backends.anyio.AnyIOStream object at 0x000002FB112CDFD0>
+2026-11-16 17:23:20 | DEBUG | httpcore.connection | start_tls.started ssl_context=<ssl.SSLContext object at 0x000002FB112BD6D0> server_hostname='api.cloud.llamaindex.ai' timeout=2000
+2026-11-16 17:23:20 | DEBUG | httpcore.connection | start_tls.complete return_value=<httpcore._backends.anyio.AnyIOStream object at 0x000002FB112DC050>
+2026-11-16 17:23:20 | DEBUG | httpcore.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-16 17:23:20 | DEBUG | httpcore.http11 | send_request_headers.complete
+2026-11-16 17:23:20 | DEBUG | httpcore.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-16 17:23:20 | DEBUG | httpcore.http11 | send_request_body.complete
+2026-11-16 17:23:20 | DEBUG | httpcore.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-16 17:23:21 | DEBUG | httpcore.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Date', b'Mon, 16 Nov 2026 11:53:21 GMT'), (b'Content-Type', b'application/json'), (b'Content-Length', b'103'), (b'Connection', b'keep-alive'), (b'Cache-Control', b'no-cache, no-store'), (b'Content-Security-Policy', b"default-src 'none'; frame-ancestors 'none'; base-uri 'none'"), (b'Expires', b'0'), (b'Permissions-Policy', b'accelerometer=(), autoplay=(), camera=(), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), usb=(), xr-spatial-tracking=()'), (b'Pragma', b'no-cache'), (b'Referrer-Policy', b'no-referrer'), (b'Server', b'uvicorn'), (b'Strict-Transport-Security', b'max-age=63072000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'X-Correlation-Id', b'0ddc53aa-7e7b-46e2-828b-68a8798cab89'), (b'X-Frame-Options', b'DENY'), (b'X-Permitted-Cross-Domain-Policies', b'none'), (b'X-Session-Id', b'd8d3c689-2e4a-4b6e-a23c-b07608d53cdb')])
+2026-11-16 17:23:21 | DEBUG | httpcore.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-16 17:23:21 | DEBUG | httpcore.http11 | receive_response_body.complete
+2026-11-16 17:23:21 | DEBUG | httpcore.http11 | response_closed.started
+2026-11-16 17:23:21 | DEBUG | httpcore.http11 | response_closed.complete
+2026-11-16 17:23:22 | DEBUG | httpcore.http11 | send_request_headers.started request=<Request [b'GET']>
+2026-11-16 17:23:22 | DEBUG | httpcore.http11 | send_request_headers.complete
+2026-11-16 17:23:22 | DEBUG | httpcore.http11 | send_request_body.started request=<Request [b'GET']>
+2026-11-16 17:23:22 | DEBUG | httpcore.http11 | send_request_body.complete
+2026-11-16 17:23:22 | DEBUG | httpcore.http11 | receive_response_headers.started request=<Request [b'GET']>
+2026-11-16 17:23:22 | DEBUG | httpcore.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Date', b'Mon, 16 Nov 2026 11:53:22 GMT'), (b'Content-Type', b'application/json'), (b'Content-Length', b'64'), (b'Connection', b'keep-alive'), (b'Cache-Control', b'no-cache, no-store'), (b'Content-Security-Policy', b"default-src 'none'; frame-ancestors 'none'; base-uri 'none'"), (b'Expires', b'0'), (b'Permissions-Policy', b'accelerometer=(), autoplay=(), camera=(), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), usb=(), xr-spatial-tracking=()'), (b'Pragma', b'no-cache'), (b'Referrer-Policy', b'no-referrer'), (b'Server', b'uvicorn'), (b'Strict-Transport-Security', b'max-age=63072000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'X-Correlation-Id', b'e3a6ef25-9ab6-4505-8348-1cf3500687a9'), (b'X-Frame-Options', b'DENY'), (b'X-Permitted-Cross-Domain-Policies', b'none'), (b'X-Session-Id', b'614abddf-36fa-4c9d-b5f4-194aa5d65756')])
+2026-11-16 17:23:22 | DEBUG | httpcore.http11 | receive_response_body.started request=<Request [b'GET']>
+2026-11-16 17:23:22 | DEBUG | httpcore.http11 | receive_response_body.complete
+2026-11-16 17:23:22 | DEBUG | httpcore.http11 | response_closed.started
+2026-11-16 17:23:22 | DEBUG | httpcore.http11 | response_closed.complete
+2026-11-16 17:23:24 | DEBUG | urllib3.connectionpool | Starting new HTTPS connection (1): cloud.langfuse.com:443
+2026-11-16 17:23:24 | DEBUG | httpcore.http11 | send_request_headers.started request=<Request [b'GET']>
+2026-11-16 17:23:24 | DEBUG | httpcore.http11 | send_request_headers.complete
+2026-11-16 17:23:24 | DEBUG | httpcore.http11 | send_request_body.started request=<Request [b'GET']>
+2026-11-16 17:23:24 | DEBUG | httpcore.http11 | send_request_body.complete
+2026-11-16 17:23:24 | DEBUG | httpcore.http11 | receive_response_headers.started request=<Request [b'GET']>
+2026-11-16 17:23:24 | DEBUG | httpcore.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Date', b'Mon, 16 Nov 2026 11:53:24 GMT'), (b'Content-Type', b'application/json'), (b'Content-Length', b'64'), (b'Connection', b'keep-alive'), (b'Cache-Control', b'no-cache, no-store'), (b'Content-Security-Policy', b"default-src 'none'; frame-ancestors 'none'; base-uri 'none'"), (b'Expires', b'0'), (b'Permissions-Policy', b'accelerometer=(), autoplay=(), camera=(), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), usb=(), xr-spatial-tracking=()'), (b'Pragma', b'no-cache'), (b'Referrer-Policy', b'no-referrer'), (b'Server', b'uvicorn'), (b'Strict-Transport-Security', b'max-age=63072000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'X-Correlation-Id', b'fc495fae-3fb8-4e66-be68-b0bfb00174a3'), (b'X-Frame-Options', b'DENY'), (b'X-Permitted-Cross-Domain-Policies', b'none'), (b'X-Session-Id', b'63297aae-5588-4417-943e-373fda3ab6e3')])
+2026-11-16 17:23:24 | DEBUG | httpcore.http11 | receive_response_body.started request=<Request [b'GET']>
+2026-11-16 17:23:24 | DEBUG | httpcore.http11 | receive_response_body.complete
+2026-11-16 17:23:24 | DEBUG | httpcore.http11 | response_closed.started
+2026-11-16 17:23:24 | DEBUG | httpcore.http11 | response_closed.complete
+2026-11-16 17:23:24 | DEBUG | httpcore.http11 | send_request_headers.started request=<Request [b'GET']>
+2026-11-16 17:23:24 | DEBUG | httpcore.http11 | send_request_headers.complete
+2026-11-16 17:23:24 | DEBUG | httpcore.http11 | send_request_body.started request=<Request [b'GET']>
+2026-11-16 17:23:24 | DEBUG | httpcore.http11 | send_request_body.complete
+2026-11-16 17:23:24 | DEBUG | httpcore.http11 | receive_response_headers.started request=<Request [b'GET']>
+2026-11-16 17:23:24 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-16 17:23:25 | DEBUG | httpcore.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Date', b'Mon, 16 Nov 2026 11:53:25 GMT'), (b'Content-Type', b'application/json'), (b'Content-Length', b'7084'), (b'Connection', b'keep-alive'), (b'Cache-Control', b'no-cache, no-store'), (b'Content-Security-Policy', b"default-src 'none'; frame-ancestors 'none'; base-uri 'none'"), (b'Expires', b'0'), (b'Permissions-Policy', b'accelerometer=(), autoplay=(), camera=(), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), usb=(), xr-spatial-tracking=()'), (b'Pragma', b'no-cache'), (b'Referrer-Policy', b'no-referrer'), (b'Server', b'uvicorn'), (b'Strict-Transport-Security', b'max-age=63072000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'X-Correlation-Id', b'f63cdc74-78a4-4307-9fae-4d69d4a1b03e'), (b'X-Frame-Options', b'DENY'), (b'X-Permitted-Cross-Domain-Policies', b'none'), (b'X-Session-Id', b'a0c21b9a-719f-43b8-9a5b-e5a420c21a7e')])
+2026-11-16 17:23:25 | DEBUG | httpcore.http11 | receive_response_body.started request=<Request [b'GET']>
+2026-11-16 17:23:25 | DEBUG | httpcore.http11 | receive_response_body.complete
+2026-11-16 17:23:25 | DEBUG | httpcore.http11 | response_closed.started
+2026-11-16 17:23:25 | DEBUG | httpcore.http11 | response_closed.complete
+2026-11-16 17:23:25 | DEBUG | app.service.ingestion.table_extraction | Searching parsed document for Markdown tables.
+2026-11-16 17:23:25 | DEBUG | app.service.ingestion.table_extraction | Scanning 3159 characters for Markdown table delimiters.
+2026-11-16 17:23:25 | DEBUG | app.service.ingestion.table_extraction | Found Markdown table on lines 12-17 (659 characters).
+2026-11-16 17:23:25 | DEBUG | app.service.ingestion.table_extraction | Found Markdown table on lines 32-37 (593 characters).
+2026-11-16 17:23:25 | DEBUG | app.service.ingestion.table_extraction | Found Markdown table on lines 44-46 (329 characters).
+2026-11-16 17:23:25 | DEBUG | app.service.ingestion.table_extraction | Extracted 3 Markdown table(s) from parsed document.
+2026-11-16 17:23:25 | DEBUG | app.service.ingestion.recursive_character_chunking | Chunking 1584 characters of document text.
+2026-11-16 17:23:25 | DEBUG | app.service.ingestion.recursive_character_chunking | Split text into 2 chunks
+2026-11-16 17:23:25 | INFO | app.service.ingestion.recursive_character_chunking | Created 2 recursive-character chunk(s) for page 1.
+2026-11-16 17:23:25 | DEBUG | app.service.ingestion.table_processing | Creating summary nodes for 1 extracted table(s).
+2026-11-16 17:23:25 | DEBUG | app.service.ingestion.table_processing | Summarizing table 1 of 1.
+2026-11-16 17:23:25 | DEBUG | app.service.ingestion.table_processing | Requesting summary for Markdown table (659 characters).
+2026-11-16 17:23:25 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-16 17:23:25 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-16 17:23:25 | DEBUG | httpcore2.connection | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=5.0 socket_options=None
+2026-11-16 17:23:25 | DEBUG | httpcore2.connection | connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x000002FB112CCC20>
+2026-11-16 17:23:25 | DEBUG | httpcore2.connection | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x000002FB74302530> server_hostname='shubhangichatassistant.openai.azure.com' timeout=5.0
+2026-11-16 17:23:26 | DEBUG | httpcore2.connection | start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x000002FB112239D0>
+2026-11-16 17:23:26 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-16 17:23:26 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-16 17:23:26 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-16 17:23:26 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-16 17:23:26 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-16 17:23:29 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-16 17:23:30 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'1932'), (b'Content-Type', b'application/json'), (b'Date', b'Mon, 16 Nov 2026 11:53:26 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261106080815-4f1fa49c'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'249811'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'df84eb7c-c727-421d-85cf-652f9e2958e2'), (b'apim-request-id', b'4a89d595-712e-47dc-a1c1-8de9d3fe1aaf'), (b'x-http2-stream-id', b'803'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-16 17:23:30 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-16 17:23:30 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-16 17:23:30 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-16 17:23:30 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-16 17:23:30 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-16 17:23:30 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-16 17:23:30 | DEBUG | openai._base_client | request_id: df84eb7c-c727-421d-85cf-652f9e2958e2
+2026-11-16 17:23:30 | DEBUG | app.service.ingestion.table_processing | Generated table summary (420 characters).
+2026-11-16 17:23:30 | DEBUG | app.service.ingestion.table_processing | Created 1 table-summary node(s).
+2026-11-16 17:23:30 | DEBUG | app.service.ingestion.table_processing | Creating summary nodes for 1 extracted table(s).
+2026-11-16 17:23:30 | DEBUG | app.service.ingestion.table_processing | Summarizing table 1 of 1.
+2026-11-16 17:23:30 | DEBUG | app.service.ingestion.table_processing | Requesting summary for Markdown table (593 characters).
+2026-11-16 17:23:30 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-16 17:23:30 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-16 17:23:30 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-16 17:23:30 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-16 17:23:30 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-16 17:23:30 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-16 17:23:30 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-16 17:23:35 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-16 17:23:35 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'2129'), (b'Content-Type', b'application/json'), (b'Date', b'Mon, 16 Nov 2026 11:53:29 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261108102530-8916a386'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'249817'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'2b7ee2f0-dce9-4229-9474-491e000ac84a'), (b'apim-request-id', b'01e4b58d-4a52-4655-b699-50ebe40f2043'), (b'x-http2-stream-id', b'807'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-16 17:23:35 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-16 17:23:35 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-16 17:23:35 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-16 17:23:35 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-16 17:23:35 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-16 17:23:35 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-16 17:23:35 | DEBUG | openai._base_client | request_id: 2b7ee2f0-dce9-4229-9474-491e000ac84a
+2026-11-16 17:23:35 | DEBUG | app.service.ingestion.table_processing | Generated table summary (593 characters).
+2026-11-16 17:23:35 | DEBUG | app.service.ingestion.table_processing | Created 1 table-summary node(s).
+2026-11-16 17:23:35 | DEBUG | app.service.ingestion.table_processing | Creating summary nodes for 1 extracted table(s).
+2026-11-16 17:23:35 | DEBUG | app.service.ingestion.table_processing | Summarizing table 1 of 1.
+2026-11-16 17:23:35 | DEBUG | app.service.ingestion.table_processing | Requesting summary for Markdown table (329 characters).
+2026-11-16 17:23:35 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-16 17:23:35 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-16 17:23:35 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-16 17:23:35 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-16 17:23:35 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-16 17:23:35 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-16 17:23:35 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-16 17:23:38 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'1670'), (b'Content-Type', b'application/json'), (b'Date', b'Mon, 16 Nov 2026 11:53:35 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261107070452-dbf584d7'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'249903'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'f2cbd5cb-0cc7-40b1-b12c-692282f39fa7'), (b'apim-request-id', b'292709e6-0c7d-48b1-ae20-e61b4a6ad884'), (b'x-http2-stream-id', b'725'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-16 17:23:38 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-16 17:23:38 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-16 17:23:38 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-16 17:23:38 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-16 17:23:38 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-16 17:23:38 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-16 17:23:38 | DEBUG | openai._base_client | request_id: f2cbd5cb-0cc7-40b1-b12c-692282f39fa7
+2026-11-16 17:23:38 | DEBUG | app.service.ingestion.table_processing | Generated table summary (161 characters).
+2026-11-16 17:23:38 | DEBUG | app.service.ingestion.table_processing | Created 1 table-summary node(s).
+2026-11-16 17:23:38 | DEBUG | app.service.ingestion.table_extraction | Searching parsed document for Markdown tables.
+2026-11-16 17:23:38 | DEBUG | app.service.ingestion.table_extraction | Scanning 3295 characters for Markdown table delimiters.
+2026-11-16 17:23:38 | DEBUG | app.service.ingestion.table_extraction | Found Markdown table on lines 4-8 (504 characters).
+2026-11-16 17:23:38 | DEBUG | app.service.ingestion.table_extraction | Found Markdown table on lines 35-41 (846 characters).
+2026-11-16 17:23:38 | DEBUG | app.service.ingestion.table_extraction | Found Markdown table on lines 44-48 (659 characters).
+2026-11-16 17:23:38 | DEBUG | app.service.ingestion.table_extraction | Extracted 3 Markdown table(s) from parsed document.
+2026-11-16 17:23:38 | DEBUG | app.service.ingestion.recursive_character_chunking | Chunking 1292 characters of document text.
+2026-11-16 17:23:38 | DEBUG | app.service.ingestion.recursive_character_chunking | Split text into 2 chunks
+2026-11-16 17:23:38 | INFO | app.service.ingestion.recursive_character_chunking | Created 2 recursive-character chunk(s) for page 2.
+2026-11-16 17:23:38 | DEBUG | app.service.ingestion.table_processing | Creating summary nodes for 1 extracted table(s).
+2026-11-16 17:23:38 | DEBUG | app.service.ingestion.table_processing | Summarizing table 1 of 1.
+2026-11-16 17:23:38 | DEBUG | app.service.ingestion.table_processing | Requesting summary for Markdown table (504 characters).
+2026-11-16 17:23:38 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-16 17:23:38 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-16 17:23:38 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-16 17:23:38 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-16 17:23:38 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-16 17:23:38 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-16 17:23:38 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-16 17:23:40 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-16 17:23:41 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'1809'), (b'Content-Type', b'application/json'), (b'Date', b'Mon, 16 Nov 2026 11:53:38 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261106080815-120ca4d6'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'249845'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'412060dc-5a30-4651-a142-9b37948b8d8f'), (b'apim-request-id', b'e82b5c06-3bdd-4528-a01b-1d3bc5a226f7'), (b'x-http2-stream-id', b'695'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-16 17:23:41 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-16 17:23:41 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-16 17:23:41 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-16 17:23:41 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-16 17:23:41 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-16 17:23:41 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-16 17:23:41 | DEBUG | openai._base_client | request_id: 412060dc-5a30-4651-a142-9b37948b8d8f
+2026-11-16 17:23:41 | DEBUG | app.service.ingestion.table_processing | Generated table summary (300 characters).
+2026-11-16 17:23:41 | DEBUG | app.service.ingestion.table_processing | Created 1 table-summary node(s).
+2026-11-16 17:23:41 | DEBUG | app.service.ingestion.table_processing | Creating summary nodes for 1 extracted table(s).
+2026-11-16 17:23:41 | DEBUG | app.service.ingestion.table_processing | Summarizing table 1 of 1.
+2026-11-16 17:23:41 | DEBUG | app.service.ingestion.table_processing | Requesting summary for Markdown table (846 characters).
+2026-11-16 17:23:41 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-16 17:23:41 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-16 17:23:41 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-16 17:23:41 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-16 17:23:41 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-16 17:23:41 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-16 17:23:41 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-16 17:23:45 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'2190'), (b'Content-Type', b'application/json'), (b'Date', b'Mon, 16 Nov 2026 11:53:41 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261108065706-b432db7a'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'249817'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'81e25e90-9a99-4714-b4c4-bb02b8c119d9'), (b'apim-request-id', b'04bba08c-f778-4b14-9978-c1dfa262f64a'), (b'x-http2-stream-id', b'985'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-16 17:23:45 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-16 17:23:45 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-16 17:23:45 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-16 17:23:45 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-16 17:23:45 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-16 17:23:45 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-16 17:23:45 | DEBUG | openai._base_client | request_id: 81e25e90-9a99-4714-b4c4-bb02b8c119d9
+2026-11-16 17:23:45 | DEBUG | app.service.ingestion.table_processing | Generated table summary (666 characters).
+2026-11-16 17:23:45 | DEBUG | app.service.ingestion.table_processing | Created 1 table-summary node(s).
+2026-11-16 17:23:45 | DEBUG | app.service.ingestion.table_processing | Creating summary nodes for 1 extracted table(s).
+2026-11-16 17:23:45 | DEBUG | app.service.ingestion.table_processing | Summarizing table 1 of 1.
+2026-11-16 17:23:45 | DEBUG | app.service.ingestion.table_processing | Requesting summary for Markdown table (659 characters).
+2026-11-16 17:23:45 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-16 17:23:45 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-16 17:23:45 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-16 17:23:45 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-16 17:23:45 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-16 17:23:45 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-16 17:23:45 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-16 17:23:45 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-16 17:23:48 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'1882'), (b'Content-Type', b'application/json'), (b'Date', b'Mon, 16 Nov 2026 11:53:45 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261107070452-dbf584d7'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'249877'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'f77b1a87-8e17-9028-95cf-dd628c709f07'), (b'apim-request-id', b'7cd9fa39-cd34-4319-963c-dd790f146e5c'), (b'x-http2-stream-id', b'453'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-16 17:23:48 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-16 17:23:48 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-16 17:23:48 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-16 17:23:48 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-16 17:23:48 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-16 17:23:48 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-16 17:23:48 | DEBUG | openai._base_client | request_id: f77b1a87-8e17-9028-95cf-dd628c709f07
+2026-11-16 17:23:48 | DEBUG | app.service.ingestion.table_processing | Generated table summary (366 characters).
+2026-11-16 17:23:48 | DEBUG | app.service.ingestion.table_processing | Created 1 table-summary node(s).
+2026-11-16 17:23:48 | DEBUG | app.service.ingestion.table_extraction | Searching parsed document for Markdown tables.
+2026-11-16 17:23:48 | DEBUG | app.service.ingestion.table_extraction | Scanning 323 characters for Markdown table delimiters.
+2026-11-16 17:23:48 | DEBUG | app.service.ingestion.table_extraction | Extracted 0 Markdown table(s) from parsed document.
+2026-11-16 17:23:48 | DEBUG | app.service.ingestion.recursive_character_chunking | Chunking 323 characters of document text.
+2026-11-16 17:23:48 | DEBUG | app.service.ingestion.recursive_character_chunking | Split text into 1 chunks
+2026-11-16 17:23:48 | INFO | app.service.ingestion.recursive_character_chunking | Created 1 recursive-character chunk(s) for page 3.
+2026-11-16 17:23:48 | DEBUG | app.service.ingestion.image_extraction | Extracting images from PDF: C:\Users\PRATHA~1\AppData\Local\Temp\tmpdbv12wlj.pdf
+2026-11-16 17:23:48 | DEBUG | app.service.ingestion.image_extraction | Processing page 1/3
+2026-11-16 17:23:48 | DEBUG | app.service.ingestion.image_extraction | No images found on page 1
+2026-11-16 17:23:48 | DEBUG | app.service.ingestion.image_extraction | Processing page 2/3
+2026-11-16 17:23:48 | DEBUG | app.service.ingestion.image_extraction | No images found on page 2
+2026-11-16 17:23:48 | DEBUG | app.service.ingestion.image_extraction | Processing page 3/3
+2026-11-16 17:23:48 | DEBUG | app.service.ingestion.image_extraction | No images found on page 3
+2026-11-16 17:23:48 | INFO | app.service.ingestion.image_extraction | No images found in the PDF
+2026-11-16 17:23:48 | DEBUG | app.service.ingestion.image_extraction | PDF document closed
+2026-11-16 17:23:48 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-16 17:23:48 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-16 17:23:48 | DEBUG | httpcore2.connection | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=5.0 socket_options=None
+2026-11-16 17:23:49 | DEBUG | httpcore2.connection | connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x000002FB112DE350>
+2026-11-16 17:23:49 | DEBUG | httpcore2.connection | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x000002FB1138BB10> server_hostname='shubhangichatassistant.openai.azure.com' timeout=5.0
+2026-11-16 17:23:49 | DEBUG | httpcore2.connection | start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x000002FB1120AC40>
+2026-11-16 17:23:49 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-16 17:23:49 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-16 17:23:49 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-16 17:23:49 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-16 17:23:49 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-16 17:23:50 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'82510'), (b'Content-Type', b'application/json'), (b'Date', b'Mon, 16 Nov 2026 11:53:49 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'apim-request-id', b'7f4073e4-9104-45f8-b0c5-ba45c15c6bc0'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2'), (b'x-ratelimit-remaining-tokens', b'147424'), (b'x-ratelimit-limit-tokens', b'150000'), (b'azureml-model-session', b'd20261112031329-2bd52e52'), (b'x-ms-served-model', b'text-embedding-3-small-1'), (b'x-request-id', b'aa15d934-21b1-40e7-9c12-7cdd0f03f3f5'), (b'x-http2-stream-id', b'551'), (b'x-ms-deployment-name', b'text-embedding-3-small')])
+2026-11-16 17:23:50 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/text-embedding-3-small/embeddings?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-16 17:23:50 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-16 17:23:50 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-16 17:23:50 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-16 17:23:50 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-16 17:23:50 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-16 17:23:50 | DEBUG | openai._base_client | request_id: aa15d934-21b1-40e7-9c12-7cdd0f03f3f5
+2026-11-16 17:23:50 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-16 17:23:50 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-16 17:23:50 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-16 17:23:50 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-16 17:23:50 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-16 17:23:50 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-16 17:23:50 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-16 17:23:50 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-16 17:23:51 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'8348'), (b'Content-Type', b'application/json'), (b'Date', b'Mon, 16 Nov 2026 11:53:50 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'apim-request-id', b'e04edf97-96cc-4a54-8af5-10968e0792df'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2'), (b'x-ratelimit-remaining-tokens', b'147318'), (b'x-ratelimit-limit-tokens', b'150000'), (b'azureml-model-session', b'd20261113034017-ef5d0c9d'), (b'x-ms-served-model', b'text-embedding-3-small-1'), (b'x-request-id', b'273ccdfb-48ec-4b12-b4d4-7e5c90aa1b87'), (b'x-http2-stream-id', b'189'), (b'x-ms-deployment-name', b'text-embedding-3-small')])
+2026-11-16 17:23:51 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/text-embedding-3-small/embeddings?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-16 17:23:51 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-16 17:23:51 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-16 17:23:51 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-16 17:23:51 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-16 17:23:51 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-16 17:23:51 | DEBUG | openai._base_client | request_id: 273ccdfb-48ec-4b12-b4d4-7e5c90aa1b87
+2026-11-16 17:23:55 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-16 17:23:58 | INFO | app.service.ingestion.document_processing | Processed and saved 11 node(s) for 01_Industry_Market_Landscape_Report.pdf
+2026-11-16 17:24:00 | INFO | app.service.document_management.repository | Updated document in table market_document_uploads: document_id=138723f0-e77d-49be-8cfe-c35e8cde0e5b status=processed
+2026-11-16 17:24:00 | DEBUG | app.routes.document | [UPLOAD] Cleaned up temporary file: C:\Users\PRATHA~1\AppData\Local\Temp\tmpdbv12wlj.pdf
+2026-11-16 17:24:01 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-16 17:30:00 | INFO | main | Application shutdown

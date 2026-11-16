@@ -2,6 +2,7 @@
 
 from contextlib import asynccontextmanager
 import logging
+from pathlib import Path
 
 import uvicorn
 from fastapi import Depends, FastAPI
@@ -9,14 +10,24 @@ from fastapi import Depends, FastAPI
 from app.routes.health import router as health_router
 from app.routes.document import router as document_router
 from app.security.security import get_authenticated_user
+from app.observability.tracing import RequestTracingMiddleware, flush_traces
 
 LOG_FORMAT = "%(asctime)s | %(levelname)s | %(name)s | %(message)s"
 DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
 
+logs_dir = Path(__file__).resolve().parent / "app" / "logs"
+logs_dir.mkdir(parents=True, exist_ok=True)
+
+console_handler = logging.StreamHandler()
+console_handler.setLevel(logging.INFO)
+file_handler = logging.FileHandler(logs_dir / "application.log", encoding="utf-8")
+file_handler.setLevel(logging.DEBUG)
+
 logging.basicConfig(
-    level=logging.INFO,
+    level=logging.DEBUG,
     format=LOG_FORMAT,
     datefmt=DATE_FORMAT,
+    handlers=[console_handler, file_handler],
     force=True,  # Override uvicorn's default logging config
 )
 logger = logging.getLogger(__name__)
@@ -29,6 +40,7 @@ async def lifespan(_: FastAPI):
     try:
         yield
     finally:
+        flush_traces()
         logger.info("Application shutdown")
 
 
@@ -38,6 +50,7 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+app.add_middleware(RequestTracingMiddleware)
 app.include_router(health_router, tags=["Health"])
 app.include_router(
     document_router,
@@ -49,7 +62,7 @@ app.include_router(
 def main() -> None:
     """Start the API using the Uvicorn development server."""
     uvicorn.run(
-        "app.main:app",
+        "main:app",
         host="127.0.0.1",
         port=8000,
         reload=True,

@@ -1,0 +1,22 @@
+"""Response models for document listing and retrieval."""
+
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel
+
+
+class DocumentSummaryResponse(BaseModel):
+    """Document metadata used to display a user's uploads and open a document."""
+
+    document_id: UUID
+    filename: str
+    content_type: str
+    status: Literal["processing", "processed", "failed"]
+    created_at: datetime
+    size_bytes: int
+    chunks_created: int
+    content_types: dict[str, int]
+    image_captions_generated: int
+    embeddings_generated: int

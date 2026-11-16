@@ -1,17 +1,29 @@
+import hashlib
 import logging
+import mimetypes
 import os
 import tempfile
 from pathlib import Path
 from typing import Dict, Any
+from urllib.parse import quote
 from uuid import uuid4
 
-from fastapi import APIRouter, File, UploadFile, Depends, HTTPException
+from fastapi import APIRouter, File, UploadFile, Depends, HTTPException, Response
 from fastapi.concurrency import run_in_threadpool
 
 from app.config.settings import max_file_size, max_file_size_kb, allowed_file_types
+from app.schema.document_response import DocumentSummaryResponse
 from app.schema.upload_document import DocumentUploadResponse
 from app.security.security import get_authenticated_user
+from app.service.document_management.repository import (
+    get_user_document,
+    list_user_documents,
+    mark_document_failed,
+    mark_document_processed,
+    reserve_document,
+)
 from app.service.ingestion.document_processing import process_document
+from app.observability.tracing import observation
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -36,6 +48,8 @@ async def upload_document(
     )
 
     tmp_path = None
+    document_id = None
+    reserved = False
 
     try:
         file_extension = Path(file.filename or "").suffix.lower()
@@ -60,6 +74,56 @@ async def upload_document(
                 detail=f"File size exceeds {max_file_size_kb} KB limit",
             )
 
+        document_id = uuid4()
+        content_type = mimetypes.guess_type(file.filename)[0] or file.content_type
+        content_type = content_type or "application/octet-stream"
+        upload_input = {
+            "filename": file.filename,
+            "file_extension": file_extension,
+            "content_type": content_type,
+            "size_bytes": file_size,
+        }
+        with observation(
+            "documents.upload.reserve",
+            input=upload_input,
+            metadata={"file_extension": file_extension, "size_bytes": file_size},
+        ) as span:
+            reserved, existing_document = await run_in_threadpool(
+                reserve_document,
+                document_id=str(document_id),
+                user_id=str(current_user.get("user_id", "anonymous")),
+                content_hash=hashlib.sha256(content).hexdigest(),
+                filename=file.filename,
+                content_type=content_type,
+                file_data=content,
+            )
+            if span is not None:
+                span.update(output={"reserved": reserved, "status": existing_document["status"]})
+        if not reserved:
+            if existing_document["status"] == "processing":
+                raise HTTPException(
+                    status_code=409,
+                    detail="This document is already being processed.",
+                )
+            if existing_document["status"] == "failed":
+                raise HTTPException(
+                    status_code=409,
+                    detail="Processing this document previously failed; it was not re-indexed.",
+                )
+            return DocumentUploadResponse(
+                document_id=existing_document["document_id"],
+                filename=existing_document["filename"],
+                status="already_processed",
+                duplicate=True,
+                chunks_created=existing_document["chunks_created"],
+                content_types=existing_document["content_types"],
+                image_captions_generated=existing_document[
+                    "image_captions_generated"
+                ],
+                embeddings_generated=existing_document["embeddings_generated"],
+                size_bytes=existing_document["size_bytes"],
+            )
+
         with tempfile.NamedTemporaryFile(
             delete=False,
             suffix=file_extension,
@@ -67,18 +131,38 @@ async def upload_document(
             tmp_file.write(content)
             tmp_path = tmp_file.name
 
-        document_id = uuid4()
-        result = await run_in_threadpool(
-            process_document,
-            tmp_path,
-            file.filename,
-            str(document_id),
-        )
+        with observation(
+            "documents.upload.process",
+            input={**upload_input, "document_id": str(document_id)},
+            metadata={"file_extension": file_extension, "size_bytes": file_size},
+        ) as span:
+            result = await run_in_threadpool(
+                process_document,
+                tmp_path,
+                file.filename,
+                str(document_id),
+            )
+            if span is not None:
+                span.update(output={
+                    "chunks_created": result["chunks_created"],
+                    "content_types": result["content_types"],
+                    "image_captions_generated": result["image_captions_generated"],
+                    "embeddings_generated": result["embeddings_generated"],
+                })
+
+        with observation(
+            "documents.upload.persist_status",
+            input={"document_id": str(document_id), "filename": file.filename},
+        ) as span:
+            await run_in_threadpool(mark_document_processed, str(document_id), result)
+            if span is not None:
+                span.update(output={"status": "processed"})
 
         return DocumentUploadResponse(
             document_id=document_id,
             filename=file.filename,
             status="processed",
+            duplicate=False,
             chunks_created=result["chunks_created"],
             content_types=result["content_types"],
             image_captions_generated=result["image_captions_generated"],
@@ -89,12 +173,20 @@ async def upload_document(
     except HTTPException:
         raise
 
-    except Exception:
+    except Exception as error:
         logger.exception("[UPLOAD] Unexpected error while processing %s", file.filename)
+        if reserved and document_id is not None:
+            try:
+                await run_in_threadpool(mark_document_failed, str(document_id))
+            except Exception:
+                logger.exception(
+                    "[UPLOAD] Failed to mark document %s as failed",
+                    document_id,
+                )
         raise HTTPException(
             status_code=500,
             detail="Error occurred while processing the document",
-        )
+        ) from error
 
     finally:
         if tmp_path and os.path.exists(tmp_path):
@@ -103,3 +195,48 @@ async def upload_document(
                 logger.debug("[UPLOAD] Cleaned up temporary file: %s", tmp_path)
             except OSError:
                 logger.warning("[UPLOAD] Failed to delete temporary file: %s", tmp_path)
+
+
+@router.get("/documents", response_model=list[DocumentSummaryResponse])
+async def list_documents(
+    current_user: Dict[str, Any] = Depends(get_authenticated_user),
+) -> list[DocumentSummaryResponse]:
+    """List documents uploaded by the authenticated user."""
+    with observation("documents.list") as span:
+        documents = await run_in_threadpool(
+            list_user_documents,
+            str(current_user.get("user_id", "anonymous")),
+        )
+        if span is not None:
+            span.update(output={"document_count": len(documents)})
+        return documents
+
+
+@router.get("/documents/{document_id}/content")
+async def view_document(
+    document_id: str,
+    current_user: Dict[str, Any] = Depends(get_authenticated_user),
+) -> Response:
+    """Open the original uploaded document, restricted to its owner."""
+    with observation("documents.content.retrieve") as span:
+        document = await run_in_threadpool(
+            get_user_document,
+            str(current_user.get("user_id", "anonymous")),
+            document_id,
+        )
+        if span is not None:
+            span.update(output={"found": document is not None})
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found.")
+
+    filename = document["filename"].replace("\r", "").replace("\n", "")
+    encoded_filename = quote(filename, safe="")
+    return Response(
+        content=document["file_data"],
+        media_type=document["content_type"],
+        headers={
+            "Content-Disposition": f"inline; filename*=UTF-8''{encoded_filename}",
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

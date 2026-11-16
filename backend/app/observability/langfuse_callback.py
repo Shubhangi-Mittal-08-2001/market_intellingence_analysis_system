@@ -4,7 +4,7 @@ Langfuse Callback Handler Module
 This module provides a centralized Langfuse callback handler for tracing
 LangChain chain executions in the Langfuse dashboard.
 """
-from config.settings import langfuse_secret_key, langfuse_public_key, langfuse_host, langfuse_enabled
+from app.config.settings import langfuse_secret_key, langfuse_public_key, langfuse_host, langfuse_enabled
 from typing import Optional
 from langfuse.langchain import CallbackHandler
 from langfuse import Langfuse

@@ -11,6 +11,7 @@ import base64
 from dotenv import load_dotenv
 from app.config.llm import initialize_azure_openai_client
 from app.config.settings import llm_deployment
+from app.observability.tracing import observation
 
 client = initialize_azure_openai_client()
 
@@ -63,26 +64,34 @@ def generate_caption(image_path: str, prompt: Optional[str] = None) -> str:
         "Calling Azure OpenAI vision API for caption generation (deployment: %s).",
         llm_deployment,
     )
-    response = client.chat.completions.create(
+    with observation(
+        "llm.image_caption",
+        input={"image_bytes": len(image_bytes), "mime_type": mime_type},
+        metadata={"deployment": llm_deployment},
+        as_type="generation",
         model=llm_deployment,
-        messages=[
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": prompt},
-                    {
-                        "type": "image_url",
-                        "image_url": {
-                            "url": f"data:{mime_type};base64,{image_data}"
+    ) as span:
+        response = client.chat.completions.create(
+            model=llm_deployment,
+            messages=[
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": prompt},
+                        {
+                            "type": "image_url",
+                            "image_url": {
+                                "url": f"data:{mime_type};base64,{image_data}"
+                            }
                         }
-                    }
-                ]
-            }
-        ],
-        # max_tokens=300,
-    )
+                    ]
+                }
+            ],
+        )
+        caption_text = response.choices[0].message.content
+        if span is not None:
+            span.update(output={"caption_characters": len(caption_text or "")})
     
-    caption_text = response.choices[0].message.content
     if not caption_text:
         raise RuntimeError("The vision model returned an empty image caption.")
     caption = caption_text.strip()

@@ -11,6 +11,7 @@ from typing import List, Dict, Any
 from llama_index.core.schema import TextNode
 from app.config.llm import initialize_azure_openai_client
 from app.config.settings import llm_deployment
+from app.observability.tracing import observation
 
 logger = logging.getLogger(__name__)
 
@@ -36,14 +37,24 @@ def summarize_table(table_md: str) -> str:
         "Summary:"
     )
     try:
-        response = client.chat.completions.create(
+        with observation(
+            "llm.table_summary",
+            input=[{"role": "user", "content": prompt}],
+            metadata={"deployment": llm_deployment},
+            as_type="generation",
             model=llm_deployment,
-            messages=[{"role": "user", "content": prompt}],
-        )
-        summary = response.choices[0].message.content
+        ) as span:
+            response = client.chat.completions.create(
+                model=llm_deployment,
+                messages=[{"role": "user", "content": prompt}],
+            )
+            summary = response.choices[0].message.content
+            if summary:
+                summary = summary.strip()
+            if span is not None:
+                span.update(output=summary)
         if not summary:
             raise RuntimeError("The language model returned an empty table summary.")
-        summary = summary.strip()
         logger.debug("Generated table summary (%d characters).", len(summary))
         return summary
     except Exception as e:

@@ -1,4 +1,4 @@
-"""Schema for document upload response."""
+"""Schemas for uploaded documents."""
 
 from typing import Literal
 from uuid import UUID
@@ -11,7 +11,13 @@ class DocumentUploadResponse(BaseModel):
 
     document_id: UUID = Field(..., description="Unique identifier assigned to the document.")
     filename: str = Field(..., description="Original filename supplied with the upload.")
-    status: Literal["processed"] = Field(..., description="Processing status of the uploaded document.")
+    status: Literal["processed", "already_processed"] = Field(
+        ..., description="Processing status of the uploaded document."
+    )
+    duplicate: bool = Field(
+        default=False,
+        description="Whether this upload matched an existing document and skipped ingestion.",
+    )
     chunks_created: int = Field(..., ge=0, description="Number of searchable chunks created.")
     content_types: dict[str, int] = Field(..., description="Number of chunks created for each content type.")
     image_captions_generated: int = Field(

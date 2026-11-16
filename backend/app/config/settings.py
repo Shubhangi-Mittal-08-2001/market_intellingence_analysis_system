@@ -1,6 +1,7 @@
 """ get the configuration from the environment variables """
 
 import os
+import re
 from dotenv import load_dotenv
 import logging 
 
@@ -39,7 +40,9 @@ if chunk_size <= 0 or chunk_overlap < 0:
 langfuse_secret_key = os.environ.get("LANGFUSE_SECRET_KEY")
 langfuse_public_key = os.environ.get("LANGFUSE_PUBLIC_KEY")
 langfuse_host = os.environ.get("LANGFUSE_BASE_URL", "https://cloud.langfuse.com")
-langfuse_enabled = os.environ.get("LANGFUSE_ENABLED") == "True"
+langfuse_enabled = os.environ.get("LANGFUSE_ENABLED", "false").strip().lower() in {
+    "1", "true", "yes", "on"
+}
 
 if not all([langfuse_secret_key, langfuse_public_key]):
     logger.warning("Missing Langfuse keys. Langfuse tracing will be disabled.")
@@ -91,4 +94,11 @@ if not allowed_file_types:
 
 embedding_deployment = os.environ.get("AZURE_OPENAI_EMBEDDING_DEPLOYMENT")
 database_url = os.environ.get("DATABASE_URL")
+document_table_name = os.environ.get("DOCUMENT_TABLE_NAME", "document_uploads")
+
+if (
+    len(document_table_name) > 63
+    or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", document_table_name)
+):
+    raise ValueError("DOCUMENT_TABLE_NAME must be a valid PostgreSQL table identifier.")
 

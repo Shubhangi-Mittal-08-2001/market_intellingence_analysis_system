@@ -14,14 +14,7 @@ from app.config.settings import (
     auth0_algorithms as ALGORITHMS,
     auth_enabled as AUTH_ENABLED,
 )
-
-try:
-    from observability import observe
-except ImportError:
-    def observe():
-        def decorator(func):
-            return func
-        return decorator
+from app.observability.tracing import observation
 
 ##  the security.py file to handle JWT authentication and authorization.
 
@@ -40,15 +33,15 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")  # tokenUrl not used but 
 _jwks_cache: Dict[str, Any] = {"keys": [], "fetched_at": 0}
 JWKS_CACHE_SECONDS = 60 * 60  # 1 hour
 
-@observe()
 def _fetch_jwks(force: bool = False) -> Dict[str, Any]:
     """Fetch JWKS from Auth0 with simple caching."""
     now = time.time()
     if force or not _jwks_cache["keys"] or (now - _jwks_cache["fetched_at"] > JWKS_CACHE_SECONDS):
-        resp = requests.get(JWKS_URL, timeout=5)
-        resp.raise_for_status()
-        _jwks_cache["keys"] = resp.json().get("keys", [])
-        _jwks_cache["fetched_at"] = now
+        with observation("auth.fetch_jwks", metadata={"forced_refresh": force}):
+            resp = requests.get(JWKS_URL, timeout=5)
+            resp.raise_for_status()
+            _jwks_cache["keys"] = resp.json().get("keys", [])
+            _jwks_cache["fetched_at"] = now
     return _jwks_cache
 
 
@@ -123,7 +116,6 @@ def validate_token(token: str = Depends(oauth2_scheme)) -> Dict[str, Any]:
     payload["_raw_token"] = token
     return payload
 
-@observe()
 def get_user_email_from_auth0(token: str) -> Optional[str]:
     """
     Fetch user email from Auth0's userinfo endpoint using the access token.
@@ -131,10 +123,11 @@ def get_user_email_from_auth0(token: str) -> Optional[str]:
     try:
         userinfo_url = f"https://{AUTH0_DOMAIN}/userinfo"
         headers = {"Authorization": f"Bearer {token}"}
-        response = requests.get(userinfo_url, headers=headers, timeout=5)
-        response.raise_for_status()
-        userinfo = response.json()
-        return userinfo.get("email")
+        with observation("auth.fetch_user_profile"):
+            response = requests.get(userinfo_url, headers=headers, timeout=5)
+            response.raise_for_status()
+            userinfo = response.json()
+            return userinfo.get("email")
     except Exception:
         return None
 
