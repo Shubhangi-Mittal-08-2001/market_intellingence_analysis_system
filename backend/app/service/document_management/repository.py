@@ -273,11 +273,17 @@ def list_user_documents(
     content_type: str | None = None,
     created_at_from: date | None = None,
     created_at_to: date | None = None,
+    limit: int = 10,
+    offset: int = 0,
 ) -> list[dict[str, Any]]:
-    """Return a user's upload metadata matching the supplied filters."""
+    """Return a paginated set of a user's upload metadata matching the filters."""
     _ensure_table()
     conditions = ["user_id = :user_id"]
-    parameters: dict[str, Any] = {"user_id": user_id}
+    parameters: dict[str, Any] = {
+        "user_id": user_id,
+        "limit": limit,
+        "offset": offset,
+    }
     if status is not None:
         conditions.append("status = :status")
         parameters["status"] = status
@@ -303,6 +309,7 @@ def list_user_documents(
         FROM {_quoted_table_name}
         WHERE {" AND ".join(conditions)}
         ORDER BY created_at DESC, document_id DESC
+        LIMIT :limit OFFSET :offset
         """
     )
     with _get_engine().connect() as connection:

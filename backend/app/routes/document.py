@@ -9,7 +9,15 @@ from typing import Dict, Any, Literal
 from urllib.parse import quote
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, File, UploadFile, Depends, HTTPException, Response
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+)
 from fastapi.concurrency import run_in_threadpool
 
 from app.config.settings import max_file_size, max_file_size_kb, allowed_file_types
@@ -236,9 +244,11 @@ async def list_documents(
     content_type: str | None = None,
     created_at_from: str | None = None,
     created_at_to: str | None = None,
+    limit: int = Query(default=10, ge=1, le=20),
+    offset: int = Query(default=0, ge=0),
     current_user: Dict[str, Any] = Depends(get_authenticated_user),
 ) -> list[DocumentSummaryResponse]:
-    """List the authenticated user's documents with optional metadata filters."""
+    """List the authenticated user's documents with filters and pagination."""
     parsed_created_at_from = _parse_date_filter(created_at_from, "created_at_from")
     parsed_created_at_to = _parse_date_filter(created_at_to, "created_at_to")
     if (
@@ -260,6 +270,8 @@ async def list_documents(
             content_type=content_type,
             created_at_from=parsed_created_at_from,
             created_at_to=parsed_created_at_to,
+            limit=limit,
+            offset=offset,
         )
         if span is not None:
             span.update(output={"document_count": len(documents)})
