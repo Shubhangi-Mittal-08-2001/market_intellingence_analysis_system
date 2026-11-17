@@ -1,9 +1,11 @@
 """Orchestrate retrieval and grounded answer generation for query endpoints."""
 
 import logging
+from time import perf_counter
 from typing import Any
 from uuid import uuid4
 
+from app.observability.tracing import observation
 from app.schema.retrieval import (
     RAGQueryRequest,
     RAGQueryResponse,
@@ -17,6 +19,7 @@ from app.service.query_management.repository import (
     complete_query_log,
     fail_query_log,
 )
+from app.service.retrieval.query_engines import evidence_trace_details
 from app.service.retrieval.retrieval_service import retrieve
 
 logger = logging.getLogger(__name__)
@@ -25,22 +28,78 @@ _MAX_SOURCE_EXCERPT_CHARACTERS = 1200
 
 def execute_query(request: RAGQueryRequest, user_id: str) -> RAGQueryResponse:
     """Run retrieval and answer services and shape the API response."""
+    started_at = perf_counter()
     query_id = uuid4()
     session_id = request.session_id
-    begin_query_log(
-        query_id=query_id,
-        session_id=session_id,
-        user_id=user_id,
-        query=request.query,
-        top_k=request.top_k,
+    logger.info(
+        "RAG processing started query_id=%s session_id=%s top_k=%d.",
+        query_id,
+        session_id,
+        request.top_k,
     )
-    try:
-        plan, evidence = retrieve(
-            query=request.query,
+    with observation(
+        "query.history.begin",
+        input={
+            "query_id": str(query_id),
+            "session_id": str(session_id),
+            "query": request.query,
+            "top_k": request.top_k,
+        },
+    ) as span:
+        begin_query_log(
+            query_id=query_id,
+            session_id=session_id,
             user_id=user_id,
+            query=request.query,
             top_k=request.top_k,
         )
-        generated = generate_answer(plan.normalized_query, evidence)
+        if span is not None:
+            span.update(output={"status": "started"})
+    try:
+        with observation(
+            "query.retrieval",
+            as_type="chain",
+            input={
+                "query_id": str(query_id),
+                "session_id": str(session_id),
+                "query": request.query,
+                "top_k": request.top_k,
+            },
+        ) as span:
+            plan, evidence = retrieve(
+                query=request.query,
+                user_id=user_id,
+                top_k=request.top_k,
+            )
+            if span is not None:
+                span.update(
+                    output={
+                        "normalized_query": plan.normalized_query,
+                        "query_type": plan.query_type,
+                        "retrieval_methods": plan.retrieval_methods,
+                        "evidence_count": len(evidence),
+                        "evidence": evidence_trace_details(evidence),
+                    }
+                )
+        with observation(
+            "query.answer",
+            as_type="chain",
+            input={
+                "query_id": str(query_id),
+                "query": plan.normalized_query,
+                "evidence_count": len(evidence),
+                "evidence": evidence_trace_details(evidence),
+            },
+        ) as span:
+            generated = generate_answer(plan.normalized_query, evidence)
+            if span is not None:
+                span.update(
+                    output={
+                        "answer": generated.answer,
+                        "evidence_sufficient": generated.evidence_sufficient,
+                        "citations": generated.citations,
+                    }
+                )
         sources = [
             _source_citation(index, item)
             for index, item in enumerate(evidence, start=1)
@@ -62,32 +121,62 @@ def execute_query(request: RAGQueryRequest, user_id: str) -> RAGQueryResponse:
             sources=sources,
             retrieval_plan=plan,
         )
-        complete_query_log(
-            query_id=query_id,
-            session_id=session_id,
-            user_id=user_id,
-            response=response,
-        )
+        with observation(
+            "query.history.complete",
+            input={
+                "query_id": str(query_id),
+                "session_id": str(session_id),
+            },
+        ) as span:
+            complete_query_log(
+                query_id=query_id,
+                session_id=session_id,
+                user_id=user_id,
+                response=response,
+            )
+            if span is not None:
+                span.update(output={"status": "completed"})
         logger.info(
             "RAG request completed query_id=%s session_id=%s retrieval_count=%d "
-            "source_count=%d source_reference_count=%d evidence_sufficient=%s.",
+            "source_count=%d source_reference_count=%d evidence_sufficient=%s "
+            "elapsed_ms=%.1f.",
             query_id,
             session_id,
             len(evidence),
             len(sources),
             source_reference_count,
             generated.evidence_sufficient,
+            (perf_counter() - started_at) * 1000,
         )
         return response
     except Exception as error:
         error_stage = getattr(error, "stage", "processing")
+        logger.error(
+            "RAG processing failed query_id=%s session_id=%s stage=%s "
+            "error_type=%s elapsed_ms=%.1f.",
+            query_id,
+            session_id,
+            error_stage,
+            type(error).__name__,
+            (perf_counter() - started_at) * 1000,
+        )
         try:
-            fail_query_log(
-                query_id=query_id,
-                session_id=session_id,
-                user_id=user_id,
-                error_stage=str(error_stage),
-            )
+            with observation(
+                "query.history.fail",
+                input={
+                    "query_id": str(query_id),
+                    "session_id": str(session_id),
+                    "stage": str(error_stage),
+                },
+            ) as span:
+                fail_query_log(
+                    query_id=query_id,
+                    session_id=session_id,
+                    user_id=user_id,
+                    error_stage=str(error_stage),
+                )
+                if span is not None:
+                    span.update(output={"status": "failed"})
         except QueryLogPersistenceError as logging_error:
             logger.error(
                 "Could not mark query history failed query_id=%s "

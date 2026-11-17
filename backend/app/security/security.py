@@ -65,6 +65,20 @@ def validate_token(token: str = Depends(oauth2_scheme)) -> Dict[str, Any]:
     Returns the decoded payload (claims) if validation succeeded.
     Raises HTTPException(401) on failure.
     """
+    with observation("auth.validate_token", as_type="chain") as span:
+        payload = _decode_and_validate_token(token)
+        if span is not None:
+            span.update(
+                output={
+                    "valid": True,
+                    "subject_present": bool(payload.get("sub")),
+                }
+            )
+        return payload
+
+
+def _decode_and_validate_token(token: str) -> Dict[str, Any]:
+    """Validate token claims without exposing the token to tracing."""
     try:
         unverified_header = jwt.get_unverified_header(token)
     except JWTError:
@@ -216,20 +230,31 @@ if AUTH_ENABLED:
         payload: Dict[str, Any] = Depends(validate_token),
     ) -> Dict[str, Any]:
         """Return the authenticated user after token and role validation."""
-        return {
-            "user_id": payload.get("sub", "unknown"),
-            "email": payload.get("email", "unknown"),
-            "role": get_user_role(payload),
-            "iss": payload.get("iss"),
-            "aud": payload.get("aud"),
-        }
+        with observation("auth.resolve_user", as_type="chain") as span:
+            user = {
+                "user_id": payload.get("sub", "unknown"),
+                "email": payload.get("email", "unknown"),
+                "role": get_user_role(payload),
+                "iss": payload.get("iss"),
+                "aud": payload.get("aud"),
+            }
+            if span is not None:
+                span.update(output={"role": user["role"]})
+            return user
 else:
     async def get_authenticated_user() -> Dict[str, Any]:
         """Return an anonymous user when authentication is disabled."""
-        return {
-            "user_id": "anonymous",
-            "email": "anonymous",
-            "role": "anonymous",
-            "iss": None,
-            "aud": None,
-        }
+        with observation(
+            "auth.resolve_user",
+            metadata={"authentication": "disabled"},
+        ) as span:
+            user = {
+                "user_id": "anonymous",
+                "email": "anonymous",
+                "role": "anonymous",
+                "iss": None,
+                "aud": None,
+            }
+            if span is not None:
+                span.update(output={"role": "anonymous"})
+            return user

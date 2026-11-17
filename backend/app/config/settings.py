@@ -25,6 +25,7 @@ if not all([api_key, endpoint, llm_deployment, api_version]):
 #extract the overlap_size and chunk_size from the environment variables
 chunk_size = int(os.environ.get("CHUNK_SIZE_CHARACTERS", 1200))
 chunk_overlap = int(os.environ.get("CHUNK_OVERLAP_CHARACTERS", 150))
+default_top_k = int(os.environ.get("DEFAULT_TOP_K", 5))
 # CHUNK_SEPARATORS is a comma-delimited list and may encode whitespace escapes.
 chunk_separators = [
     separator.replace(r"\n", "\n").replace(r"\r", "\r").replace(r"\t", "\t")
@@ -35,6 +36,9 @@ chunk_separators = [
 if chunk_size <= 0 or chunk_overlap < 0:
     logger.error("Invalid chunk size or overlap size. They must be positive integers.")
     raise ValueError("Invalid chunk size or overlap size. They must be positive integers.")
+
+if not 1 <= default_top_k <= 20:
+    raise ValueError("DEFAULT_TOP_K must be between 1 and 20.")
 
 #extract langfuse configuration from the environment variables
 langfuse_secret_key = os.environ.get("LANGFUSE_SECRET_KEY")

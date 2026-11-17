@@ -187,7 +187,7 @@ def process_document(
     logger.info("Parsing uploaded document: %s", source_name)
     with observation(
         "ingestion.parse",
-        input={"filename": source_name, "file_type": metadata["file_type"]},
+        input={"file_type": metadata["file_type"]},
         metadata={"file_type": metadata["file_type"]},
     ) as span:
         parsed_pages = load_documents(file_path)
@@ -198,7 +198,10 @@ def process_document(
 
     with observation(
         "ingestion.chunk_and_extract_tables",
-        input={"filename": source_name, "pages": len(parsed_pages)},
+        input={
+            "file_type": metadata["file_type"],
+            "pages": len(parsed_pages),
+        },
     ) as span:
         for page_number, page_text in parsed_pages:
             page_metadata = {**metadata, "page_number": page_number}
@@ -231,7 +234,7 @@ def process_document(
     image_captions_generated = 0
     with observation(
         "ingestion.extract_and_caption_images",
-        input={"filename": source_name, "file_type": metadata["file_type"]},
+        input={"file_type": metadata["file_type"]},
     ) as span:
         with tempfile.TemporaryDirectory() as image_directory:
             images = extract_images_from_document(file_path, image_directory)

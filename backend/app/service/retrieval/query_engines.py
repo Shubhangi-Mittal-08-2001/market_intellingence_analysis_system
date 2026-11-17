@@ -21,6 +21,7 @@ from llama_index.core.schema import (
     TextNode,
 )
 
+from app.observability.tracing import observation
 from app.schema.retrieval import RetrievalMethod, RetrievedEvidence
 
 logger = logging.getLogger(__name__)
@@ -79,24 +80,42 @@ class MethodTrackingRetriever(BaseRetriever):
 
     def _retrieve(self, query_bundle: QueryBundle) -> list[NodeWithScore]:
         started_at = perf_counter()
-        try:
-            nodes = self._delegate.retrieve(query_bundle)
-        except Exception as error:
-            logger.error(
-                "LlamaIndex retriever failed method=%s error_type=%s.",
-                self._method,
-                type(error).__name__,
-            )
-            raise
-        self._record_nodes(nodes)
-        logger.info(
-            "LlamaIndex retriever completed method=%s result_count=%d "
-            "elapsed_ms=%.1f.",
+        logger.debug(
+            "LlamaIndex retriever started method=%s query_length=%d.",
             self._method,
-            len(nodes),
-            (perf_counter() - started_at) * 1000,
+            len(query_bundle.query_str),
         )
-        return nodes
+        with observation(
+            f"retrieval.method.{self._method}",
+            as_type="retriever",
+            input={"query": query_bundle.query_str},
+            metadata={"method": self._method},
+        ) as span:
+            try:
+                nodes = self._delegate.retrieve(query_bundle)
+            except Exception as error:
+                logger.error(
+                    "LlamaIndex retriever failed method=%s error_type=%s.",
+                    self._method,
+                    type(error).__name__,
+                )
+                raise
+            self._record_nodes(nodes)
+            if span is not None:
+                span.update(
+                    output={
+                        "result_count": len(nodes),
+                        "candidates": node_trace_details(nodes),
+                    }
+                )
+            logger.info(
+                "LlamaIndex retriever completed method=%s result_count=%d "
+                "elapsed_ms=%.1f.",
+                self._method,
+                len(nodes),
+                (perf_counter() - started_at) * 1000,
+            )
+            return nodes
 
     async def _aretrieve(self, query_bundle: QueryBundle) -> list[NodeWithScore]:
         return await asyncio.to_thread(self._retrieve, query_bundle)
@@ -202,6 +221,54 @@ def nodes_to_evidence(
         )
         evidence.append(item)
     return evidence
+
+
+def evidence_trace_details(
+    evidence: Sequence[RetrievedEvidence],
+) -> list[dict[str, Any]]:
+    """Summarize retrieved evidence without sending its text to Langfuse."""
+    details = []
+    for item in evidence:
+        item_metadata = item.metadata
+        tables = item_metadata.get("tables")
+        entry: dict[str, Any] = {
+            "source_type": "market_data" if tables else "document",
+            "document_id": item.document_id,
+            "node_id": item.node_id,
+            "retrieval_methods": item.retrieval_methods,
+            "rrf_score": round(item.rrf_score, 6),
+        }
+        for key in ("page_number", "content_type"):
+            value = item_metadata.get(key)
+            if isinstance(value, (str, int, float, bool)):
+                entry[key] = value
+        if isinstance(tables, (list, tuple)):
+            entry["tables"] = [str(table) for table in tables]
+        details.append(entry)
+    return details
+
+
+def node_trace_details(nodes: Sequence[NodeWithScore]) -> list[dict[str, Any]]:
+    """Summarize per-method candidates without including node text."""
+    details = []
+    for item in nodes:
+        metadata = item.node.metadata
+        entry: dict[str, Any] = {
+            "node_id": item.node.node_id,
+            "score": round(float(item.score), 6) if item.score is not None else None,
+        }
+        document_id = metadata.get("document_id") or metadata.get("ref_doc_id")
+        if document_id is not None:
+            entry["document_id"] = str(document_id)
+        for key in ("page_number", "content_type"):
+            value = metadata.get(key)
+            if isinstance(value, (str, int, float, bool)):
+                entry[key] = value
+        tables = metadata.get("tables")
+        if isinstance(tables, (list, tuple)):
+            entry["tables"] = [str(table) for table in tables]
+        details.append(entry)
+    return details
 
 
 def method_map(

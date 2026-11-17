@@ -39,8 +39,11 @@ def summarize_table(table_md: str) -> str:
     try:
         with observation(
             "llm.table_summary",
-            input=[{"role": "user", "content": prompt}],
-            metadata={"deployment": llm_deployment},
+            input={"table_characters": len(table_md)},
+            metadata={
+                "deployment": llm_deployment,
+                "response_format": "single_sentence",
+            },
             as_type="generation",
             model=llm_deployment,
         ) as span:
@@ -52,7 +55,7 @@ def summarize_table(table_md: str) -> str:
             if summary:
                 summary = summary.strip()
             if span is not None:
-                span.update(output=summary)
+                span.update(output={"summary_characters": len(summary or "")})
         if not summary:
             raise RuntimeError("The language model returned an empty table summary.")
         logger.debug("Generated table summary (%d characters).", len(summary))

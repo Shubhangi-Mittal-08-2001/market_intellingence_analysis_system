@@ -6,6 +6,7 @@ import unicodedata
 
 from app.config.llm import initialize_azure_openai_client
 from app.config.settings import llm_deployment
+from app.observability.tracing import observation
 from app.schema.retrieval import QueryClassification, QueryType, RetrievalMethod
 from app.service.retrieval.errors import QueryPlanningError
 
@@ -19,6 +20,18 @@ _STRUCTURED_CUES = re.compile(
 )
 _DOCUMENT_LIST_CUES = re.compile(
     r"\b(?:list|show|display)\b.{0,30}\b(?:documents?|files?|uploads?)\b"
+)
+_MARKET_DATA_CUES = re.compile(
+    r"\b(?:competitors?|companies|competitor products?|products?|features?|"
+    r"pricing|prices|market share|market segments?|segments?|funding|"
+    r"headquarters|founded|launch year|product categor(?:y|ies)|"
+    r"product status|pricing model|pricing tier|monthly price|"
+    r"customer segment|pricing strategy|feature categor(?:y|ies)|"
+    r"differentiation|feature availability)\b"
+)
+_DOCUMENT_CONTEXT_CUES = re.compile(
+    r"\b(?:documents?|reports?|pdf|docx|spreadsheets?|attachments?)\b|"
+    r"\b(?:my|uploaded)\s+files?\b"
 )
 _KEYWORD_CUES = re.compile(
     r"\b(?:exact(?: match| phrase)?|keyword|literal match|contains)\b"
@@ -39,11 +52,21 @@ def normalize_query(query: str) -> str:
     return normalized
 
 
+def is_market_data_query(normalized_query: str) -> bool:
+    """Identify questions about the shared competitor and product datasets."""
+    return bool(
+        _MARKET_DATA_CUES.search(normalized_query)
+        and not _DOCUMENT_CONTEXT_CUES.search(normalized_query)
+    )
+
+
 def classify_query(normalized_query: str) -> QueryClassification:
     """Classify clear intents with rules and delegate only ambiguous intents."""
+    market_data_requested = is_market_data_query(normalized_query)
     structured_requested = bool(
         _STRUCTURED_CUES.search(normalized_query)
         or _DOCUMENT_LIST_CUES.search(normalized_query)
+        or market_data_requested
     )
     quoted_text = bool(_QUOTED_TEXT.search(normalized_query))
     keyword_requested = quoted_text or bool(_KEYWORD_CUES.search(normalized_query))
@@ -75,7 +98,7 @@ def classify_query(normalized_query: str) -> QueryClassification:
 
 
 def _classify_ambiguous_query(normalized_query: str) -> QueryClassification:
-    logger.info(
+    logger.debug(
         "Using the configured LLM to classify an ambiguous query (length=%d).",
         len(normalized_query),
     )
@@ -83,26 +106,50 @@ def _classify_ambiguous_query(normalized_query: str) -> QueryClassification:
         "Classify the user query for document retrieval. Choose only the methods "
         "needed: semantic for conceptual questions about document contents, bm25 "
         "for keywords/exact text, and sql for counts or structured document "
-        "metadata such as status, file type, or upload date. Use hybrid when "
-        "multiple methods are needed. Do not write SQL. Return only JSON with "
+        "metadata such as status, file type, or upload date, or for questions "
+        "about competitors, products, feature comparisons, and pricing in the "
+        "structured market dataset. Use hybrid when multiple methods are needed. "
+        "Do not write SQL. Return only JSON with "
         "query_type (semantic, keyword, structured, or hybrid), "
         "retrieval_methods (an array containing semantic, bm25, and/or sql), "
         "reason (brief), and exact_match (boolean)."
     )
     try:
-        response = initialize_azure_openai_client().chat.completions.create(
+        with observation(
+            "retrieval.intent.classification",
+            as_type="generation",
+            input={"query": normalized_query},
+            metadata={"purpose": "retrieval_intent"},
             model=llm_deployment,
-            messages=[
-                {"role": "system", "content": prompt},
-                {"role": "user", "content": normalized_query},
-            ],
-            response_format={"type": "json_object"},
-            temperature=0,
+        ) as span:
+            response = initialize_azure_openai_client().chat.completions.create(
+                model=llm_deployment,
+                messages=[
+                    {"role": "system", "content": prompt},
+                    {"role": "user", "content": normalized_query},
+                ],
+                response_format={"type": "json_object"},
+                temperature=0,
+            )
+            content = response.choices[0].message.content
+            if not content:
+                raise ValueError("The classifier returned an empty response.")
+            classification = QueryClassification.model_validate_json(content)
+            if span is not None:
+                span.update(
+                    output={
+                        "query_type": classification.query_type,
+                        "retrieval_methods": classification.retrieval_methods,
+                        "reason": classification.reason,
+                        "exact_match": classification.exact_match,
+                    }
+                )
+        logger.debug(
+            "Ambiguous query classified type=%s methods=%s.",
+            classification.query_type,
+            ",".join(classification.retrieval_methods),
         )
-        content = response.choices[0].message.content
-        if not content:
-            raise ValueError("The classifier returned an empty response.")
-        return QueryClassification.model_validate_json(content)
+        return classification
     except Exception as error:
         logger.error(
             "Ambiguous query classification failed (error_type=%s).",

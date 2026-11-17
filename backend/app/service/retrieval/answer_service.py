@@ -13,12 +13,15 @@ from llama_index.core.response_synthesizers import ResponseMode
 from llama_index.core.schema import NodeWithScore, QueryBundle, TextNode
 
 from app.config.llm import get_llama_index_llm
+from app.config.settings import llm_deployment
+from app.observability.tracing import observation
 from app.schema.retrieval import (
     AnswerGenerationDraft,
     GeneratedAnswer,
     RetrievedEvidence,
 )
 from app.service.retrieval.errors import AnswerGenerationError
+from app.service.retrieval.query_engines import evidence_trace_details
 
 logger = logging.getLogger(__name__)
 _CITATION_PATTERN = re.compile(r"\[(S\d+)\]")
@@ -62,6 +65,7 @@ def generate_answer(
 ) -> GeneratedAnswer:
     """Generate and validate one answer from the already fused evidence."""
     if not evidence:
+        logger.info("Answer synthesis skipped because no evidence was retrieved.")
         return GeneratedAnswer(
             answer=(
                 "I could not find supporting evidence in your accessible "
@@ -72,6 +76,11 @@ def generate_answer(
         )
 
     started_at = perf_counter()
+    logger.debug(
+        "Answer synthesis started evidence_count=%d query_length=%d.",
+        len(evidence),
+        len(query),
+    )
     try:
         query_engine = RetrieverQueryEngine.from_args(
             retriever=_AnswerEvidenceRetriever(evidence),
@@ -79,8 +88,26 @@ def generate_answer(
             response_mode=ResponseMode.COMPACT,
             text_qa_template=_ANSWER_PROMPT,
         )
-        response = query_engine.query(query)
-        draft = AnswerGenerationDraft.model_validate_json(str(response))
+        with observation(
+            "query.answer.generate",
+            as_type="generation",
+            input={
+                "query": query,
+                "evidence": evidence_trace_details(evidence),
+            },
+            metadata={"citation_required": True},
+            model=llm_deployment,
+        ) as span:
+            response = query_engine.query(query)
+            draft = AnswerGenerationDraft.model_validate_json(str(response))
+            if span is not None:
+                span.update(
+                    output={
+                        "answer": draft.answer,
+                        "citations": draft.citations,
+                        "evidence_sufficient": draft.evidence_sufficient,
+                    }
+                )
     except Exception as error:
         logger.error(
             "LlamaIndex answer synthesis failed (error_type=%s).",

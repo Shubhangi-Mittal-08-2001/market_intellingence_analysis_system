@@ -1,6 +1,7 @@
 """ Initialize the Azure OpenAI client """
 import logging
 from functools import lru_cache
+from typing import Any
 
 from llama_index.llms.azure_openai import AzureOpenAI as LlamaIndexAzureOpenAI
 from openai import AzureOpenAI
@@ -21,15 +22,19 @@ def initialize_azure_openai_client() -> AzureOpenAI:
     )
 
 
-@lru_cache(maxsize=1)
-def get_llama_index_llm() -> LlamaIndexAzureOpenAI:
-    """Return the shared LlamaIndex Azure LLM using application settings."""
-    return LlamaIndexAzureOpenAI(
-        model=llm_deployment,
-        deployment_name=llm_deployment,
-        api_key=api_key,
-        azure_endpoint=endpoint,
-        api_version=api_version,
-        additional_kwargs={"response_format": {"type": "json_object"}},
-    )
+@lru_cache(maxsize=2)
+def get_llama_index_llm(json_output: bool = True) -> LlamaIndexAzureOpenAI:
+    """Return the shared Azure LLM, optionally constrained to JSON output."""
+    llm_kwargs: dict[str, Any] = {
+        "model": llm_deployment,
+        "deployment_name": llm_deployment,
+        "api_key": api_key,
+        "azure_endpoint": endpoint,
+        "api_version": api_version,
+    }
+    if json_output:
+        llm_kwargs["additional_kwargs"] = {
+            "response_format": {"type": "json_object"}
+        }
+    return LlamaIndexAzureOpenAI(**llm_kwargs)
 

@@ -14,6 +14,8 @@ from pydantic import (
     model_validator,
 )
 
+from app.config.settings import default_top_k
+
 RetrievalMethod = Literal["semantic", "bm25", "sql"]
 QueryType = Literal["semantic", "keyword", "structured", "hybrid"]
 DocumentStatus = Literal["processing", "processed", "failed"]
@@ -92,7 +94,7 @@ class RAGQueryRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     query: str = Field(min_length=1, max_length=4000)
-    top_k: int = Field(default=5, ge=1, le=20)
+    top_k: int = Field(default=default_top_k, ge=1, le=20)
     session_id: UUID = Field(
         description="Use the session_id returned by POST /sessions."
     )
@@ -106,10 +108,11 @@ class RAGQueryRequest(BaseModel):
 
 
 class StructuredQuerySpec(BaseModel):
-    """Allowlisted filters for read-only queries over uploaded-document metadata."""
+    """Validated request for read-only structured retrieval."""
 
     model_config = ConfigDict(extra="forbid")
 
+    target: Literal["document_metadata", "market_data"] = "document_metadata"
     operation: Literal["count", "list"] = "list"
     sort_direction: Literal["asc", "desc"] = "desc"
     status: DocumentStatus | None = None

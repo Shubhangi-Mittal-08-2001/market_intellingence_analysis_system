@@ -12,9 +12,16 @@ from app.routes.document import router as document_router
 from app.routes.query import router as query_router
 from app.routes.sessions import router as sessions_router
 from app.security.security import get_authenticated_user
-from app.observability.tracing import RequestTracingMiddleware, flush_traces
+from app.observability.tracing import (
+    RequestIdLogFilter,
+    RequestTracingMiddleware,
+    flush_traces,
+)
 
-LOG_FORMAT = "%(asctime)s | %(levelname)s | %(name)s | %(message)s"
+LOG_FORMAT = (
+    "%(asctime)s | %(levelname)s | %(name)s | request_id=%(request_id)s | "
+    "%(message)s"
+)
 DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 logs_dir = Path(__file__).resolve().parent / "app" / "logs"
@@ -22,8 +29,10 @@ logs_dir.mkdir(parents=True, exist_ok=True)
 
 console_handler = logging.StreamHandler()
 console_handler.setLevel(logging.INFO)
+console_handler.addFilter(RequestIdLogFilter())
 file_handler = logging.FileHandler(logs_dir / "application.log", encoding="utf-8")
 file_handler.setLevel(logging.DEBUG)
+file_handler.addFilter(RequestIdLogFilter())
 
 logging.basicConfig(
     level=logging.DEBUG,

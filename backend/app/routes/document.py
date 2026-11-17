@@ -67,32 +67,46 @@ async def upload_document(
 
     try:
         file_extension = Path(file.filename or "").suffix.lower()
-        if not file.filename or file_extension not in allowed_file_types:
-            logger.warning("[UPLOAD] Invalid file type attempted: %s", file.filename)
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    "Only files with extensions "
-                    f"{', '.join(allowed_file_types)} are supported"
-                ),
-            )
+        with observation(
+            "documents.upload.validate_and_read",
+            metadata={"file_extension": file_extension},
+        ) as span:
+            if not file.filename or file_extension not in allowed_file_types:
+                logger.warning(
+                    "[UPLOAD] Invalid file type attempted: %s",
+                    file.filename,
+                )
+                raise HTTPException(
+                    status_code=400,
+                    detail=(
+                        "Only files with extensions "
+                        f"{', '.join(allowed_file_types)} are supported"
+                    ),
+                )
 
-        content = await file.read(max_file_size + 1)
-        file_size = len(content)
-        if not content:
-            raise HTTPException(status_code=400, detail="Uploaded file is empty.")
-        if file_size > max_file_size:
-            logger.warning("[UPLOAD] File exceeds configured size limit: %s", file.filename)
-            raise HTTPException(
-                status_code=413,
-                detail=f"File size exceeds {max_file_size_kb} KB limit",
-            )
+            content = await file.read(max_file_size + 1)
+            file_size = len(content)
+            if not content:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Uploaded file is empty.",
+                )
+            if file_size > max_file_size:
+                logger.warning(
+                    "[UPLOAD] File exceeds configured size limit: %s",
+                    file.filename,
+                )
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"File size exceeds {max_file_size_kb} KB limit",
+                )
+            if span is not None:
+                span.update(output={"size_bytes": file_size})
 
         document_id = uuid4()
         content_type = mimetypes.guess_type(file.filename)[0] or file.content_type
         content_type = content_type or "application/octet-stream"
         upload_input = {
-            "filename": file.filename,
             "file_extension": file_extension,
             "content_type": content_type,
             "size_bytes": file_size,
@@ -189,7 +203,7 @@ async def upload_document(
 
         with observation(
             "documents.upload.persist_status",
-            input={"document_id": str(document_id), "filename": file.filename},
+            input={"document_id": str(document_id)},
         ) as span:
             await run_in_threadpool(mark_document_processed, str(document_id), result)
             if span is not None:
@@ -214,10 +228,25 @@ async def upload_document(
         logger.exception("[UPLOAD] Unexpected error while processing %s", file.filename)
         if reserved and document_id is not None:
             try:
-                await run_in_threadpool(
-                    deactivate_document_nodes, [str(document_id)]
-                )
-                await run_in_threadpool(mark_document_failed, str(document_id))
+                with observation(
+                    "documents.upload.failure_cleanup",
+                    input={"document_id": str(document_id)},
+                ) as span:
+                    deactivated_nodes = await run_in_threadpool(
+                        deactivate_document_nodes,
+                        [str(document_id)],
+                    )
+                    await run_in_threadpool(
+                        mark_document_failed,
+                        str(document_id),
+                    )
+                    if span is not None:
+                        span.update(
+                            output={
+                                "deactivated_nodes": deactivated_nodes,
+                                "status": "failed",
+                            }
+                        )
             except Exception:
                 logger.exception(
                     "[UPLOAD] Failed to deactivate vectors or mark document %s as failed",
@@ -261,7 +290,20 @@ async def list_documents(
             detail="created_at_from must be on or before created_at_to.",
         )
 
-    with observation("documents.list") as span:
+    with observation(
+        "documents.list",
+        input={
+            "status": status,
+            "filename_filter_present": filename is not None,
+            "content_type_filter_present": content_type is not None,
+            "date_filter_present": (
+                parsed_created_at_from is not None
+                or parsed_created_at_to is not None
+            ),
+            "limit": limit,
+            "offset": offset,
+        },
+    ) as span:
         documents = await run_in_threadpool(
             list_user_documents,
             str(current_user.get("user_id", "anonymous")),
@@ -302,7 +344,10 @@ async def view_document(
     current_user: Dict[str, Any] = Depends(get_authenticated_user),
 ) -> Response:
     """Open the original uploaded document, restricted to its owner."""
-    with observation("documents.content.retrieve") as span:
+    with observation(
+        "documents.content.retrieve",
+        input={"document_id": document_id},
+    ) as span:
         document = await run_in_threadpool(
             get_user_document,
             str(current_user.get("user_id", "anonymous")),

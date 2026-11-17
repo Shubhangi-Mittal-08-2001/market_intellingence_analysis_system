@@ -17,6 +17,11 @@ from app.service.query_management.errors import (
 from app.service.query_management.repository import get_query_log, list_query_logs
 from app.service.retrieval.errors import InvalidQueryError, RetrievalPipelineError
 from app.service.retrieval.query_service import execute_query
+from app.observability.tracing import (
+    observation,
+    request_id_context,
+    update_current_observation,
+)
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -28,36 +33,78 @@ async def query_documents(
     current_user: Dict[str, Any] = Depends(get_authenticated_user),
 ) -> RAGQueryResponse:
     """Return a grounded answer with citations from the user's documents."""
-    logger.info(
-        "RAG request started query_length=%d top_k=%d.",
-        len(request.query),
-        request.top_k,
-    )
-    try:
-        return await run_in_threadpool(
-            execute_query,
-            request,
-            str(current_user.get("user_id", "anonymous")),
+    trace_input = {
+        "method": "POST",
+        "route": "/query",
+        "request_id": request_id_context.get(),
+        "query": request.query,
+        "session_id": str(request.session_id),
+        "top_k": request.top_k,
+    }
+    update_current_observation(input=trace_input)
+    with observation(
+        "api.query.execute",
+        input=trace_input,
+        metadata={"user_role": current_user.get("role", "unknown")},
+    ) as span:
+        logger.info(
+            "RAG request accepted session_id=%s top_k=%d.",
+            request.session_id,
+            request.top_k,
         )
-    except InvalidQueryError as error:
-        raise HTTPException(
-            status_code=422,
-            detail=error.public_message,
-        ) from error
-    except QuerySessionNotFoundError as error:
-        raise HTTPException(status_code=404, detail=error.public_message) from error
-    except QueryManagementPersistenceError as error:
-        _raise_query_management_error(error)
-    except RetrievalPipelineError as error:
-        logger.error(
-            "RAG request failed stage=%s error_type=%s.",
-            error.stage,
-            type(error).__name__,
-        )
-        raise HTTPException(
-            status_code=502,
-            detail=error.public_message,
-        ) from error
+        logger.debug("RAG query received query_length=%d.", len(request.query))
+        try:
+            response = await run_in_threadpool(
+                execute_query,
+                request,
+                str(current_user.get("user_id", "anonymous")),
+            )
+            if span is not None:
+                span.update(
+                    output={
+                        "query_id": str(response.query_id),
+                        "normalized_query": response.normalized_query,
+                        "retrieval_plan": response.retrieval_plan.model_dump(
+                            mode="json"
+                        ),
+                        "answer": response.answer,
+                        "citations": [
+                            {
+                                "citation_id": source.citation_id,
+                                "document_id": source.document_id,
+                                "node_id": source.node_id,
+                                "page_number": source.page_number,
+                                "retrieval_methods": source.retrieval_methods,
+                            }
+                            for source in response.sources
+                        ],
+                        "source_count": len(response.sources),
+                        "evidence_sufficient": response.evidence_sufficient,
+                    }
+                )
+            return response
+        except InvalidQueryError as error:
+            raise HTTPException(
+                status_code=422,
+                detail=error.public_message,
+            ) from error
+        except QuerySessionNotFoundError as error:
+            raise HTTPException(
+                status_code=404,
+                detail=error.public_message,
+            ) from error
+        except QueryManagementPersistenceError as error:
+            _raise_query_management_error(error)
+        except RetrievalPipelineError as error:
+            logger.error(
+                "RAG request failed stage=%s error_type=%s.",
+                error.stage,
+                type(error).__name__,
+            )
+            raise HTTPException(
+                status_code=502,
+                detail=error.public_message,
+            ) from error
 
 
 @router.get(
@@ -72,23 +119,34 @@ async def list_queries(
     current_user: Dict[str, Any] = Depends(get_authenticated_user),
 ) -> list[QueryHistorySummary]:
     """List the current user's queries, optionally limited to one chat session."""
-    user_id = str(current_user.get("user_id", "anonymous"))
-    if current_user.get("role") == "anonymous" and session_id is None:
-        raise HTTPException(
-            status_code=422,
-            detail="session_id is required when authentication is disabled.",
-        )
-    try:
-        rows = await run_in_threadpool(
-            list_query_logs,
-            user_id=user_id,
-            session_id=session_id,
-            limit=limit,
-            offset=offset,
-        )
-    except QueryManagementPersistenceError as error:
-        _raise_query_management_error(error)
-    return [QueryHistorySummary.model_validate(row) for row in rows]
+    with observation(
+        "api.query_history.list",
+        input={
+            "session_filter_present": session_id is not None,
+            "limit": limit,
+            "offset": offset,
+        },
+    ) as span:
+        user_id = str(current_user.get("user_id", "anonymous"))
+        if current_user.get("role") == "anonymous" and session_id is None:
+            raise HTTPException(
+                status_code=422,
+                detail="session_id is required when authentication is disabled.",
+            )
+        try:
+            rows = await run_in_threadpool(
+                list_query_logs,
+                user_id=user_id,
+                session_id=session_id,
+                limit=limit,
+                offset=offset,
+            )
+        except QueryManagementPersistenceError as error:
+            _raise_query_management_error(error)
+        result = [QueryHistorySummary.model_validate(row) for row in rows]
+        if span is not None:
+            span.update(output={"query_count": len(result)})
+        return result
 
 
 @router.get(
@@ -102,24 +160,36 @@ async def view_query(
     current_user: Dict[str, Any] = Depends(get_authenticated_user),
 ) -> QueryHistoryDetail:
     """Return one query only if it belongs to the current user."""
-    user_id = str(current_user.get("user_id", "anonymous"))
-    if current_user.get("role") == "anonymous" and session_id is None:
-        raise HTTPException(
-            status_code=422,
-            detail="session_id is required when authentication is disabled.",
-        )
-    try:
-        row = await run_in_threadpool(
-            get_query_log,
-            query_id=query_id,
-            user_id=user_id,
-            session_id=session_id,
-        )
-    except QueryManagementPersistenceError as error:
-        _raise_query_management_error(error)
-    if row is None:
-        raise HTTPException(status_code=404, detail="Query not found.")
-    return QueryHistoryDetail.model_validate(row)
+    with observation(
+        "api.query_history.view",
+        input={
+            "query_id": str(query_id),
+            "session_filter_present": session_id is not None,
+        },
+    ) as span:
+        user_id = str(current_user.get("user_id", "anonymous"))
+        if current_user.get("role") == "anonymous" and session_id is None:
+            raise HTTPException(
+                status_code=422,
+                detail="session_id is required when authentication is disabled.",
+            )
+        try:
+            row = await run_in_threadpool(
+                get_query_log,
+                query_id=query_id,
+                user_id=user_id,
+                session_id=session_id,
+            )
+        except QueryManagementPersistenceError as error:
+            _raise_query_management_error(error)
+        if row is None:
+            if span is not None:
+                span.update(output={"found": False})
+            raise HTTPException(status_code=404, detail="Query not found.")
+        result = QueryHistoryDetail.model_validate(row)
+        if span is not None:
+            span.update(output={"found": True, "query_id": str(query_id)})
+        return result
 
 
 def _raise_query_management_error(

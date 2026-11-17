@@ -6,14 +6,21 @@ import re
 
 from app.schema.retrieval import RetrievalPlan, StructuredQuerySpec
 from app.service.retrieval.errors import InvalidQueryError
-from app.service.retrieval.query_processor import classify_query, normalize_query
+from app.service.retrieval.query_processor import (
+    classify_query,
+    is_market_data_query,
+    normalize_query,
+)
 
 _STATUS_VALUES = ("processing", "processed", "failed")
 _DATE_PATTERN = re.compile(r"\b\d{2}-\d{2}-\d{4}\b")
 _METHOD_DESCRIPTIONS = {
     "semantic": "Search active user-owned document nodes by embedding similarity.",
     "bm25": "Search active user-owned document nodes using BM25 keyword ranking.",
-    "sql": "Run a parameterized, read-only query on uploaded-document metadata.",
+    "sql": (
+        "Run read-only structured retrieval over user-owned document metadata "
+        "or the allowlisted market-intelligence tables."
+    ),
 }
 
 
@@ -121,6 +128,11 @@ def _build_structured_query(query: str) -> StructuredQuerySpec:
         raise InvalidQueryError()
 
     return StructuredQuerySpec(
+        target=(
+            "market_data"
+            if is_market_data_query(query)
+            else "document_metadata"
+        ),
         operation=operation,
         sort_direction=sort_direction,
         status=status,

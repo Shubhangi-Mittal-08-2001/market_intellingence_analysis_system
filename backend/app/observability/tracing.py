@@ -2,9 +2,12 @@
 
 from contextlib import contextmanager
 from contextvars import ContextVar, Token
+import asyncio
 import logging
 import re
-from typing import Any, Iterator
+from threading import Lock
+from time import perf_counter
+from typing import Any, Generator
 from uuid import uuid4
 
 from app.config.settings import (
@@ -17,6 +20,16 @@ logger = logging.getLogger(__name__)
 request_id_context: ContextVar[str | None] = ContextVar("request_id", default=None)
 _langfuse_client: Any = None
 _langfuse_unavailable = False
+_client_lock = Lock()
+_flush_lock = Lock()
+
+
+class RequestIdLogFilter(logging.Filter):
+    """Attach the active HTTP request ID to every application log record."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.request_id = request_id_context.get() or "-"
+        return True
 
 
 def tracing_enabled() -> bool:
@@ -30,16 +43,23 @@ def get_langfuse_client() -> Any:
     if not tracing_enabled() or _langfuse_unavailable:
         return None
     if _langfuse_client is None:
-        try:
-            from langfuse import get_client
+        with _client_lock:
+            if _langfuse_client is None and not _langfuse_unavailable:
+                try:
+                    from langfuse import get_client
 
-            _langfuse_client = get_client()
-        except ImportError:
-            _langfuse_unavailable = True
-            logger.warning("Langfuse tracing is enabled but the langfuse package is unavailable.")
-        except Exception:
-            logger.exception("Could not initialize Langfuse; request processing will continue without traces.")
-            _langfuse_unavailable = True
+                    _langfuse_client = get_client()
+                except ImportError:
+                    _langfuse_unavailable = True
+                    logger.warning(
+                        "Langfuse tracing is enabled but the package is unavailable."
+                    )
+                except Exception:
+                    logger.exception(
+                        "Could not initialize Langfuse; requests will continue "
+                        "without traces."
+                    )
+                    _langfuse_unavailable = True
     return _langfuse_client
 
 
@@ -51,7 +71,7 @@ def observation(
     metadata: dict[str, Any] | None = None,
     as_type: str = "span",
     model: str | None = None,
-) -> Iterator[Any]:
+) -> Generator[Any, None, None]:
     """Create a nested Langfuse observation while keeping tracing non-fatal."""
     client = get_langfuse_client()
     if client is None:
@@ -96,14 +116,27 @@ def observation(
 
 
 def flush_traces() -> None:
-    """Flush queued observations during application shutdown."""
+    """Flush queued observations safely after requests and at shutdown."""
+    with _flush_lock:
+        client = get_langfuse_client()
+        if client is None:
+            return
+        try:
+            client.flush()
+            logger.debug("Flushed Langfuse observations.")
+        except Exception:
+            logger.exception("Failed to flush Langfuse observations.")
+
+
+def update_current_observation(**updates: Any) -> None:
+    """Update the active Langfuse observation without affecting the request."""
     client = get_langfuse_client()
     if client is None:
         return
     try:
-        client.flush()
+        client.update_current_span(**updates)
     except Exception:
-        logger.exception("Failed to flush Langfuse observations.")
+        logger.exception("Could not update the active Langfuse observation.")
 
 
 class RequestTracingMiddleware:
@@ -134,8 +167,9 @@ class RequestTracingMiddleware:
         context_token: Token[str | None] = request_id_context.set(request_id)
         status_code = 500
         method = scope.get("method", "UNKNOWN")
-        path = scope.get("path", "")
+        started_at = perf_counter()
         headers_sent = False
+        logger.info("HTTP request started method=%s.", method)
 
         async def traced_send(message: dict[str, Any]) -> None:
             nonlocal status_code, headers_sent
@@ -153,9 +187,9 @@ class RequestTracingMiddleware:
 
         try:
             with observation(
-                f"http {method} {path}",
-                input={"method": method, "path": path, "request_id": request_id},
-                metadata={"http.method": method, "http.route": path, "request_id": request_id},
+                f"http {method}",
+                input={"method": method, "request_id": request_id},
+                metadata={"http.method": method, "request_id": request_id},
             ) as root:
                 try:
                     await self.app(scope, receive, traced_send)
@@ -167,7 +201,7 @@ class RequestTracingMiddleware:
                 finally:
                     if root is not None:
                         route = scope.get("route")
-                        route_template = getattr(route, "path", path)
+                        route_template = getattr(route, "path", "<unmatched>")
                         level = "ERROR" if status_code >= 500 else "WARNING" if status_code >= 400 else "DEFAULT"
                         root.update(
                             level=level,
@@ -176,6 +210,30 @@ class RequestTracingMiddleware:
                             output={"status_code": status_code, "request_id": request_id},
                         )
         finally:
+            route = scope.get("route")
+            route_template = getattr(route, "path", "<unmatched>")
+            completion_level = (
+                logging.ERROR
+                if status_code >= 500
+                else logging.WARNING
+                if status_code >= 400
+                else logging.INFO
+            )
+            logger.log(
+                completion_level,
+                "HTTP request completed method=%s route=%s status_code=%d "
+                "elapsed_ms=%.1f.",
+                method,
+                route_template,
+                status_code,
+                (perf_counter() - started_at) * 1000,
+            )
             if not headers_sent:
                 logger.debug("Request %s completed without an HTTP response start.", request_id)
-            request_id_context.reset(context_token)
+            try:
+                if tracing_enabled():
+                    await asyncio.to_thread(flush_traces)
+            except Exception:
+                logger.exception("Could not flush traces for request %s.", request_id)
+            finally:
+                request_id_context.reset(context_token)
