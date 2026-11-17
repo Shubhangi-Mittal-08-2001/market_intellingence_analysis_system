@@ -18,6 +18,7 @@ from llama_index.core.schema import (
 )
 from llama_index.embeddings.azure_openai import AzureOpenAIEmbedding
 from llama_parse import LlamaParse
+from sqlalchemy import bindparam, text
 
 from app.config.settings import (
     api_key,
@@ -128,19 +129,63 @@ def _generate_embeddings(nodes: List[BaseNode]) -> int:
     return len(nodes)
 
 
-def _link_nodes_to_document(nodes: List[BaseNode], document_id: str) -> None:
-    """Attach the uploaded document reference to every persisted node."""
+def _link_nodes_to_document(
+    nodes: List[BaseNode],
+    document_id: str,
+    user_id: str,
+) -> None:
+    """Attach document and owner metadata to every persisted node."""
     for node in nodes:
+        node.metadata["document_id"] = document_id
+        node.metadata["user_id"] = user_id
+        node.excluded_embed_metadata_keys = list(
+            dict.fromkeys(
+                [
+                    *node.excluded_embed_metadata_keys,
+                    "document_id",
+                    "user_id",
+                ]
+            )
+        )
         node.relationships[NodeRelationship.SOURCE] = RelatedNodeInfo(
             node_id=document_id,
             node_type=ObjectType.DOCUMENT,
         )
 
 
+def deactivate_document_nodes(document_ids: List[str]) -> int:
+    """Archive indexed nodes linked to historical document IDs without deleting them."""
+    document_ids = list(dict.fromkeys(document_ids))
+    if not document_ids:
+        return 0
+
+    vector_store = create_vector_store()
+    table = vector_store._table_class.__table__
+    preparer = vector_store.client.dialect.identifier_preparer
+    table_name = ".".join(
+        preparer.quote(identifier)
+        for identifier in (table.schema or "public", table.name)
+    )
+    statement = text(
+        f"""
+        UPDATE {table_name}
+        SET active_status = FALSE, updated_at = CURRENT_TIMESTAMP
+        WHERE active_status IS TRUE
+          AND metadata_ ->> 'ref_doc_id' IN :document_ids
+        """
+    ).bindparams(bindparam("document_ids", expanding=True))
+    with vector_store.client.begin() as connection:
+        result = connection.execute(
+            statement, {"document_ids": document_ids}
+        )
+    return result.rowcount or 0
+
+
 def process_document(
     file_path: str,
     original_filename: Optional[str] = None,
     document_id: Optional[str] = None,
+    user_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Parse, chunk, enrich, embed, and persist a document's nodes."""
     initialize_services()
@@ -149,6 +194,7 @@ def process_document(
 
     source_name = original_filename or Path(file_path).name
     source_document_id = document_id or str(uuid4())
+    source_user_id = user_id or "anonymous"
     metadata = {
         "source": source_name,
         "file_type": Path(source_name).suffix.lower(),
@@ -220,7 +266,7 @@ def process_document(
         if span is not None:
             span.update(output={"images": image_captions_generated})
 
-    _link_nodes_to_document(all_nodes, source_document_id)
+    _link_nodes_to_document(all_nodes, source_document_id, source_user_id)
 
     content_types: Dict[str, int] = {}
     for node in all_nodes:

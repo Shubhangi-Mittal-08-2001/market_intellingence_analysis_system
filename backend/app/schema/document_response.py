@@ -14,7 +14,9 @@ class DocumentSummaryResponse(BaseModel):
     filename: str
     content_type: str
     status: Literal["processing", "processed", "failed"]
+    active_status: bool
     created_at: datetime
+    updated_at: datetime
     size_bytes: int
     chunks_created: int
     content_types: dict[str, int]

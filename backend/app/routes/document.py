@@ -1,12 +1,13 @@
+from datetime import datetime
 import hashlib
 import logging
 import mimetypes
 import os
 import tempfile
 from pathlib import Path
-from typing import Dict, Any
+from typing import Dict, Any, Literal
 from urllib.parse import quote
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, File, UploadFile, Depends, HTTPException, Response
 from fastapi.concurrency import run_in_threadpool
@@ -22,7 +23,10 @@ from app.service.document_management.repository import (
     mark_document_processed,
     reserve_document,
 )
-from app.service.ingestion.document_processing import process_document
+from app.service.ingestion.document_processing import (
+    deactivate_document_nodes,
+    process_document,
+)
 from app.observability.tracing import observation
 
 router = APIRouter()
@@ -50,6 +54,8 @@ async def upload_document(
     tmp_path = None
     document_id = None
     reserved = False
+    retry = False
+    previous_document_ids: list[str] = []
 
     try:
         file_extension = Path(file.filename or "").suffix.lower()
@@ -88,7 +94,12 @@ async def upload_document(
             input=upload_input,
             metadata={"file_extension": file_extension, "size_bytes": file_size},
         ) as span:
-            reserved, existing_document = await run_in_threadpool(
+            (
+                reserved,
+                retry,
+                existing_document,
+                previous_document_ids,
+            ) = await run_in_threadpool(
                 reserve_document,
                 document_id=str(document_id),
                 user_id=str(current_user.get("user_id", "anonymous")),
@@ -97,8 +108,14 @@ async def upload_document(
                 content_type=content_type,
                 file_data=content,
             )
+            if reserved:
+                document_id = UUID(existing_document["document_id"])
             if span is not None:
-                span.update(output={"reserved": reserved, "status": existing_document["status"]})
+                span.update(output={
+                    "reserved": reserved,
+                    "retry": retry,
+                    "status": existing_document["status"],
+                })
         if not reserved:
             if existing_document["status"] == "processing":
                 raise HTTPException(
@@ -108,7 +125,7 @@ async def upload_document(
             if existing_document["status"] == "failed":
                 raise HTTPException(
                     status_code=409,
-                    detail="Processing this document previously failed; it was not re-indexed.",
+                    detail="The failed document could not be reserved for retry.",
                 )
             return DocumentUploadResponse(
                 document_id=existing_document["document_id"],
@@ -131,6 +148,17 @@ async def upload_document(
             tmp_file.write(content)
             tmp_path = tmp_file.name
 
+        if retry:
+            with observation(
+                "documents.upload.deactivate_previous_vectors",
+                input={"document_ids": previous_document_ids},
+            ) as span:
+                deactivated_nodes = await run_in_threadpool(
+                    deactivate_document_nodes, previous_document_ids
+                )
+                if span is not None:
+                    span.update(output={"deactivated_nodes": deactivated_nodes})
+
         with observation(
             "documents.upload.process",
             input={**upload_input, "document_id": str(document_id)},
@@ -141,6 +169,7 @@ async def upload_document(
                 tmp_path,
                 file.filename,
                 str(document_id),
+                str(current_user.get("user_id", "anonymous")),
             )
             if span is not None:
                 span.update(output={
@@ -177,10 +206,13 @@ async def upload_document(
         logger.exception("[UPLOAD] Unexpected error while processing %s", file.filename)
         if reserved and document_id is not None:
             try:
+                await run_in_threadpool(
+                    deactivate_document_nodes, [str(document_id)]
+                )
                 await run_in_threadpool(mark_document_failed, str(document_id))
             except Exception:
                 logger.exception(
-                    "[UPLOAD] Failed to mark document %s as failed",
+                    "[UPLOAD] Failed to deactivate vectors or mark document %s as failed",
                     document_id,
                 )
         raise HTTPException(
@@ -199,13 +231,23 @@ async def upload_document(
 
 @router.get("/documents", response_model=list[DocumentSummaryResponse])
 async def list_documents(
+    status: Literal["processing", "processed", "failed"] | None = None,
+    filename: str | None = None,
+    content_type: str | None = None,
+    created_at_from: datetime | None = None,
+    created_at_to: datetime | None = None,
     current_user: Dict[str, Any] = Depends(get_authenticated_user),
 ) -> list[DocumentSummaryResponse]:
-    """List documents uploaded by the authenticated user."""
+    """List the authenticated user's documents with optional metadata filters."""
     with observation("documents.list") as span:
         documents = await run_in_threadpool(
             list_user_documents,
             str(current_user.get("user_id", "anonymous")),
+            status=status,
+            filename=filename,
+            content_type=content_type,
+            created_at_from=created_at_from,
+            created_at_to=created_at_to,
         )
         if span is not None:
             span.update(output={"document_count": len(documents)})

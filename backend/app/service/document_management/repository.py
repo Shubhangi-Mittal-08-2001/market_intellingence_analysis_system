@@ -1,11 +1,12 @@
 """Persistence for uploaded documents and their ingestion status."""
 
+from datetime import datetime
 from functools import lru_cache
 import json
 import logging
 from typing import Any
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import Engine, make_url
 
 from app.config.settings import database_url, document_table_name
@@ -35,17 +36,47 @@ def _ensure_table() -> None:
             content_type TEXT NOT NULL,
             file_data BYTEA NOT NULL,
             status TEXT NOT NULL,
+            active_status BOOLEAN NOT NULL DEFAULT TRUE,
             created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
             size_bytes BIGINT NOT NULL,
             chunks_created INTEGER NOT NULL DEFAULT 0,
             content_types JSONB NOT NULL DEFAULT '{{}}',
             image_captions_generated INTEGER NOT NULL DEFAULT 0,
-            embeddings_generated INTEGER NOT NULL DEFAULT 0,
-            UNIQUE (user_id, content_hash)
+            embeddings_generated INTEGER NOT NULL DEFAULT 0
         )
     """
     with _get_engine().begin() as connection:
         connection.exec_driver_sql(statement)
+        connection.exec_driver_sql(
+            f"ALTER TABLE {_quoted_table_name} "
+            "ADD COLUMN IF NOT EXISTS active_status BOOLEAN NOT NULL DEFAULT TRUE"
+        )
+        connection.exec_driver_sql(
+            f"ALTER TABLE {_quoted_table_name} "
+            "ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE "
+            "NOT NULL DEFAULT CURRENT_TIMESTAMP"
+        )
+
+        for constraint in inspect(connection).get_unique_constraints(
+            document_table_name
+        ):
+            if constraint.get("column_names") == ["user_id", "content_hash"]:
+                constraint_name = connection.dialect.identifier_preparer.quote(
+                    constraint["name"]
+                )
+                connection.exec_driver_sql(
+                    f"ALTER TABLE {_quoted_table_name} "
+                    f"DROP CONSTRAINT IF EXISTS {constraint_name}"
+                )
+
+        index_name = f"{document_table_name[:40]}_active_user_hash_uidx"
+        quoted_index_name = connection.dialect.identifier_preparer.quote(index_name)
+        connection.exec_driver_sql(
+            f"CREATE UNIQUE INDEX IF NOT EXISTS {quoted_index_name} "
+            f"ON {_quoted_table_name} (user_id, content_hash) "
+            "WHERE active_status IS TRUE"
+        )
 
 
 def _decode_content_types(value: Any) -> dict[str, int]:
@@ -62,8 +93,8 @@ def reserve_document(
     filename: str,
     content_type: str,
     file_data: bytes,
-) -> tuple[bool, dict[str, Any]]:
-    """Atomically register a new upload or return the existing matching document."""
+) -> tuple[bool, bool, dict[str, Any], list[str]]:
+    """Reserve a new upload or create a new active version for a failed upload."""
     _ensure_table()
     insert_statement = text(
         f"""
@@ -74,47 +105,108 @@ def reserve_document(
             :document_id, :user_id, :content_hash, :filename, :content_type,
             :file_data, 'processing', :size_bytes
         )
-        ON CONFLICT (user_id, content_hash) DO NOTHING
+        ON CONFLICT (user_id, content_hash)
+        WHERE active_status IS TRUE
+        DO NOTHING
         """
     )
     select_statement = text(
         f"""
         SELECT document_id, filename, content_type, status, size_bytes,
                chunks_created, content_types, image_captions_generated,
-               embeddings_generated
+               embeddings_generated, active_status, created_at, updated_at
+        FROM {_quoted_table_name}
+        WHERE user_id = :user_id
+          AND content_hash = :content_hash
+          AND active_status IS TRUE
+        FOR UPDATE
+        """
+    )
+    history_statement = text(
+        f"""
+        SELECT document_id
         FROM {_quoted_table_name}
         WHERE user_id = :user_id AND content_hash = :content_hash
+        ORDER BY created_at, document_id
+        """
+    )
+    deactivate_statement = text(
+        f"""
+        UPDATE {_quoted_table_name}
+        SET active_status = FALSE, updated_at = CURRENT_TIMESTAMP
+        WHERE document_id = :document_id
+          AND status = 'failed'
+          AND active_status IS TRUE
         """
     )
     with _get_engine().begin() as connection:
-        result = connection.execute(
-            insert_statement,
-            {
-                "document_id": document_id,
-                "user_id": user_id,
-                "content_hash": content_hash,
-                "filename": filename,
-                "content_type": content_type,
-                "file_data": file_data,
-                "size_bytes": len(file_data),
-            },
-        )
-        row = connection.execute(
-            select_statement,
-            {"user_id": user_id, "content_hash": content_hash},
-        ).mappings().one()
+        insert_parameters = {
+            "document_id": document_id,
+            "user_id": user_id,
+            "content_hash": content_hash,
+            "filename": filename,
+            "content_type": content_type,
+            "file_data": file_data,
+            "size_bytes": len(file_data),
+        }
+        result = connection.execute(insert_statement, insert_parameters)
+        inserted = result.rowcount == 1
+        retry = False
+        previous_document_ids: list[str] = []
+        if inserted:
+            row = connection.execute(
+                select_statement,
+                {"user_id": user_id, "content_hash": content_hash},
+            ).mappings().one()
+        else:
+            row = connection.execute(
+                select_statement,
+                {"user_id": user_id, "content_hash": content_hash},
+            ).mappings().one()
+            retry = row["status"] == "failed"
+        if retry:
+            previous_document_ids = [
+                history_row["document_id"]
+                for history_row in connection.execute(
+                    history_statement,
+                    {"user_id": user_id, "content_hash": content_hash},
+                ).mappings()
+            ]
+            deactivate_result = connection.execute(
+                deactivate_statement, {"document_id": row["document_id"]}
+            )
+            if deactivate_result.rowcount != 1:
+                raise LookupError(
+                    f"Failed document {row['document_id']} could not be archived for retry."
+                )
+            retry_result = connection.execute(insert_statement, insert_parameters)
+            if retry_result.rowcount != 1:
+                raise LookupError(
+                    f"Failed document {row['document_id']} could not be replaced for retry."
+                )
+            row = connection.execute(
+                select_statement,
+                {"user_id": user_id, "content_hash": content_hash},
+            ).mappings().one()
 
     document = dict(row)
     document["content_types"] = _decode_content_types(document["content_types"])
-    created = result.rowcount == 1
-    if created:
+    reserved = inserted or retry
+    if inserted:
         logger.info(
             "Persisted document in table %s: document_id=%s user_id=%s status=processing",
             document_table_name,
             document_id,
             user_id,
         )
-    return created, document
+    elif retry:
+        logger.info(
+            "Retrying failed document in table %s: document_id=%s user_id=%s",
+            document_table_name,
+            document["document_id"],
+            user_id,
+        )
+    return reserved, retry, document, previous_document_ids
 
 
 def mark_document_processed(document_id: str, result: dict[str, Any]) -> None:
@@ -127,8 +219,9 @@ def mark_document_processed(document_id: str, result: dict[str, Any]) -> None:
             chunks_created = :chunks_created,
             content_types = :content_types,
             image_captions_generated = :image_captions_generated,
-            embeddings_generated = :embeddings_generated
-        WHERE document_id = :document_id
+            embeddings_generated = :embeddings_generated,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE document_id = :document_id AND active_status IS TRUE
         """
     )
     with _get_engine().begin() as connection:
@@ -152,43 +245,70 @@ def mark_document_processed(document_id: str, result: dict[str, Any]) -> None:
 
 
 def mark_document_failed(document_id: str) -> None:
-    """Mark a reserved document as failed so a duplicate cannot re-index it."""
+    """Mark a reserved document as failed so it can be safely retried later."""
     _ensure_table()
     statement = text(
-        f"UPDATE {_quoted_table_name} SET status = 'failed' "
-        "WHERE document_id = :document_id"
+        f"UPDATE {_quoted_table_name} "
+        "SET status = 'failed', updated_at = CURRENT_TIMESTAMP "
+        "WHERE document_id = :document_id AND active_status IS TRUE"
     )
     with _get_engine().begin() as connection:
         update_result = connection.execute(
             statement, {"document_id": document_id}
         )
-    if update_result.rowcount == 1:
-        logger.info(
-            "Updated document in table %s: document_id=%s status=failed",
-            document_table_name,
-            document_id,
-        )
+        if update_result.rowcount != 1:
+            raise LookupError(f"Active uploaded document {document_id} was not found.")
+    logger.info(
+        "Updated document in table %s: document_id=%s status=failed",
+        document_table_name,
+        document_id,
+    )
 
 
-def list_user_documents(user_id: str) -> list[dict[str, Any]]:
-    """Return upload metadata belonging only to the requested user."""
+def list_user_documents(
+    user_id: str,
+    *,
+    status: str | None = None,
+    filename: str | None = None,
+    content_type: str | None = None,
+    created_at_from: datetime | None = None,
+    created_at_to: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """Return a user's upload metadata matching the supplied filters."""
     _ensure_table()
+    conditions = ["user_id = :user_id"]
+    parameters: dict[str, Any] = {"user_id": user_id}
+    if status is not None:
+        conditions.append("status = :status")
+        parameters["status"] = status
+    if filename is not None:
+        conditions.append("filename ILIKE :filename")
+        parameters["filename"] = f"%{filename}%"
+    if content_type is not None:
+        conditions.append("content_type = :content_type")
+        parameters["content_type"] = content_type
+    if created_at_from is not None:
+        conditions.append("created_at >= :created_at_from")
+        parameters["created_at_from"] = created_at_from
+    if created_at_to is not None:
+        conditions.append("created_at <= :created_at_to")
+        parameters["created_at_to"] = created_at_to
+
     statement = text(
         f"""
-        SELECT document_id, filename, content_type, status, created_at,
+        SELECT document_id, filename, content_type, status, active_status,
+               created_at, updated_at,
                size_bytes, chunks_created, content_types,
                image_captions_generated, embeddings_generated
         FROM {_quoted_table_name}
-        WHERE user_id = :user_id
+        WHERE {" AND ".join(conditions)}
         ORDER BY created_at DESC, document_id DESC
         """
     )
     with _get_engine().connect() as connection:
         documents = [
             dict(row)
-            for row in connection.execute(
-                statement, {"user_id": user_id}
-            ).mappings()
+            for row in connection.execute(statement, parameters).mappings()
         ]
     for document in documents:
         document["content_types"] = _decode_content_types(document["content_types"])
