@@ -9,6 +9,8 @@ from fastapi import Depends, FastAPI
 
 from app.routes.health import router as health_router
 from app.routes.document import router as document_router
+from app.routes.query import router as query_router
+from app.routes.sessions import router as sessions_router
 from app.security.security import get_authenticated_user
 from app.observability.tracing import RequestTracingMiddleware, flush_traces
 
@@ -55,6 +57,14 @@ app.include_router(health_router, tags=["Health"])
 app.include_router(
     document_router,
     tags=["Documents"],
+    dependencies=[Depends(get_authenticated_user)],
+)
+app.include_router(
+    query_router,
+    dependencies=[Depends(get_authenticated_user)],
+)
+app.include_router(
+    sessions_router,
     dependencies=[Depends(get_authenticated_user)],
 )
 

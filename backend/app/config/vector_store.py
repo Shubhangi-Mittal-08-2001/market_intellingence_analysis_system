@@ -6,20 +6,29 @@ from functools import lru_cache
 
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
+from llama_index.core.vector_stores.types import FilterOperator, MetadataFilter
 from llama_index.vector_stores.postgres import PGVectorStore
 
+from app.config.embeddings import embedding_dimension
 from app.config.settings import database_url
 
 vector_store_table_name = os.environ.get(
-    "DB_TABLE_NAME", "medical_documents_embeddings"
+    "DB_TABLE_NAME", "market_documents_embeddings"
 )
-embedding_dimension = int(os.environ.get("EMBEDDING_DIMENSION", 1536))
-embedding_batch_size = int(os.environ.get("EMBEDDING_BATCH_SIZE", 16))
 
-if embedding_dimension <= 0:
-    raise ValueError("EMBEDDING_DIMENSION must be a positive integer.")
-if embedding_batch_size <= 0:
-    raise ValueError("EMBEDDING_BATCH_SIZE must be a positive integer.")
+
+class ParameterizedMetadataPGVectorStore(PGVectorStore):
+    """PGVector store whose user metadata equality filters stay parameterized."""
+
+    def _build_filter_clause(self, filter_: MetadataFilter):
+        if (
+            filter_.key != "user_id"
+            or filter_.operator != FilterOperator.EQ
+            or not isinstance(filter_.value, str)
+        ):
+            raise ValueError("Only parameterized user_id equality filters are allowed.")
+        return self._table_class.metadata_["user_id"].astext == filter_.value
+
 
 if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", vector_store_table_name):
     raise ValueError("DB_TABLE_NAME must be a valid PostgreSQL table identifier.")
@@ -58,9 +67,8 @@ def _ensure_embedding_audit_columns(vector_store: PGVectorStore) -> None:
         )
 
 
-@lru_cache(maxsize=1)
-def create_vector_store() -> PGVectorStore:
-    """Create the LlamaIndex PGVectorStore using the configured database URL."""
+def _create_vector_store(*, perform_setup: bool) -> PGVectorStore:
+    """Create a configured vector store, optionally initializing its schema."""
     if not database_url:
         raise EnvironmentError("Missing DATABASE_URL for vector-store persistence.")
 
@@ -78,12 +86,25 @@ def create_vector_store() -> PGVectorStore:
         query=async_query,
     )
 
-    vector_store = PGVectorStore.from_params(
+    return ParameterizedMetadataPGVectorStore.from_params(
         connection_string=sync_url.render_as_string(hide_password=False),
         async_connection_string=async_url.render_as_string(hide_password=False),
         table_name=vector_store_table_name,
         embed_dim=embedding_dimension,
+        perform_setup=perform_setup,
         customize_query_fn=_filter_active_embeddings,
     )
+
+
+@lru_cache(maxsize=1)
+def create_vector_store() -> PGVectorStore:
+    """Create and initialize the PGVectorStore used by document ingestion."""
+    vector_store = _create_vector_store(perform_setup=True)
     _ensure_embedding_audit_columns(vector_store)
     return vector_store
+
+
+@lru_cache(maxsize=1)
+def get_retrieval_vector_store() -> PGVectorStore:
+    """Access the existing PGVector table without running schema setup."""
+    return _create_vector_store(perform_setup=False)

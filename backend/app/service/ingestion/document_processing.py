@@ -16,21 +16,16 @@ from llama_index.core.schema import (
     RelatedNodeInfo,
     TextNode,
 )
-from llama_index.embeddings.azure_openai import AzureOpenAIEmbedding
 from llama_parse import LlamaParse
 from sqlalchemy import bindparam, text
 
-from app.config.settings import (
-    api_key,
-    api_version,
-    embedding_deployment,
-    endpoint,
-)
-from app.config.vector_store import (
-    create_vector_store,
+from app.config.embeddings import (
+    EmbeddingModel,
     embedding_batch_size,
     embedding_dimension,
+    get_embedding_model,
 )
+from app.config.vector_store import create_vector_store
 from app.service.ingestion.captioning import generate_caption
 from app.service.ingestion.image_extraction import extract_images_from_document
 from app.service.ingestion.recursive_character_chunking import (
@@ -45,7 +40,7 @@ from app.observability.tracing import observation
 
 logger = logging.getLogger(__name__)
 
-_embed_model: Optional[AzureOpenAIEmbedding] = None
+_embed_model: Optional[EmbeddingModel] = None
 _recursive_character_chunker: Optional[RecursiveCharacterChunker] = None
 
 
@@ -55,18 +50,7 @@ def initialize_services() -> None:
 
     if _embed_model is not None and _recursive_character_chunker is not None:
         return
-    if not embedding_deployment:
-        raise EnvironmentError(
-            "Missing AZURE_OPENAI_EMBEDDING_DEPLOYMENT for document embeddings."
-        )
-
-    _embed_model = AzureOpenAIEmbedding(
-        model=embedding_deployment,
-        deployment_name=embedding_deployment,
-        api_key=api_key,
-        azure_endpoint=endpoint,
-        api_version=api_version,
-    )
+    _embed_model = get_embedding_model()
     _recursive_character_chunker = RecursiveCharacterChunker()
 
 

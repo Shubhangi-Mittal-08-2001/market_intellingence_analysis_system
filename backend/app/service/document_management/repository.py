@@ -1,6 +1,6 @@
 """Persistence for uploaded documents and their ingestion status."""
 
-from datetime import date, datetime
+from datetime import date
 from functools import lru_cache
 import json
 import logging
@@ -23,6 +23,11 @@ def _get_engine() -> Engine:
 
     sync_url = make_url(database_url).set(drivername="postgresql+psycopg2")
     return create_engine(sync_url)
+
+
+def get_document_engine() -> Engine:
+    """Return the shared engine for document and query-history persistence."""
+    return _get_engine()
 
 
 def _ensure_table() -> None:

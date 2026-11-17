@@ -1,0 +1,221 @@
+"""LlamaIndex query-engine and retriever composition for RAG."""
+
+import asyncio
+from collections.abc import Sequence
+import logging
+from time import perf_counter
+from typing import Any
+from typing import Callable
+
+from pydantic import PrivateAttr
+
+from llama_index.core.base.base_retriever import BaseRetriever
+from llama_index.core.query_engine import RetrieverQueryEngine
+from llama_index.core.retrievers import QueryFusionRetriever
+from llama_index.core.response_synthesizers import ResponseMode
+from llama_index.core.response_synthesizers.no_text import NoText
+from llama_index.core.schema import (
+    MetadataMode,
+    NodeWithScore,
+    QueryBundle,
+    TextNode,
+)
+
+from app.schema.retrieval import RetrievalMethod, RetrievedEvidence
+
+logger = logging.getLogger(__name__)
+EvidenceOperation = Callable[[str], list[RetrievedEvidence]]
+
+
+class EvidenceRetriever(BaseRetriever):
+    """Run an evidence operation and expose its results as LlamaIndex nodes."""
+
+    _operation: EvidenceOperation = PrivateAttr()
+    _evidence_by_node_id: dict[str, RetrievedEvidence] = PrivateAttr(
+        default_factory=dict
+    )
+
+    def __init__(self, operation: EvidenceOperation) -> None:
+        super().__init__(callback_manager=None)
+        self._operation = operation
+        self._evidence_by_node_id = {}
+
+    def _retrieve(self, query_bundle: QueryBundle) -> list[NodeWithScore]:
+        evidence = self._operation(query_bundle.query_str)
+        nodes: list[NodeWithScore] = []
+        self._evidence_by_node_id.clear()
+        for index, item in enumerate(evidence):
+            node_id = f"retrieved-evidence-{index}"
+            node = TextNode(
+                id_=node_id,
+                text=item.text,
+                metadata=item.metadata,
+            )
+            self._evidence_by_node_id[node_id] = item
+            nodes.append(NodeWithScore(node=node))
+        return nodes
+
+    @property
+    def evidence_by_node_id(self) -> dict[str, RetrievedEvidence]:
+        return self._evidence_by_node_id
+
+
+class MethodTrackingRetriever(BaseRetriever):
+    """Record which methods returned each node without changing its hash."""
+
+    _delegate: BaseRetriever = PrivateAttr()
+    _method: RetrievalMethod = PrivateAttr()
+    _node_hashes: set[str] = PrivateAttr(default_factory=set)
+
+    def __init__(
+        self,
+        delegate: BaseRetriever,
+        method: RetrievalMethod,
+    ) -> None:
+        super().__init__(callback_manager=delegate.callback_manager)
+        self._delegate = delegate
+        self._method = method
+        self._node_hashes = set()
+
+    def _retrieve(self, query_bundle: QueryBundle) -> list[NodeWithScore]:
+        started_at = perf_counter()
+        try:
+            nodes = self._delegate.retrieve(query_bundle)
+        except Exception as error:
+            logger.error(
+                "LlamaIndex retriever failed method=%s error_type=%s.",
+                self._method,
+                type(error).__name__,
+            )
+            raise
+        self._record_nodes(nodes)
+        logger.info(
+            "LlamaIndex retriever completed method=%s result_count=%d "
+            "elapsed_ms=%.1f.",
+            self._method,
+            len(nodes),
+            (perf_counter() - started_at) * 1000,
+        )
+        return nodes
+
+    async def _aretrieve(self, query_bundle: QueryBundle) -> list[NodeWithScore]:
+        return await asyncio.to_thread(self._retrieve, query_bundle)
+
+    def _record_nodes(self, nodes: list[NodeWithScore]) -> None:
+        self._node_hashes = {node.node.hash for node in nodes}
+
+    @property
+    def method(self) -> RetrievalMethod:
+        return self._method
+
+    @property
+    def node_hashes(self) -> set[str]:
+        return self._node_hashes
+
+
+def create_retriever_query_engine(
+    retrievers: Sequence[tuple[RetrievalMethod, BaseRetriever]],
+    llm: Any,
+    top_k: int,
+) -> tuple[RetrieverQueryEngine, list[MethodTrackingRetriever]]:
+    """Build a no-synthesis RQE, using LlamaIndex RRF for multiple methods."""
+    tracked_retrievers = [
+        MethodTrackingRetriever(retriever, method)
+        for method, retriever in retrievers
+    ]
+    if len(tracked_retrievers) == 1:
+        retriever = tracked_retrievers[0]
+    else:
+        retriever = QueryFusionRetriever(
+            retrievers=tracked_retrievers,
+            llm=llm,
+            similarity_top_k=top_k,
+            num_queries=1,
+            mode="reciprocal_rerank",
+            use_async=True,
+        )
+    query_engine = RetrieverQueryEngine.from_args(
+        retriever=retriever,
+        llm=llm,
+        response_synthesizer=NoText(llm=llm),
+        response_mode=ResponseMode.NO_TEXT,
+    )
+    return query_engine, tracked_retrievers
+
+
+def nodes_to_evidence(
+    source_nodes: Sequence[NodeWithScore],
+    retrieval_methods_by_hash: dict[str, list[RetrievalMethod]],
+    preserved_evidence_by_node_id: dict[str, RetrievedEvidence],
+    default_methods: list[RetrievalMethod],
+) -> list[RetrievedEvidence]:
+    """Restore evidence objects while preserving fusion order and provenance."""
+    evidence = []
+    for source_node in source_nodes:
+        node = source_node.node
+        existing = preserved_evidence_by_node_id.get(node.node_id)
+        if existing is not None:
+            item = RetrievedEvidence(
+                text=existing.text,
+                source=existing.source,
+                metadata=dict(existing.metadata),
+                document_id=existing.document_id,
+                node_id=existing.node_id,
+                source_references=list(existing.source_references),
+                retrieval_methods=list(existing.retrieval_methods),
+                rrf_score=source_node.score or 0.0,
+            )
+        else:
+            metadata = dict(node.metadata)
+            document_id = _string_or_none(
+                metadata.get("document_id") or metadata.get("ref_doc_id")
+            )
+            source = (
+                _string_or_none(metadata.get("source"))
+                or _string_or_none(metadata.get("filename"))
+                or "Uploaded document"
+            )
+            source_references = list(
+                dict.fromkeys(
+                    reference
+                    for reference in (
+                        document_id,
+                        source,
+                        _string_or_none(metadata.get("ref_doc_id")),
+                    )
+                    if reference
+                )
+            )
+            item = RetrievedEvidence(
+                text=node.get_content(metadata_mode=MetadataMode.NONE),
+                source=source,
+                metadata=metadata,
+                document_id=document_id,
+                node_id=node.node_id,
+                source_references=source_references,
+                rrf_score=source_node.score or 0.0,
+            )
+
+        item.retrieval_methods = retrieval_methods_by_hash.get(
+            node.hash,
+            default_methods,
+        )
+        evidence.append(item)
+    return evidence
+
+
+def method_map(
+    retrievers: Sequence[MethodTrackingRetriever],
+) -> dict[str, list[RetrievalMethod]]:
+    """Map fused node hashes to the methods that retrieved each node."""
+    methods_by_hash: dict[str, list[RetrievalMethod]] = {}
+    for retriever in retrievers:
+        for node_hash in retriever.node_hashes:
+            methods = methods_by_hash.setdefault(node_hash, [])
+            if retriever.method not in methods:
+                methods.append(retriever.method)
+    return methods_by_hash
+
+
+def _string_or_none(value: Any) -> str | None:
+    return str(value) if value is not None else None

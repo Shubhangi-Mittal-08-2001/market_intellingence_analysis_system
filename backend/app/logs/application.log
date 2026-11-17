@@ -2003,3 +2003,435 @@ openai.BadRequestError: Error code: 400 - Unsupported value: 'temperature' does 
 2026-11-17 12:54:09 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
 2026-11-17 12:54:25 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
 2026-11-17 12:54:51 | INFO | main | Application shutdown
+2026-11-17 17:04:50 | INFO | main | Application startup
+2026-11-17 17:05:04 | DEBUG | urllib3.connectionpool | Starting new HTTPS connection (1): cloud.langfuse.com:443
+2026-11-17 17:05:04 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-17 17:05:30 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-17 17:05:40 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-17 17:06:05 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-17 17:11:49 | INFO | main | Application shutdown
+2026-11-17 17:11:57 | INFO | main | Application startup
+2026-11-17 17:12:03 | INFO | main | Application shutdown
+2026-11-17 17:12:09 | INFO | main | Application startup
+2026-11-17 17:12:15 | INFO | main | Application shutdown
+2026-11-17 17:12:21 | INFO | main | Application startup
+2026-11-17 17:12:30 | INFO | main | Application shutdown
+2026-11-17 17:12:38 | INFO | main | Application startup
+2026-11-17 17:12:38 | INFO | main | Application shutdown
+2026-11-17 17:12:44 | INFO | main | Application startup
+2026-11-17 17:15:30 | INFO | main | Application shutdown
+2026-11-17 17:15:37 | INFO | main | Application startup
+2026-11-17 17:17:22 | INFO | main | Application shutdown
+2026-11-17 17:17:28 | INFO | main | Application startup
+2026-11-17 17:17:34 | INFO | main | Application shutdown
+2026-11-17 17:17:41 | INFO | main | Application startup
+2026-11-17 17:22:34 | DEBUG | urllib3.connectionpool | Starting new HTTPS connection (1): cloud.langfuse.com:443
+2026-11-17 17:22:34 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-17 17:23:06 | INFO | app.service.query_management.session_repository | Created query session session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803.
+2026-11-17 17:23:10 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-17 17:29:08 | INFO | app.routes.query | RAG request started query_length=70 top_k=5.
+2026-11-17 17:29:11 | DEBUG | urllib3.connectionpool | Resetting dropped connection: cloud.langfuse.com
+2026-11-17 17:29:12 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-17 17:29:37 | INFO | app.routes.query | RAG request started query_length=70 top_k=5.
+2026-11-17 17:29:40 | INFO | app.service.query_management.repository | Created query history record query_id=8dd24e90-387f-42f1-adba-c6a980a7a1b1 session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803.
+2026-11-17 17:29:40 | INFO | app.service.retrieval.retrieval_service | Query planned type=semantic methods=semantic sql=False semantic=True keyword=False.
+2026-11-17 17:29:40 | INFO | app.service.retrieval.retrieval_service | Query processing completed elapsed_ms=1.0.
+2026-11-17 17:29:41 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-17 17:29:41 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-17 17:29:41 | DEBUG | httpcore2.connection | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=5.0 socket_options=None
+2026-11-17 17:29:42 | DEBUG | httpcore2.connection | connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03D59FD0>
+2026-11-17 17:29:42 | DEBUG | httpcore2.connection | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x0000021A03D49B30> server_hostname='shubhangichatassistant.openai.azure.com' timeout=5.0
+2026-11-17 17:29:42 | DEBUG | httpcore2.connection | start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03C71BD0>
+2026-11-17 17:29:42 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-17 17:29:42 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-17 17:29:42 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-17 17:29:42 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-17 17:29:42 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-17 17:29:43 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'8346'), (b'Content-Type', b'application/json'), (b'Date', b'Tue, 17 Nov 2026 11:59:43 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'apim-request-id', b'65c0115b-367e-4b4c-b1d7-87da8dac653c'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2'), (b'x-ratelimit-remaining-tokens', b'149982'), (b'x-ratelimit-limit-tokens', b'150000'), (b'azureml-model-session', b'd20261112031331-1348d844'), (b'x-ms-served-model', b'text-embedding-3-small-1'), (b'x-request-id', b'bd7f8277-7382-428d-b692-7beb82e1e4d1'), (b'x-http2-stream-id', b'69'), (b'x-ms-deployment-name', b'text-embedding-3-small')])
+2026-11-17 17:29:43 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/text-embedding-3-small/embeddings?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-17 17:29:43 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-17 17:29:43 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-17 17:29:43 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-17 17:29:43 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-17 17:29:43 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-17 17:29:43 | DEBUG | openai._base_client | request_id: bd7f8277-7382-428d-b692-7beb82e1e4d1
+2026-11-17 17:29:47 | DEBUG | llama_index.core.indices.utils | > Top 5 nodes:
+> [Node 6a6c4e93-ffaf-411f-9c80-13395de52371] [Similarity score:                 0.580353] **Competitor Product Strategy Overview**
+
+Doc Ref: MCIS-DOC-002 | v1.0 | 2025
+
+Market & Competiti...
+> [Node 014f8fc5-852d-4ccb-933c-a5d84cc3857d] [Similarity score:                 0.566934] **Competitor Product Strategy Overview** > **1. Overview**
+
+This document profiles the product st...
+> [Node 24642c62-d8b8-4015-81bc-d3172dad4234] [Similarity score:                 0.558821] **Industry Market Landscape Report** > **4. Major Competitors & Emerging Players**
+
+The competiti...
+> [Node f7cd38fb-88aa-4056-b2a2-92f3d5c22160] [Similarity score:                 0.554541] Table Summary:
+Follow three recommended practices—quarterly mapping of competitor positioning aga...
+> [Node 66884f8a-da3a-40d1-a3f8-278851dde3f3] [Similarity score:                 0.552313] Table Summary:
+Adopt three recommended practices—quarterly monitoring of emerging APAC and EU ent...
+2026-11-17 17:29:47 | INFO | app.service.retrieval.retrieval_service | Vector query engine completed result_count=5 elapsed_ms=6652.5.
+2026-11-17 17:29:47 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-17 17:29:47 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-17 17:29:47 | DEBUG | httpcore2.connection | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-17 17:29:47 | DEBUG | httpcore2.connection | connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03DB5E50>
+2026-11-17 17:29:47 | DEBUG | httpcore2.connection | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x0000021A03DA89B0> server_hostname='shubhangichatassistant.openai.azure.com' timeout=60.0
+2026-11-17 17:29:48 | DEBUG | httpcore2.connection | start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03C8F6F0>
+2026-11-17 17:29:48 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-17 17:29:48 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-17 17:29:48 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-17 17:29:48 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-17 17:29:48 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-17 17:29:59 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'2708'), (b'Content-Type', b'application/json'), (b'Date', b'Tue, 17 Nov 2026 11:59:48 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261107070554-b7bd1393'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'249000'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'e76eaafe-016a-4c66-bfb1-9f367284ff4d'), (b'apim-request-id', b'7d45a157-653d-4708-acaf-fa3761f38209'), (b'x-http2-stream-id', b'827'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-17 17:29:59 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-17 17:29:59 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-17 17:29:59 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-17 17:29:59 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-17 17:29:59 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-17 17:29:59 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-17 17:29:59 | DEBUG | openai._base_client | request_id: e76eaafe-016a-4c66-bfb1-9f367284ff4d
+2026-11-17 17:29:59 | INFO | app.service.retrieval.answer_service | Answer synthesized evidence_count=5 cited_source_count=2 evidence_sufficient=True answer_length=1058 elapsed_ms=11925.2.
+2026-11-17 17:30:01 | INFO | app.service.query_management.repository | Updated query history record query_id=8dd24e90-387f-42f1-adba-c6a980a7a1b1 session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803.
+2026-11-17 17:30:01 | INFO | app.service.retrieval.query_service | RAG request completed query_id=8dd24e90-387f-42f1-adba-c6a980a7a1b1 session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803 retrieval_count=5 source_count=5 source_reference_count=4 evidence_sufficient=True.
+2026-11-17 17:30:02 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-17 17:42:16 | INFO | app.routes.query | RAG request started query_length=36 top_k=5.
+2026-11-17 17:42:16 | ERROR | app.service.query_management.session_repository | Could not initialize query session table error_type=OperationalError.
+2026-11-17 17:42:16 | ERROR | app.routes.query | Query history request failed stage=query_session error_type=QuerySessionPersistenceError.
+2026-11-17 17:42:18 | DEBUG | urllib3.connectionpool | Resetting dropped connection: cloud.langfuse.com
+2026-11-17 17:42:19 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-17 17:42:25 | INFO | app.routes.query | RAG request started query_length=36 top_k=5.
+2026-11-17 17:42:31 | INFO | app.service.query_management.repository | Created query history record query_id=a2e390ab-405f-4679-9531-fe79fb71b01b session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803.
+2026-11-17 17:42:31 | INFO | app.service.retrieval.retrieval_service | Query planned type=keyword methods=bm25 sql=False semantic=False keyword=True.
+2026-11-17 17:42:31 | INFO | app.service.retrieval.retrieval_service | Query processing completed elapsed_ms=0.4.
+2026-11-17 17:42:32 | DEBUG | bm25s | Building index from IDs objects
+2026-11-17 17:42:32 | INFO | app.service.retrieval.query_engines | LlamaIndex retriever completed method=bm25 result_count=3 elapsed_ms=988.2.
+2026-11-17 17:42:32 | INFO | app.service.retrieval.retrieval_service | LlamaIndex retrieval completed methods=bm25 result_count=3 elapsed_ms=991.1.
+2026-11-17 17:42:32 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-17 17:42:32 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-17 17:42:32 | DEBUG | httpcore2.connection | close.started
+2026-11-17 17:42:32 | DEBUG | httpcore2.connection | close.complete
+2026-11-17 17:42:32 | DEBUG | httpcore2.connection | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-17 17:42:33 | DEBUG | httpcore2.connection | connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03C8E780>
+2026-11-17 17:42:33 | DEBUG | httpcore2.connection | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x0000021A03DA89B0> server_hostname='shubhangichatassistant.openai.azure.com' timeout=60.0
+2026-11-17 17:42:33 | DEBUG | httpcore2.connection | start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03E21A30>
+2026-11-17 17:42:33 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-17 17:42:33 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-17 17:42:33 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-17 17:42:33 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-17 17:42:33 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-17 17:42:41 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'1702'), (b'Content-Type', b'application/json'), (b'Date', b'Tue, 17 Nov 2026 12:12:34 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261105181004-48997a38'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'249154'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'0c3195b0-5935-4a37-abbd-8828e1b01b5f'), (b'apim-request-id', b'cd806ad0-a00e-46e1-a0c9-b7c5f3548011'), (b'x-http2-stream-id', b'711'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-17 17:42:41 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-17 17:42:41 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-17 17:42:41 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-17 17:42:41 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-17 17:42:41 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-17 17:42:41 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-17 17:42:41 | DEBUG | openai._base_client | request_id: 0c3195b0-5935-4a37-abbd-8828e1b01b5f
+2026-11-17 17:42:41 | INFO | app.service.retrieval.answer_service | Answer synthesized evidence_count=3 cited_source_count=1 evidence_sufficient=True answer_length=120 elapsed_ms=9250.5.
+2026-11-17 17:42:43 | INFO | app.service.query_management.repository | Updated query history record query_id=a2e390ab-405f-4679-9531-fe79fb71b01b session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803.
+2026-11-17 17:42:43 | INFO | app.service.retrieval.query_service | RAG request completed query_id=a2e390ab-405f-4679-9531-fe79fb71b01b session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803 retrieval_count=3 source_count=3 source_reference_count=2 evidence_sufficient=True.
+2026-11-17 17:42:45 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-17 17:47:23 | INFO | app.routes.query | RAG request started query_length=59 top_k=5.
+2026-11-17 17:47:27 | INFO | app.service.query_management.repository | Created query history record query_id=6bb0b403-37fb-4011-ae56-0a442915c8c8 session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803.
+2026-11-17 17:47:27 | INFO | app.service.retrieval.retrieval_service | Query planned type=hybrid methods=semantic,bm25 sql=False semantic=True keyword=True.
+2026-11-17 17:47:27 | INFO | app.service.retrieval.retrieval_service | Query processing completed elapsed_ms=0.5.
+2026-11-17 17:47:27 | DEBUG | asyncio | Using proactor: IocpProactor
+2026-11-17 17:47:27 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-17 17:47:27 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-17 17:47:27 | DEBUG | httpcore2.connection | close.started
+2026-11-17 17:47:27 | DEBUG | httpcore2.connection | close.complete
+2026-11-17 17:47:27 | DEBUG | httpcore2.connection | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=5.0 socket_options=None
+2026-11-17 17:47:28 | DEBUG | httpcore2.connection | connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03E27350>
+2026-11-17 17:47:28 | DEBUG | httpcore2.connection | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x0000021A03D49B30> server_hostname='shubhangichatassistant.openai.azure.com' timeout=5.0
+2026-11-17 17:47:28 | INFO | app.service.retrieval.query_engines | LlamaIndex retriever completed method=bm25 result_count=0 elapsed_ms=699.3.
+2026-11-17 17:47:28 | DEBUG | httpcore2.connection | start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03E27AC0>
+2026-11-17 17:47:28 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-17 17:47:28 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-17 17:47:28 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-17 17:47:28 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-17 17:47:28 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-17 17:47:29 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'8346'), (b'Content-Type', b'application/json'), (b'Date', b'Tue, 17 Nov 2026 12:17:29 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'apim-request-id', b'1ec00821-018a-4214-b8b2-1815b1af9f33'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2'), (b'x-ratelimit-remaining-tokens', b'149985'), (b'x-ratelimit-limit-tokens', b'150000'), (b'azureml-model-session', b'd20261114040313-4ee5d92b'), (b'x-ms-served-model', b'text-embedding-3-small-1'), (b'x-request-id', b'e20548c4-c3a2-4fd1-9420-2c5bda4a5983'), (b'x-http2-stream-id', b'211'), (b'x-ms-deployment-name', b'text-embedding-3-small')])
+2026-11-17 17:47:29 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/text-embedding-3-small/embeddings?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-17 17:47:29 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-17 17:47:29 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-17 17:47:29 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-17 17:47:29 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-17 17:47:29 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-17 17:47:29 | DEBUG | openai._base_client | request_id: e20548c4-c3a2-4fd1-9420-2c5bda4a5983
+2026-11-17 17:47:29 | ERROR | app.service.retrieval.query_engines | LlamaIndex retriever failed method=semantic error_type=OperationalError.
+2026-11-17 17:47:29 | ERROR | app.service.retrieval.retrieval_service | LlamaIndex retrieval failed methods=semantic+bm25 error_type=OperationalError.
+2026-11-17 17:47:31 | INFO | app.service.query_management.repository | Updated query history record query_id=6bb0b403-37fb-4011-ae56-0a442915c8c8 session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803.
+2026-11-17 17:47:31 | ERROR | app.routes.query | RAG request failed stage=semantic+bm25 error_type=RetrievalMethodError.
+2026-11-17 17:47:35 | DEBUG | urllib3.connectionpool | Resetting dropped connection: cloud.langfuse.com
+2026-11-17 17:47:36 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-17 17:49:49 | INFO | app.routes.query | RAG request started query_length=59 top_k=5.
+2026-11-17 17:49:53 | INFO | app.service.query_management.repository | Created query history record query_id=aaa210e4-0e45-4be6-907e-ce535f9cc5bb session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803.
+2026-11-17 17:49:53 | INFO | app.service.retrieval.retrieval_service | Query planned type=hybrid methods=semantic,bm25 sql=False semantic=True keyword=True.
+2026-11-17 17:49:53 | INFO | app.service.retrieval.retrieval_service | Query processing completed elapsed_ms=1.6.
+2026-11-17 17:49:53 | DEBUG | asyncio | Using proactor: IocpProactor
+2026-11-17 17:49:53 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-17 17:49:53 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-17 17:49:53 | DEBUG | httpcore2.connection | close.started
+2026-11-17 17:49:53 | DEBUG | httpcore2.connection | close.complete
+2026-11-17 17:49:53 | DEBUG | httpcore2.connection | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=5.0 socket_options=None
+2026-11-17 17:49:53 | DEBUG | httpcore2.connection | connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03E15350>
+2026-11-17 17:49:53 | DEBUG | httpcore2.connection | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x0000021A03D49B30> server_hostname='shubhangichatassistant.openai.azure.com' timeout=5.0
+2026-11-17 17:49:54 | INFO | app.service.retrieval.query_engines | LlamaIndex retriever completed method=bm25 result_count=0 elapsed_ms=996.5.
+2026-11-17 17:49:54 | DEBUG | httpcore2.connection | start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03C86C50>
+2026-11-17 17:49:54 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-17 17:49:54 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-17 17:49:54 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-17 17:49:54 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-17 17:49:54 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-17 17:49:54 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'8346'), (b'Content-Type', b'application/json'), (b'Date', b'Tue, 17 Nov 2026 12:19:54 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'apim-request-id', b'e7013a32-f71c-491a-87ee-a50c96d91331'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2'), (b'x-ratelimit-remaining-tokens', b'149985'), (b'x-ratelimit-limit-tokens', b'150000'), (b'azureml-model-session', b'd20261114040313-4ee5d92b'), (b'x-ms-served-model', b'text-embedding-3-small-1'), (b'x-request-id', b'c8358e39-3d8c-4843-852b-12b3c36dd924'), (b'x-http2-stream-id', b'427'), (b'x-ms-deployment-name', b'text-embedding-3-small')])
+2026-11-17 17:49:54 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/text-embedding-3-small/embeddings?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-17 17:49:54 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-17 17:49:54 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-17 17:49:54 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-17 17:49:54 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-17 17:49:54 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-17 17:49:54 | DEBUG | openai._base_client | request_id: c8358e39-3d8c-4843-852b-12b3c36dd924
+2026-11-17 17:49:57 | DEBUG | llama_index.core.indices.utils | > Top 5 nodes:
+> [Node a5095047-b9af-4ae7-8c93-feeaa9fd8337] [Similarity score:                 0.385189] Table Summary:
+Five disruption signals: two high‑risk items—AI‑native entrants targeting SMB (ana...
+> [Node 9cc4ec54-003d-45e8-9a63-cc33c617a3fd] [Similarity score:                 0.33958] **6. Market Disruption Signals**
+
+**■ Disruption Alert: InsightGrid's Series C raise of $95M in Q...
+> [Node 66884f8a-da3a-40d1-a3f8-278851dde3f3] [Similarity score:                 0.275827] Table Summary:
+Adopt three recommended practices—quarterly monitoring of emerging APAC and EU ent...
+> [Node f7cd38fb-88aa-4056-b2a2-92f3d5c22160] [Similarity score:                 0.268498] Table Summary:
+Follow three recommended practices—quarterly mapping of competitor positioning aga...
+> [Node ab3093c8-d71f-4459-9786-2bfe57bbbee1] [Similarity score:                 0.230142] **3.4 QuantEdge — QuantVision**
+
+QuantEdge leads on predictive analytics and AI-driven forecastin...
+2026-11-17 17:49:57 | INFO | app.service.retrieval.query_engines | LlamaIndex retriever completed method=semantic result_count=5 elapsed_ms=4820.3.
+2026-11-17 17:49:57 | INFO | app.service.retrieval.retrieval_service | QueryFusionRetriever RRF completed method_counts=semantic:5,bm25:0 fused_count=5.
+2026-11-17 17:49:57 | INFO | app.service.retrieval.retrieval_service | LlamaIndex retrieval completed methods=semantic,bm25 result_count=5 elapsed_ms=4849.9.
+2026-11-17 17:49:57 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-17 17:49:57 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-17 17:49:57 | DEBUG | httpcore2.connection | close.started
+2026-11-17 17:49:57 | DEBUG | httpcore2.connection | close.complete
+2026-11-17 17:49:57 | DEBUG | httpcore2.connection | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-17 17:49:58 | DEBUG | httpcore2.connection | connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03E119A0>
+2026-11-17 17:49:58 | DEBUG | httpcore2.connection | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x0000021A03DA89B0> server_hostname='shubhangichatassistant.openai.azure.com' timeout=60.0
+2026-11-17 17:49:58 | DEBUG | httpcore2.connection | start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03E115E0>
+2026-11-17 17:49:58 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-17 17:49:58 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-17 17:49:58 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-17 17:49:58 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-17 17:49:58 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-17 17:50:08 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'2268'), (b'Content-Type', b'application/json'), (b'Date', b'Tue, 17 Nov 2026 12:19:59 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261105181004-48997a38'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'248701'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'91ee485e-5d0f-49c7-a617-5f30e8d1ea0a'), (b'apim-request-id', b'f88d881f-33a8-4687-8529-f907115504b1'), (b'x-http2-stream-id', b'857'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-17 17:50:08 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-17 17:50:08 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-17 17:50:08 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-17 17:50:08 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-17 17:50:08 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-17 17:50:08 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-17 17:50:08 | DEBUG | openai._base_client | request_id: 91ee485e-5d0f-49c7-a617-5f30e8d1ea0a
+2026-11-17 17:50:08 | INFO | app.service.retrieval.answer_service | Answer synthesized evidence_count=5 cited_source_count=2 evidence_sufficient=False answer_length=641 elapsed_ms=10622.1.
+2026-11-17 17:50:10 | INFO | app.service.query_management.repository | Updated query history record query_id=aaa210e4-0e45-4be6-907e-ce535f9cc5bb session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803.
+2026-11-17 17:50:10 | INFO | app.service.retrieval.query_service | RAG request completed query_id=aaa210e4-0e45-4be6-907e-ce535f9cc5bb session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803 retrieval_count=5 source_count=5 source_reference_count=4 evidence_sufficient=False.
+2026-11-17 17:50:11 | DEBUG | urllib3.connectionpool | Resetting dropped connection: cloud.langfuse.com
+2026-11-17 17:50:12 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-17 17:51:29 | INFO | app.routes.query | RAG request started query_length=48 top_k=5.
+2026-11-17 17:51:33 | INFO | app.service.query_management.repository | Created query history record query_id=97fe9d2c-4aab-4938-ab3b-b3dae5e95706 session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803.
+2026-11-17 17:51:33 | INFO | app.service.retrieval.retrieval_service | Query planned type=hybrid methods=semantic,bm25 sql=False semantic=True keyword=True.
+2026-11-17 17:51:33 | INFO | app.service.retrieval.retrieval_service | Query processing completed elapsed_ms=0.5.
+2026-11-17 17:51:33 | DEBUG | asyncio | Using proactor: IocpProactor
+2026-11-17 17:51:33 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-17 17:51:33 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-17 17:51:33 | DEBUG | httpcore2.connection | close.started
+2026-11-17 17:51:33 | DEBUG | httpcore2.connection | close.complete
+2026-11-17 17:51:33 | DEBUG | httpcore2.connection | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=5.0 socket_options=None
+2026-11-17 17:51:34 | DEBUG | httpcore2.connection | connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03EBE270>
+2026-11-17 17:51:34 | DEBUG | httpcore2.connection | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x0000021A03D49B30> server_hostname='shubhangichatassistant.openai.azure.com' timeout=5.0
+2026-11-17 17:51:34 | DEBUG | bm25s | Building index from IDs objects
+2026-11-17 17:51:34 | INFO | app.service.retrieval.query_engines | LlamaIndex retriever completed method=bm25 result_count=1 elapsed_ms=921.0.
+2026-11-17 17:51:35 | DEBUG | httpcore2.connection | start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03E3D8D0>
+2026-11-17 17:51:35 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-17 17:51:35 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-17 17:51:35 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-17 17:51:35 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-17 17:51:35 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-17 17:51:35 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'8344'), (b'Content-Type', b'application/json'), (b'Date', b'Tue, 17 Nov 2026 12:21:35 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'apim-request-id', b'542a1712-aee6-4836-8e2a-6e3879a528c2'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2'), (b'x-ratelimit-remaining-tokens', b'149988'), (b'x-ratelimit-limit-tokens', b'150000'), (b'azureml-model-session', b'd20261113033810-7fde798f'), (b'x-ms-served-model', b'text-embedding-3-small-1'), (b'x-request-id', b'8abb4fbd-6072-4258-b8fd-4dc1162d84d1'), (b'x-http2-stream-id', b'75'), (b'x-ms-deployment-name', b'text-embedding-3-small')])
+2026-11-17 17:51:35 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/text-embedding-3-small/embeddings?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-17 17:51:35 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-17 17:51:35 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-17 17:51:35 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-17 17:51:35 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-17 17:51:35 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-17 17:51:35 | DEBUG | openai._base_client | request_id: 8abb4fbd-6072-4258-b8fd-4dc1162d84d1
+2026-11-17 17:51:36 | DEBUG | llama_index.core.indices.utils | > Top 5 nodes:
+> [Node a5095047-b9af-4ae7-8c93-feeaa9fd8337] [Similarity score:                 0.324074] Table Summary:
+Five disruption signals: two high‑risk items—AI‑native entrants targeting SMB (ana...
+> [Node f7cd38fb-88aa-4056-b2a2-92f3d5c22160] [Similarity score:                 0.311394] Table Summary:
+Follow three recommended practices—quarterly mapping of competitor positioning aga...
+> [Node 66884f8a-da3a-40d1-a3f8-278851dde3f3] [Similarity score:                 0.281182] Table Summary:
+Adopt three recommended practices—quarterly monitoring of emerging APAC and EU ent...
+> [Node 9cc4ec54-003d-45e8-9a63-cc33c617a3fd] [Similarity score:                 0.251157] **6. Market Disruption Signals**
+
+**■ Disruption Alert: InsightGrid's Series C raise of $95M in Q...
+> [Node ab3093c8-d71f-4459-9786-2bfe57bbbee1] [Similarity score:                 0.244558] **3.4 QuantEdge — QuantVision**
+
+QuantEdge leads on predictive analytics and AI-driven forecastin...
+2026-11-17 17:51:36 | INFO | app.service.retrieval.query_engines | LlamaIndex retriever completed method=semantic result_count=5 elapsed_ms=2593.7.
+2026-11-17 17:51:36 | INFO | app.service.retrieval.retrieval_service | QueryFusionRetriever RRF completed method_counts=semantic:5,bm25:1 fused_count=5.
+2026-11-17 17:51:36 | INFO | app.service.retrieval.retrieval_service | LlamaIndex retrieval completed methods=semantic,bm25 result_count=5 elapsed_ms=2605.6.
+2026-11-17 17:51:36 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-17 17:51:36 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-17 17:51:36 | DEBUG | httpcore2.connection | close.started
+2026-11-17 17:51:36 | DEBUG | httpcore2.connection | close.complete
+2026-11-17 17:51:36 | DEBUG | httpcore2.connection | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-17 17:51:36 | DEBUG | httpcore2.connection | connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03E464E0>
+2026-11-17 17:51:36 | DEBUG | httpcore2.connection | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x0000021A03DA89B0> server_hostname='shubhangichatassistant.openai.azure.com' timeout=60.0
+2026-11-17 17:51:37 | DEBUG | httpcore2.connection | start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03EB4110>
+2026-11-17 17:51:37 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-17 17:51:37 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-17 17:51:37 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-17 17:51:37 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-17 17:51:37 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-17 17:51:43 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'1898'), (b'Content-Type', b'application/json'), (b'Date', b'Tue, 17 Nov 2026 12:21:36 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261107054255-23bedae1'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'248702'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'56fdb771-a892-4a63-9df6-fbb9accfa8f8'), (b'apim-request-id', b'4e9a76bf-63d0-471a-a121-37bcbd151e8b'), (b'x-http2-stream-id', b'343'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-17 17:51:43 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-17 17:51:43 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-17 17:51:43 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-17 17:51:43 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-17 17:51:43 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-17 17:51:43 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-17 17:51:43 | DEBUG | openai._base_client | request_id: 56fdb771-a892-4a63-9df6-fbb9accfa8f8
+2026-11-17 17:51:43 | INFO | app.service.retrieval.answer_service | Answer synthesized evidence_count=5 cited_source_count=1 evidence_sufficient=False answer_length=285 elapsed_ms=7224.6.
+2026-11-17 17:51:45 | INFO | app.service.query_management.repository | Updated query history record query_id=97fe9d2c-4aab-4938-ab3b-b3dae5e95706 session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803.
+2026-11-17 17:51:45 | INFO | app.service.retrieval.query_service | RAG request completed query_id=97fe9d2c-4aab-4938-ab3b-b3dae5e95706 session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803 retrieval_count=5 source_count=5 source_reference_count=4 evidence_sufficient=False.
+2026-11-17 17:51:48 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-17 18:03:34 | INFO | app.routes.query | RAG request started query_length=32 top_k=5.
+2026-11-17 18:03:34 | ERROR | app.service.query_management.session_repository | Could not initialize query session table error_type=OperationalError.
+2026-11-17 18:03:34 | ERROR | app.routes.query | Query history request failed stage=query_session error_type=QuerySessionPersistenceError.
+2026-11-17 18:03:39 | DEBUG | urllib3.connectionpool | Resetting dropped connection: cloud.langfuse.com
+2026-11-17 18:03:40 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-17 18:03:40 | INFO | app.routes.query | RAG request started query_length=32 top_k=5.
+2026-11-17 18:03:47 | INFO | app.service.query_management.repository | Created query history record query_id=5ddec508-09a5-4974-a9f7-fafd75e09177 session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803.
+2026-11-17 18:03:47 | INFO | app.service.retrieval.retrieval_service | Query planned type=semantic methods=semantic sql=False semantic=True keyword=False.
+2026-11-17 18:03:47 | INFO | app.service.retrieval.retrieval_service | Query processing completed elapsed_ms=0.5.
+2026-11-17 18:03:47 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-17 18:03:47 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-17 18:03:47 | DEBUG | httpcore2.connection | close.started
+2026-11-17 18:03:47 | DEBUG | httpcore2.connection | close.complete
+2026-11-17 18:03:47 | DEBUG | httpcore2.connection | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=5.0 socket_options=None
+2026-11-17 18:03:47 | DEBUG | httpcore2.connection | connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03EB41D0>
+2026-11-17 18:03:47 | DEBUG | httpcore2.connection | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x0000021A03D49B30> server_hostname='shubhangichatassistant.openai.azure.com' timeout=5.0
+2026-11-17 18:03:48 | DEBUG | httpcore2.connection | start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03E343C0>
+2026-11-17 18:03:48 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-17 18:03:48 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-17 18:03:48 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-17 18:03:48 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-17 18:03:48 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-17 18:03:48 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'8344'), (b'Content-Type', b'application/json'), (b'Date', b'Tue, 17 Nov 2026 12:33:48 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'apim-request-id', b'd5c9e162-e166-4c38-bae0-c2d570491c04'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2'), (b'x-ratelimit-remaining-tokens', b'149992'), (b'x-ratelimit-limit-tokens', b'150000'), (b'azureml-model-session', b'd20261114040313-f5f81cb8'), (b'x-ms-served-model', b'text-embedding-3-small-1'), (b'x-request-id', b'254d76ce-ccd2-4e6c-9191-0717d53f8cfa'), (b'x-http2-stream-id', b'719'), (b'x-ms-deployment-name', b'text-embedding-3-small')])
+2026-11-17 18:03:48 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/text-embedding-3-small/embeddings?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-17 18:03:48 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-17 18:03:48 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-17 18:03:48 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-17 18:03:48 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-17 18:03:48 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-17 18:03:48 | DEBUG | openai._base_client | request_id: 254d76ce-ccd2-4e6c-9191-0717d53f8cfa
+2026-11-17 18:03:48 | ERROR | app.service.retrieval.retrieval_service | LlamaIndex retrieval failed methods=semantic error_type=OperationalError.
+2026-11-17 18:03:50 | INFO | app.service.query_management.repository | Updated query history record query_id=5ddec508-09a5-4974-a9f7-fafd75e09177 session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803.
+2026-11-17 18:03:50 | ERROR | app.routes.query | RAG request failed stage=semantic error_type=RetrievalMethodError.
+2026-11-17 18:03:50 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-17 18:04:32 | INFO | app.routes.query | RAG request started query_length=32 top_k=5.
+2026-11-17 18:04:37 | INFO | app.service.query_management.repository | Created query history record query_id=48f98ba2-864c-452c-ac8a-e8f22a54d67e session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803.
+2026-11-17 18:04:37 | INFO | app.service.retrieval.retrieval_service | Query planned type=semantic methods=semantic sql=False semantic=True keyword=False.
+2026-11-17 18:04:37 | INFO | app.service.retrieval.retrieval_service | Query processing completed elapsed_ms=0.4.
+2026-11-17 18:04:37 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-17 18:04:37 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-17 18:04:37 | DEBUG | httpcore2.connection | close.started
+2026-11-17 18:04:37 | DEBUG | httpcore2.connection | close.complete
+2026-11-17 18:04:37 | DEBUG | httpcore2.connection | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=5.0 socket_options=None
+2026-11-17 18:04:37 | DEBUG | httpcore2.connection | connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03E35230>
+2026-11-17 18:04:37 | DEBUG | httpcore2.connection | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x0000021A03D49B30> server_hostname='shubhangichatassistant.openai.azure.com' timeout=5.0
+2026-11-17 18:04:38 | DEBUG | httpcore2.connection | start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03EB9D10>
+2026-11-17 18:04:38 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-17 18:04:38 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-17 18:04:38 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-17 18:04:38 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-17 18:04:38 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-17 18:04:38 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'8344'), (b'Content-Type', b'application/json'), (b'Date', b'Tue, 17 Nov 2026 12:34:38 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'apim-request-id', b'952b4793-5a57-4889-a16b-01861304e030'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2'), (b'x-ratelimit-remaining-tokens', b'149984'), (b'x-ratelimit-limit-tokens', b'150000'), (b'azureml-model-session', b'd20261113033810-38543aea'), (b'x-ms-served-model', b'text-embedding-3-small-1'), (b'x-request-id', b'2fe9a37d-2820-4ef9-98a7-5335d5e003cd'), (b'x-http2-stream-id', b'443'), (b'x-ms-deployment-name', b'text-embedding-3-small')])
+2026-11-17 18:04:38 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/text-embedding-3-small/embeddings?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-17 18:04:38 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-17 18:04:38 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-17 18:04:38 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-17 18:04:38 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-17 18:04:38 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-17 18:04:38 | DEBUG | openai._base_client | request_id: 2fe9a37d-2820-4ef9-98a7-5335d5e003cd
+2026-11-17 18:04:41 | DEBUG | llama_index.core.indices.utils | > Top 5 nodes:
+> [Node bfb31e16-a2cf-4dc6-99e5-28ff15422d48] [Similarity score:                 0.178849] Table Summary:
+Four active companies—DataNova Analytics (2019) with NovalInsights (Analytics Plat...
+> [Node 94cb6b82-19a2-4baa-9403-5bfb45eb6228] [Similarity score:                 0.178093] **Industry Market Landscape Report** > **2. Market Size & Growth Trends**
+
+Year-over-year growth ...
+> [Node df756147-99c2-4753-bfe7-3ea8daea919e] [Similarity score:                 0.172331] Table Summary:
+DataNova Analytics, a US-headquartered company founded in 2014, is a public firm w...
+> [Node 9cc4ec54-003d-45e8-9a63-cc33c617a3fd] [Similarity score:                 0.171938] **6. Market Disruption Signals**
+
+**■ Disruption Alert: InsightGrid's Series C raise of $95M in Q...
+> [Node 4cf977d6-194a-46e2-9320-e7165fd9aaa9] [Similarity score:                 0.169188] **5. Strategic Product Roadmap Signals**
+
+**■ Intelligence Signal: InsightGrid's Q1 2025 roadmap ...
+2026-11-17 18:04:41 | INFO | app.service.retrieval.retrieval_service | Vector query engine completed result_count=5 elapsed_ms=4440.0.
+2026-11-17 18:04:41 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-17 18:04:41 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-17 18:04:41 | DEBUG | httpcore2.connection | close.started
+2026-11-17 18:04:41 | DEBUG | httpcore2.connection | close.complete
+2026-11-17 18:04:41 | DEBUG | httpcore2.connection | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-17 18:04:42 | DEBUG | httpcore2.connection | connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03EB9DB0>
+2026-11-17 18:04:42 | DEBUG | httpcore2.connection | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x0000021A03DA89B0> server_hostname='shubhangichatassistant.openai.azure.com' timeout=60.0
+2026-11-17 18:04:42 | DEBUG | httpcore2.connection | start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03E5C9E0>
+2026-11-17 18:04:42 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-17 18:04:42 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-17 18:04:42 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-17 18:04:42 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-17 18:04:42 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-17 18:04:47 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'1804'), (b'Content-Type', b'application/json'), (b'Date', b'Tue, 17 Nov 2026 12:34:43 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261107070554-b7bd1393'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'248898'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'9fe3e92a-2aee-4bad-8b24-216a684be343'), (b'apim-request-id', b'c18fa075-1379-421d-856f-07c2e86e9457'), (b'x-http2-stream-id', b'207'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-17 18:04:47 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-17 18:04:47 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-17 18:04:47 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-17 18:04:47 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-17 18:04:47 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-17 18:04:47 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-17 18:04:47 | DEBUG | openai._base_client | request_id: 9fe3e92a-2aee-4bad-8b24-216a684be343
+2026-11-17 18:04:47 | INFO | app.service.retrieval.answer_service | Answer synthesized evidence_count=5 cited_source_count=5 evidence_sufficient=False answer_length=220 elapsed_ms=5699.2.
+2026-11-17 18:04:49 | INFO | app.service.query_management.repository | Updated query history record query_id=48f98ba2-864c-452c-ac8a-e8f22a54d67e session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803.
+2026-11-17 18:04:49 | INFO | app.service.retrieval.query_service | RAG request completed query_id=48f98ba2-864c-452c-ac8a-e8f22a54d67e session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803 retrieval_count=5 source_count=5 source_reference_count=4 evidence_sufficient=False.
+2026-11-17 18:04:50 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-17 18:09:33 | INFO | app.routes.query | RAG request started query_length=34 top_k=5.
+2026-11-17 18:09:37 | INFO | app.service.query_management.repository | Created query history record query_id=9b61f276-c1e9-45ba-99c7-e22864f0f8e9 session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803.
+2026-11-17 18:09:37 | INFO | app.service.retrieval.retrieval_service | Query planned type=structured methods=sql sql=True semantic=False keyword=False.
+2026-11-17 18:09:37 | INFO | app.service.retrieval.retrieval_service | Query processing completed elapsed_ms=1.8.
+2026-11-17 18:09:38 | INFO | app.service.retrieval.query_engines | LlamaIndex retriever completed method=sql result_count=2 elapsed_ms=816.4.
+2026-11-17 18:09:38 | INFO | app.service.retrieval.retrieval_service | LlamaIndex retrieval completed methods=sql result_count=2 elapsed_ms=818.5.
+2026-11-17 18:09:38 | DEBUG | openai._base_client | Building HTTP request: method=POST retries_taken=0
+2026-11-17 18:09:38 | DEBUG | openai._base_client | Sending HTTP Request: POST
+2026-11-17 18:09:38 | DEBUG | httpcore2.connection | close.started
+2026-11-17 18:09:38 | DEBUG | httpcore2.connection | close.complete
+2026-11-17 18:09:38 | DEBUG | httpcore2.connection | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-17 18:09:39 | DEBUG | httpcore2.connection | connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03ECCC50>
+2026-11-17 18:09:39 | DEBUG | httpcore2.connection | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x0000021A03DA89B0> server_hostname='shubhangichatassistant.openai.azure.com' timeout=60.0
+2026-11-17 18:09:39 | DEBUG | httpcore2.connection | start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000021A03ECCF50>
+2026-11-17 18:09:39 | DEBUG | httpcore2.http11 | send_request_headers.started request=<Request [b'POST']>
+2026-11-17 18:09:39 | DEBUG | httpcore2.http11 | send_request_headers.complete
+2026-11-17 18:09:39 | DEBUG | httpcore2.http11 | send_request_body.started request=<Request [b'POST']>
+2026-11-17 18:09:39 | DEBUG | httpcore2.http11 | send_request_body.complete
+2026-11-17 18:09:39 | DEBUG | httpcore2.http11 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-17 18:09:45 | DEBUG | httpcore2.http11 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'1817'), (b'Content-Type', b'application/json'), (b'Date', b'Tue, 17 Nov 2026 12:39:39 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261107070554-b7bd1393'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'249690'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'7fecf1d5-f8b6-4ad1-b5a8-17d87dab9b2e'), (b'apim-request-id', b'f69aa721-17f6-44a1-baa6-a8b7074bd450'), (b'x-http2-stream-id', b'401'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-17 18:09:45 | INFO | httpx2 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-17 18:09:45 | DEBUG | httpcore2.http11 | receive_response_body.started request=<Request [b'POST']>
+2026-11-17 18:09:45 | DEBUG | httpcore2.http11 | receive_response_body.complete
+2026-11-17 18:09:45 | DEBUG | httpcore2.http11 | response_closed.started
+2026-11-17 18:09:45 | DEBUG | httpcore2.http11 | response_closed.complete
+2026-11-17 18:09:45 | DEBUG | openai._base_client | HTTP Response: POST 200
+2026-11-17 18:09:45 | DEBUG | openai._base_client | request_id: 7fecf1d5-f8b6-4ad1-b5a8-17d87dab9b2e
+2026-11-17 18:09:45 | INFO | app.service.retrieval.answer_service | Answer synthesized evidence_count=2 cited_source_count=2 evidence_sufficient=True answer_length=191 elapsed_ms=6964.1.
+2026-11-17 18:09:47 | INFO | app.service.query_management.repository | Updated query history record query_id=9b61f276-c1e9-45ba-99c7-e22864f0f8e9 session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803.
+2026-11-17 18:09:47 | INFO | app.service.retrieval.query_service | RAG request completed query_id=9b61f276-c1e9-45ba-99c7-e22864f0f8e9 session_id=f32c6f4d-96f5-4dc8-8426-b1f1ba74a803 retrieval_count=2 source_count=2 source_reference_count=4 evidence_sufficient=True.
+2026-11-17 18:09:51 | DEBUG | urllib3.connectionpool | Resetting dropped connection: cloud.langfuse.com
+2026-11-17 18:09:52 | DEBUG | urllib3.connectionpool | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-17 18:15:01 | INFO | main | Application shutdown

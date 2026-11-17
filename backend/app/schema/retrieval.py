@@ -1,0 +1,214 @@
+"""Request and response schemas for retrieval-augmented queries."""
+
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from typing import Any, Literal, Self
+from uuid import UUID
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_serializer,
+    field_validator,
+    model_validator,
+)
+
+RetrievalMethod = Literal["semantic", "bm25", "sql"]
+QueryType = Literal["semantic", "keyword", "structured", "hybrid"]
+DocumentStatus = Literal["processing", "processed", "failed"]
+
+
+@dataclass
+class RetrievedEvidence:
+    """One retrieved text passage or structured metadata result."""
+
+    text: str
+    source: str
+    metadata: dict[str, Any]
+    document_id: str | None = None
+    node_id: str | None = None
+    source_references: list[str] = field(default_factory=list)
+    retrieval_methods: list[RetrievalMethod] = field(default_factory=list)
+    rrf_score: float = 0.0
+
+
+class QueryClassification(BaseModel):
+    """Validated method selection produced by deterministic or LLM rules."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    query_type: QueryType
+    retrieval_methods: list[RetrievalMethod] = Field(min_length=1, max_length=3)
+    reason: str = Field(min_length=1, max_length=500)
+    exact_match: bool = False
+
+    @model_validator(mode="after")
+    def validate_methods(self) -> Self:
+        methods = set(self.retrieval_methods)
+        if len(methods) != len(self.retrieval_methods):
+            raise ValueError("Retrieval methods must be unique.")
+        expected_type: QueryType
+        if len(methods) > 1:
+            expected_type = "hybrid"
+        elif methods == {"semantic"}:
+            expected_type = "semantic"
+        elif methods == {"bm25"}:
+            expected_type = "keyword"
+        else:
+            expected_type = "structured"
+        if self.query_type != expected_type:
+            raise ValueError("Query type does not match the selected methods.")
+        return self
+
+
+class AnswerGenerationDraft(BaseModel):
+    """Strict JSON shape requested from the configured answer model."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    answer: str = Field(min_length=1)
+    evidence_sufficient: bool
+    citations: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_citations(self) -> Self:
+        if len(set(self.citations)) != len(self.citations):
+            raise ValueError("Answer citations must be unique.")
+        return self
+
+
+class GeneratedAnswer(BaseModel):
+    """Validated grounded answer returned to the query orchestrator."""
+
+    answer: str
+    evidence_sufficient: bool
+    citations: list[str]
+
+
+class RAGQueryRequest(BaseModel):
+    """A query with its required chat session identifier and retrieval limit."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=1, max_length=4000)
+    top_k: int = Field(default=5, ge=1, le=20)
+    session_id: UUID = Field(
+        description="Use the session_id returned by POST /sessions."
+    )
+
+    @field_validator("query")
+    @classmethod
+    def validate_query(cls, value: str) -> str:
+        if not value.strip() or not any(character.isalnum() for character in value):
+            raise ValueError("Query must contain at least one letter or number.")
+        return value
+
+
+class StructuredQuerySpec(BaseModel):
+    """Allowlisted filters for read-only queries over uploaded-document metadata."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    operation: Literal["count", "list"] = "list"
+    sort_direction: Literal["asc", "desc"] = "desc"
+    status: DocumentStatus | None = None
+    exclude_status: DocumentStatus | None = None
+    content_type: str | None = None
+    filename_contains: str | None = None
+    created_at_from: date | None = None
+    created_at_to: date | None = None
+
+    @field_validator("created_at_from", "created_at_to", mode="before")
+    @classmethod
+    def parse_dates(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            try:
+                return datetime.strptime(value, "%d-%m-%Y").date()
+            except ValueError as error:
+                raise ValueError("Date filters must use dd-mm-yyyy format.") from error
+        return value
+
+    @field_serializer("created_at_from", "created_at_to")
+    def serialize_dates(self, value: date | None) -> str | None:
+        return value.strftime("%d-%m-%Y") if value is not None else None
+
+
+class RetrievalPlan(BaseModel):
+    """Validated routing and execution plan for one normalized query."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    query: str
+    normalized_query: str
+    query_type: QueryType
+    retrieval_methods: list[RetrievalMethod] = Field(min_length=1)
+    sql_required: bool
+    semantic_search_required: bool
+    keyword_search_required: bool
+    reason: str = Field(min_length=1)
+    execution_plan: list[str] = Field(min_length=1)
+    structured_query: StructuredQuerySpec | None = None
+    exact_match: bool = False
+
+    @model_validator(mode="after")
+    def validate_routing(self) -> Self:
+        methods = set(self.retrieval_methods)
+        if len(methods) != len(self.retrieval_methods):
+            raise ValueError("retrieval_methods cannot contain duplicates.")
+
+        if self.sql_required != ("sql" in methods):
+            raise ValueError("sql_required must match retrieval_methods.")
+        if self.semantic_search_required != ("semantic" in methods):
+            raise ValueError(
+                "semantic_search_required must match retrieval_methods."
+            )
+        if self.keyword_search_required != ("bm25" in methods):
+            raise ValueError(
+                "keyword_search_required must match retrieval_methods."
+            )
+        if self.sql_required != (self.structured_query is not None):
+            raise ValueError(
+                "structured_query must be present only when SQL is selected."
+            )
+
+        expected_type: QueryType
+        if len(methods) > 1:
+            expected_type = "hybrid"
+        elif methods == {"semantic"}:
+            expected_type = "semantic"
+        elif methods == {"bm25"}:
+            expected_type = "keyword"
+        else:
+            expected_type = "structured"
+        if self.query_type != expected_type:
+            raise ValueError("query_type must match retrieval_methods.")
+        return self
+
+
+class SourceCitation(BaseModel):
+    """Evidence returned with stable source and node identifiers."""
+
+    citation_id: str
+    document_id: str | None = None
+    node_id: str | None = None
+    source: str
+    source_references: list[str]
+    page_number: int | None = None
+    content_type: str | None = None
+    metadata: dict[str, Any]
+    excerpt: str
+    retrieval_methods: list[RetrievalMethod]
+
+
+class RAGQueryResponse(BaseModel):
+    """Generated answer, retrieval plan, and supporting evidence."""
+
+    query_id: UUID
+    session_id: UUID
+    query: str
+    normalized_query: str
+    answer: str
+    evidence_sufficient: bool
+    sources: list[SourceCitation]
+    retrieval_plan: RetrievalPlan
