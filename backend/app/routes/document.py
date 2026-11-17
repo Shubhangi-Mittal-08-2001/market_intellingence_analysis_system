@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 import hashlib
 import logging
 import mimetypes
@@ -234,11 +234,23 @@ async def list_documents(
     status: Literal["processing", "processed", "failed"] | None = None,
     filename: str | None = None,
     content_type: str | None = None,
-    created_at_from: datetime | None = None,
-    created_at_to: datetime | None = None,
+    created_at_from: str | None = None,
+    created_at_to: str | None = None,
     current_user: Dict[str, Any] = Depends(get_authenticated_user),
 ) -> list[DocumentSummaryResponse]:
     """List the authenticated user's documents with optional metadata filters."""
+    parsed_created_at_from = _parse_date_filter(created_at_from, "created_at_from")
+    parsed_created_at_to = _parse_date_filter(created_at_to, "created_at_to")
+    if (
+        parsed_created_at_from is not None
+        and parsed_created_at_to is not None
+        and parsed_created_at_from > parsed_created_at_to
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="created_at_from must be on or before created_at_to.",
+        )
+
     with observation("documents.list") as span:
         documents = await run_in_threadpool(
             list_user_documents,
@@ -246,12 +258,30 @@ async def list_documents(
             status=status,
             filename=filename,
             content_type=content_type,
-            created_at_from=created_at_from,
-            created_at_to=created_at_to,
+            created_at_from=parsed_created_at_from,
+            created_at_to=parsed_created_at_to,
         )
         if span is not None:
             span.update(output={"document_count": len(documents)})
         return documents
+
+
+def _parse_date_filter(value: str | None, parameter_name: str) -> date | None:
+    if value is None:
+        return None
+    try:
+        parsed_value = datetime.strptime(value, "%d-%m-%Y").date()
+    except ValueError as error:
+        raise HTTPException(
+            status_code=422,
+            detail=f"{parameter_name} must use dd-mm-yyyy format.",
+        ) from error
+    if parsed_value.strftime("%d-%m-%Y") != value:
+        raise HTTPException(
+            status_code=422,
+            detail=f"{parameter_name} must use dd-mm-yyyy format.",
+        )
+    return parsed_value
 
 
 @router.get("/documents/{document_id}/content")

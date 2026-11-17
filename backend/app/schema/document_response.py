@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_serializer
 
 
 class DocumentSummaryResponse(BaseModel):
@@ -22,3 +22,7 @@ class DocumentSummaryResponse(BaseModel):
     content_types: dict[str, int]
     image_captions_generated: int
     embeddings_generated: int
+
+    @field_serializer("created_at", "updated_at")
+    def serialize_dates(self, value: datetime) -> str:
+        return value.strftime("%d-%m-%Y")

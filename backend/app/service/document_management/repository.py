@@ -1,6 +1,6 @@
 """Persistence for uploaded documents and their ingestion status."""
 
-from datetime import datetime
+from datetime import date, datetime
 from functools import lru_cache
 import json
 import logging
@@ -271,8 +271,8 @@ def list_user_documents(
     status: str | None = None,
     filename: str | None = None,
     content_type: str | None = None,
-    created_at_from: datetime | None = None,
-    created_at_to: datetime | None = None,
+    created_at_from: date | None = None,
+    created_at_to: date | None = None,
 ) -> list[dict[str, Any]]:
     """Return a user's upload metadata matching the supplied filters."""
     _ensure_table()
@@ -288,10 +288,10 @@ def list_user_documents(
         conditions.append("content_type = :content_type")
         parameters["content_type"] = content_type
     if created_at_from is not None:
-        conditions.append("created_at >= :created_at_from")
+        conditions.append("CAST(created_at AS DATE) >= :created_at_from")
         parameters["created_at_from"] = created_at_from
     if created_at_to is not None:
-        conditions.append("created_at <= :created_at_to")
+        conditions.append("CAST(created_at AS DATE) <= :created_at_to")
         parameters["created_at_to"] = created_at_to
 
     statement = text(
