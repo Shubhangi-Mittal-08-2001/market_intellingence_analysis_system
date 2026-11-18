@@ -11,3 +11,6 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Generated LangGraph Mermaid diagrams
+graph_diagrams/

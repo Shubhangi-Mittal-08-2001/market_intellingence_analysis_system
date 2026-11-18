@@ -12,7 +12,6 @@ from app.schema.retrieval import (
     RetrievedEvidence,
     SourceCitation,
 )
-from app.service.retrieval.answer_service import generate_answer
 from app.service.query_management.errors import QueryLogPersistenceError
 from app.service.query_management.repository import (
     begin_query_log,
@@ -20,7 +19,7 @@ from app.service.query_management.repository import (
     fail_query_log,
 )
 from app.service.retrieval.query_engines import evidence_trace_details
-from app.service.retrieval.retrieval_service import retrieve
+from app.service.orchestration.query_orchestrator import run_orchestration
 
 logger = logging.getLogger(__name__)
 _MAX_SOURCE_EXCERPT_CHARACTERS = 1200
@@ -66,11 +65,13 @@ def execute_query(request: RAGQueryRequest, user_id: str) -> RAGQueryResponse:
                 "top_k": request.top_k,
             },
         ) as span:
-            plan, evidence = retrieve(
+            orchestration = run_orchestration(
                 query=request.query,
                 user_id=user_id,
                 top_k=request.top_k,
             )
+            plan = orchestration.plan
+            evidence = orchestration.evidence
             if span is not None:
                 span.update(
                     output={
@@ -79,6 +80,12 @@ def execute_query(request: RAGQueryRequest, user_id: str) -> RAGQueryResponse:
                         "retrieval_methods": plan.retrieval_methods,
                         "evidence_count": len(evidence),
                         "evidence": evidence_trace_details(evidence),
+                        "routing_pattern": orchestration.routing_pattern,
+                        "delegation_reason": orchestration.delegation_reason,
+                        "controlled_capabilities": (
+                            orchestration.controlled_capabilities
+                        ),
+                        "agent_executions": orchestration.execution_records,
                     }
                 )
         with observation(
@@ -87,27 +94,35 @@ def execute_query(request: RAGQueryRequest, user_id: str) -> RAGQueryResponse:
             input={
                 "query_id": str(query_id),
                 "query": plan.normalized_query,
-                "evidence_count": len(evidence),
-                "evidence": evidence_trace_details(evidence),
+                "evidence_count": len(orchestration.synthesis_evidence),
+                "evidence": evidence_trace_details(
+                    orchestration.synthesis_evidence
+                ),
             },
         ) as span:
-            generated = generate_answer(plan.normalized_query, evidence)
+            generated = orchestration.generated_answer
             if span is not None:
                 span.update(
                     output={
                         "answer": generated.answer,
                         "evidence_sufficient": generated.evidence_sufficient,
                         "citations": generated.citations,
+                        "synthesis_evidence_count": len(
+                            orchestration.synthesis_evidence
+                        ),
                     }
                 )
         sources = [
             _source_citation(index, item)
-            for index, item in enumerate(evidence, start=1)
+            for index, item in enumerate(
+                orchestration.synthesis_evidence,
+                start=1,
+            )
         ]
         source_reference_count = len(
             {
                 reference
-                for item in evidence
+                for item in orchestration.synthesis_evidence
                 for reference in item.source_references
             }
         )
