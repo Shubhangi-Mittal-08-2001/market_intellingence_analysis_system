@@ -100,6 +100,10 @@ embedding_deployment = os.environ.get("AZURE_OPENAI_EMBEDDING_DEPLOYMENT")
 database_url = os.environ.get("DATABASE_URL")
 document_table_name = os.environ.get("DOCUMENT_TABLE_NAME", "document_uploads")
 query_table_name = os.environ.get("QUERY_TABLE_NAME", "market_query_logs")
+query_execution_table_name = os.environ.get(
+    "QUERY_EXECUTION_TABLE_NAME",
+    "market_query_execution_details",
+)
 query_session_table_name = os.environ.get(
     "QUERY_SESSION_TABLE_NAME", "market_query_sessions"
 )
@@ -117,6 +121,17 @@ if (
     raise ValueError("QUERY_TABLE_NAME must be a valid PostgreSQL table identifier.")
 
 if (
+    len(query_execution_table_name) > 63
+    or not re.fullmatch(
+        r"[A-Za-z_][A-Za-z0-9_]*",
+        query_execution_table_name,
+    )
+):
+    raise ValueError(
+        "QUERY_EXECUTION_TABLE_NAME must be a valid PostgreSQL table identifier."
+    )
+
+if (
     len(query_session_table_name) > 63
     or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", query_session_table_name)
 ):
@@ -125,4 +140,12 @@ if (
     )
 if query_session_table_name in {query_table_name, document_table_name}:
     raise ValueError("Query session table must differ from other configured tables.")
+if query_execution_table_name in {
+    query_table_name,
+    query_session_table_name,
+    document_table_name,
+}:
+    raise ValueError(
+        "Query execution table must differ from other configured tables."
+    )
 

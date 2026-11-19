@@ -67,6 +67,7 @@ class MethodTrackingRetriever(BaseRetriever):
     _delegate: BaseRetriever = PrivateAttr()
     _method: RetrievalMethod = PrivateAttr()
     _node_hashes: set[str] = PrivateAttr(default_factory=set)
+    _last_error: str | None = PrivateAttr(default=None)
 
     def __init__(
         self,
@@ -77,6 +78,7 @@ class MethodTrackingRetriever(BaseRetriever):
         self._delegate = delegate
         self._method = method
         self._node_hashes = set()
+        self._last_error = None
 
     def _retrieve(self, query_bundle: QueryBundle) -> list[NodeWithScore]:
         started_at = perf_counter()
@@ -94,12 +96,25 @@ class MethodTrackingRetriever(BaseRetriever):
             try:
                 nodes = self._delegate.retrieve(query_bundle)
             except Exception as error:
+                self._last_error = type(error).__name__
+                if span is not None:
+                    span.update(
+                        level="ERROR",
+                        status_message=type(error).__name__,
+                        output={
+                            "result_count": 0,
+                            "fallback": "continue_with_other_retrieval_methods",
+                        },
+                    )
                 logger.error(
                     "LlamaIndex retriever failed method=%s error_type=%s.",
                     self._method,
                     type(error).__name__,
                 )
-                raise
+                # Retrieval methods are independent sources. Keep successful
+                # candidates from the other methods when one source fails.
+                return []
+            self._last_error = None
             self._record_nodes(nodes)
             if span is not None:
                 span.update(
@@ -131,6 +146,10 @@ class MethodTrackingRetriever(BaseRetriever):
     def node_hashes(self) -> set[str]:
         return self._node_hashes
 
+    @property
+    def last_error(self) -> str | None:
+        return self._last_error
+
 
 def create_retriever_query_engine(
     retrievers: Sequence[tuple[RetrievalMethod, BaseRetriever]],
@@ -148,7 +167,10 @@ def create_retriever_query_engine(
         retriever = QueryFusionRetriever(
             retrievers=tracked_retrievers,
             llm=llm,
-            similarity_top_k=top_k,
+            # Each source applies its own bounded candidate limit. Keep the
+            # fused pool large enough to retain relevant document passages;
+            # market SQL rows are restored separately after fusion.
+            similarity_top_k=100,
             num_queries=1,
             mode="reciprocal_rerank",
             use_async=True,

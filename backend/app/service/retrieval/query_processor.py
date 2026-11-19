@@ -29,16 +29,69 @@ _MARKET_DATA_CUES = re.compile(
     r"customer segment|pricing strategy|feature categor(?:y|ies)|"
     r"differentiation|feature availability)\b"
 )
+_INDUSTRY_SIGNAL_CUES = re.compile(
+    r"\b(?:industry(?:[- ]wide)?|sector[- ]wide|market[- ]wide|"
+    r"technology|technologies|emerging|disrupt(?:ion|ive|ions)|"
+    r"regulat(?:ion|ory)|policy|market trends?|industry trends?|"
+    r"competitive threats?|competitive landscape|competitive pressure|"
+    r"regulatory risks?|growth opportunities|growth prospects?|"
+    r"market risks?|industry risks?|market shifts?|"
+    r"adoption trends?|industry developments?|macro trends?|"
+    r"affected segments?|monitoring frequency|signals?)\b",
+    re.I,
+)
+_COMPETITOR_STRUCTURED_CUES = re.compile(
+    r"\b(?:compare|comparison|rank|list|show)\b.{0,45}\bcompetitors?\b|"
+    r"\bcompetitors?\b.{0,45}\b(?:positioning|products?|features?|"
+    r"pricing|prices|market share|funding|customer segments?)\b|"
+    r"\b(?:products?|features?|pricing|prices|market share|funding|"
+    r"customer segments?)\b.{0,45}\bcompetitors?\b|"
+    r"\b(?:competitive|competitor) positioning\b|"
+    r"\b(?:named companies|specific vendors|competitor products?|"
+    r"product feature comparison|competitor pricing|competitor market share)\b",
+    re.I,
+)
+_COMPETITOR_COMPARISON_CUES = re.compile(
+    r"\b(?:compare|comparison|contrast|competitive analysis|"
+    r"competitor analysis|competitive positioning|competitor positioning|"
+    r"competitor(?:s)?|vendors?)\b.{0,100}\b(?:position(?:ing)?|"
+    r"capabilit(?:y|ies)|features?|products?|pricing|prices|"
+    r"customer segments?|segments?|go[- ]to[- ]market|gtm|"
+    r"sales|distribution|market share|differentiation)\b|"
+    r"\b(?:position(?:ing)?|capabilit(?:y|ies)|features?|products?|"
+    r"pricing|prices|customer segments?|segments?|go[- ]to[- ]market|"
+    r"gtm|sales|distribution|market share|differentiation)\b"
+    r".{0,100}\b(?:compare|comparison|contrast|competitors?|vendors?)\b",
+    re.I,
+)
 _DOCUMENT_CONTEXT_CUES = re.compile(
     r"\b(?:documents?|reports?|pdf|docx|spreadsheets?|attachments?)\b|"
     r"\b(?:my|uploaded)\s+files?\b"
+)
+_DATABASE_SOURCE_CUES = re.compile(
+    r"\b(?:structured\s+)?(?:database|dataset|sql|tables?)\b"
+)
+_DOCUMENT_SOURCE_CUES = re.compile(
+    r"\b(?:uploaded|provided|attached|my)\s+(?:[\w-]+\s+){0,3}"
+    r"(?:documents?|files?|reports?|pdfs?|spreadsheets?)\b|"
+    r"\bonly\s+(?:the\s+)?(?:documents?|files?|reports?|pdfs?|spreadsheets?)\b"
+)
+_NEGATED_SOURCE_PREFIX = re.compile(
+    r"\b(?:do\s+not|don't|never|exclude|without)\s+(?:use\s+)?$"
 )
 _KEYWORD_CUES = re.compile(
     r"\b(?:exact(?: match| phrase)?|keyword|literal match|contains)\b"
 )
 _SEMANTIC_CUES = re.compile(
     r"\b(?:explain|summari[sz]e|describe|compare|why|what does|how does|"
-    r"according to|content of|contents of|tell me about|information about)\b"
+    r"according to|content of|contents of|tell me about|information about|"
+    r"recommend|recommendation|strateg(?:y|ic|ies)|roadmaps?|"
+    r"go[- ]to[- ]market|gtm|"
+    r"market size|cagr|growth potential|customer segments?)\b"
+    r"|\b(?:technology trends?|disrupt(?:ion|ive)|regulatory developments?|"
+    r"competitive threats?|industry developments?|growth opportunities|"
+    r"monitoring frequency|affected segments?)\b",
+    re.I,
 )
 _QUOTED_TEXT = re.compile(r'"([^"]+)"|\'([^\']+)\'')
 
@@ -54,14 +107,73 @@ def normalize_query(query: str) -> str:
 
 def is_market_data_query(normalized_query: str) -> bool:
     """Identify questions about the shared competitor and product datasets."""
-    return bool(
-        _MARKET_DATA_CUES.search(normalized_query)
-        and not _DOCUMENT_CONTEXT_CUES.search(normalized_query)
+    database_requested = _has_positive_source(
+        normalized_query, _DATABASE_SOURCE_CUES
+    )
+    return bool(_MARKET_DATA_CUES.search(normalized_query)) and (
+        database_requested
+        or not _DOCUMENT_CONTEXT_CUES.search(normalized_query)
     )
 
 
 def classify_query(normalized_query: str) -> QueryClassification:
     """Classify clear intents with rules and delegate only ambiguous intents."""
+    database_requested = _has_positive_source(
+        normalized_query, _DATABASE_SOURCE_CUES
+    )
+    documents_requested = _has_positive_source(
+        normalized_query, _DOCUMENT_SOURCE_CUES
+    )
+    if database_requested and documents_requested:
+        methods = ["sql", "semantic", "bm25"]
+        return _classification_from_methods(
+            methods,
+            "The query explicitly requests both structured data and uploaded documents.",
+            exact_match=bool(_QUOTED_TEXT.search(normalized_query)),
+        )
+    industry_signal_requested = bool(
+        _INDUSTRY_SIGNAL_CUES.search(normalized_query)
+    )
+    competitor_data_requested = bool(
+        _COMPETITOR_STRUCTURED_CUES.search(normalized_query)
+    )
+    competitor_comparison_requested = bool(
+        _COMPETITOR_COMPARISON_CUES.search(normalized_query)
+    )
+    if competitor_comparison_requested and not documents_requested:
+        return _classification_from_methods(
+            ["sql", "semantic", "bm25"],
+            (
+                "Competitor comparisons combine structured market records "
+                "with indexed document evidence for positioning, capabilities, "
+                "pricing, segments, and go-to-market context."
+            ),
+            exact_match=bool(_QUOTED_TEXT.search(normalized_query)),
+        )
+    if industry_signal_requested:
+        methods: list[RetrievalMethod] = ["semantic", "bm25"]
+        if competitor_data_requested and not documents_requested:
+            methods.append("sql")
+        return _classification_from_methods(
+            methods,
+            (
+                "Industry-level trends and disruption require report search; "
+                "structured retrieval is added only for requested competitor data."
+            ),
+            exact_match=bool(_QUOTED_TEXT.search(normalized_query)),
+        )
+    if database_requested:
+        return _classification_from_methods(
+            ["sql"],
+            "The query requests evidence from the structured database.",
+        )
+    if documents_requested:
+        return _classification_from_methods(
+            ["semantic", "bm25"],
+            "The query requests evidence from uploaded documents.",
+            exact_match=bool(_QUOTED_TEXT.search(normalized_query)),
+        )
+
     market_data_requested = is_market_data_query(normalized_query)
     structured_requested = bool(
         _STRUCTURED_CUES.search(normalized_query)
@@ -97,6 +209,15 @@ def classify_query(normalized_query: str) -> QueryClassification:
     )
 
 
+def _has_positive_source(query: str, cue: re.Pattern[str]) -> bool:
+    """Ignore source names used only in a nearby exclusion instruction."""
+    for match in cue.finditer(query):
+        prefix = query[max(0, match.start() - 32):match.start()]
+        if not _NEGATED_SOURCE_PREFIX.search(prefix):
+            return True
+    return False
+
+
 def _classify_ambiguous_query(normalized_query: str) -> QueryClassification:
     logger.debug(
         "Using the configured LLM to classify an ambiguous query (length=%d).",
@@ -107,8 +228,13 @@ def _classify_ambiguous_query(normalized_query: str) -> QueryClassification:
         "needed: semantic for conceptual questions about document contents, bm25 "
         "for keywords/exact text, and sql for counts or structured document "
         "metadata such as status, file type, or upload date, or for questions "
-        "about competitors, products, feature comparisons, and pricing in the "
-        "structured market dataset. Use hybrid when multiple methods are needed. "
+        "about competitor-specific structured data such as product details, "
+        "feature comparisons, market share, or pricing in the market dataset. "
+        "Industry-wide technology trends, disruption, competitive threats, "
+        "regulatory developments, and growth opportunities require semantic "
+        "document retrieval (with bm25 for coverage); do not route them to SQL "
+        "alone. Add SQL only when the query also asks for competitor-specific "
+        "structured facts. Use hybrid when multiple methods are needed. "
         "Do not write SQL. Return only JSON with "
         "query_type (semantic, keyword, structured, or hybrid), "
         "retrieval_methods (an array containing semantic, bm25, and/or sql), "

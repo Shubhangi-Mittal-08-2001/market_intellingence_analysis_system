@@ -2,10 +2,12 @@
 
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from hashlib import sha256
 from typing import Any, Literal, Self
 from uuid import UUID
 
 from pydantic import (
+    AliasChoices,
     BaseModel,
     ConfigDict,
     Field,
@@ -19,6 +21,11 @@ from app.config.settings import default_top_k
 RetrievalMethod = Literal["semantic", "bm25", "sql"]
 QueryType = Literal["semantic", "keyword", "structured", "hybrid"]
 DocumentStatus = Literal["processing", "processed", "failed"]
+EvidenceStatus = Literal["sufficient", "insufficient"]
+ExternalVerificationStatus = Literal[
+    "not_independently_verified",
+    "independently_verified",
+]
 
 
 @dataclass
@@ -33,6 +40,19 @@ class RetrievedEvidence:
     source_references: list[str] = field(default_factory=list)
     retrieval_methods: list[RetrievalMethod] = field(default_factory=list)
     rrf_score: float = 0.0
+
+
+def evidence_registry_key(evidence: RetrievedEvidence) -> str:
+    """Return a stable in-process key for matching evidence across agents."""
+    identity = "\x1f".join(
+        (
+            evidence.document_id or "",
+            evidence.node_id or "",
+            evidence.source,
+            evidence.text,
+        )
+    )
+    return sha256(identity.encode("utf-8")).hexdigest()
 
 
 class QueryClassification(BaseModel):
@@ -64,20 +84,27 @@ class QueryClassification(BaseModel):
         return self
 
 
+class AnswerQuality(BaseModel):
+    """Quality checks the answer model must pass before finalization."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    relevance: bool
+    completeness: bool
+    evidence_sufficiency: bool
+    source_traceability: bool
+    output_quality: bool
+    evidence_gaps: list[str] = Field(default_factory=list)
+
+
 class AnswerGenerationDraft(BaseModel):
     """Strict JSON shape requested from the configured answer model."""
 
     model_config = ConfigDict(extra="forbid")
 
     answer: str = Field(min_length=1)
-    evidence_sufficient: bool
+    quality: AnswerQuality
     citations: list[str] = Field(default_factory=list)
-
-    @model_validator(mode="after")
-    def validate_citations(self) -> Self:
-        if len(set(self.citations)) != len(self.citations):
-            raise ValueError("Answer citations must be unique.")
-        return self
 
 
 class GeneratedAnswer(BaseModel):
@@ -86,6 +113,10 @@ class GeneratedAnswer(BaseModel):
     answer: str
     evidence_sufficient: bool
     citations: list[str]
+    quality: AnswerQuality | None = None
+    external_verification_status: ExternalVerificationStatus = (
+        "not_independently_verified"
+    )
 
 
 class RAGQueryRequest(BaseModel):
@@ -115,10 +146,10 @@ class StructuredQuerySpec(BaseModel):
     target: Literal["document_metadata", "market_data"] = "document_metadata"
     operation: Literal["count", "list"] = "list"
     sort_direction: Literal["asc", "desc"] = "desc"
-    status: DocumentStatus | None = None
-    exclude_status: DocumentStatus | None = None
-    content_type: str | None = None
-    filename_contains: str | None = None
+    status: DocumentStatus | None = None # Filter documents by this status
+    exclude_status: DocumentStatus | None = None # Exclude documents with this status
+    content_type: str | None = None # Filter documents by this content type
+    filename_contains: str | None = None # Filter documents whose filename contains this substring
     created_at_from: date | None = None
     created_at_to: date | None = None
 
@@ -195,23 +226,50 @@ class SourceCitation(BaseModel):
     citation_id: str
     document_id: str | None = None
     node_id: str | None = None
-    source: str
+    source_name: str = Field(
+        validation_alias=AliasChoices("source_name", "source")
+    )
     source_references: list[str]
+    source_tables: list[str] = Field(default_factory=list)
+    source_columns: list[str] = Field(default_factory=list)
     page_number: int | None = None
     content_type: str | None = None
-    metadata: dict[str, Any]
     excerpt: str
+
+
+class RetrievalSummary(BaseModel):
+    """Concise retrieval plan and evidence-use counts for a query response."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    query_type: QueryType
     retrieval_methods: list[RetrievalMethod]
+    retrieved_evidence_count: int = Field(ge=0)
+    cited_evidence_count: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def validate_counts(self) -> Self:
+        if self.cited_evidence_count > self.retrieved_evidence_count:
+            raise ValueError("Cited evidence cannot exceed retrieved evidence.")
+        return self
 
 
 class RAGQueryResponse(BaseModel):
-    """Generated answer, retrieval plan, and supporting evidence."""
+    """Concise answer and traceable citations for one query."""
 
     query_id: UUID
     session_id: UUID
     query: str
-    normalized_query: str
     answer: str
-    evidence_sufficient: bool
-    sources: list[SourceCitation]
-    retrieval_plan: RetrievalPlan
+    evidence_status: EvidenceStatus = Field(
+        description="Whether supplied evidence supports the answer."
+    )
+    external_verification_status: ExternalVerificationStatus = Field(
+        default="not_independently_verified",
+        description=(
+            "Whether claims were independently checked outside the supplied "
+            "sources."
+        ),
+    )
+    citations: list[SourceCitation]
+    retrieval_summary: RetrievalSummary

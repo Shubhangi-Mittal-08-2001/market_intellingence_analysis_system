@@ -31,8 +31,12 @@ def summarize_table(table_md: str) -> str:
     logger.debug("Requesting summary for Markdown table (%d characters).", len(table_md))
     # Use a more neutral, structured prompt to avoid content filter triggers
     prompt = (
-        "Summarize the following markdown table in a single sentence. "
-        "Include key figures and relationships. Be concise and factual.\n\n"
+        "Summarize the following Markdown table in one concise sentence for "
+        "search indexing. Use only labels and relationships explicit in the "
+        "table. Preserve exact figures, units, dates, segment names, and "
+        "qualifiers. Do not calculate, rank, infer causation, or add context. "
+        "If the table is ambiguous, describe its columns without interpreting "
+        "the values. The original table remains the source of truth.\n\n"
         f"Table:\n{table_md}\n\n"
         "Summary:"
     )

@@ -31,12 +31,16 @@ from app.service.retrieval.vector_retriever import (
 )
 
 logger = logging.getLogger(__name__)
+_DOCUMENT_CANDIDATE_MULTIPLIER = 2
+_MAX_DOCUMENT_CANDIDATES = 100
 
 
 def retrieve(
     query: str,
     user_id: str,
     top_k: int,
+    *,
+    excluded_methods: set[RetrievalMethod] | None = None,
 ) -> tuple[RetrievalPlan, list[RetrievedEvidence]]:
     """Run the selected LlamaIndex retrievers and return their RRF fusion."""
     planning_started_at = perf_counter()
@@ -67,11 +71,24 @@ def retrieve(
                     "exact_match": plan.exact_match,
                 }
             )
+    excluded_methods = excluded_methods or set()
+    selected_methods = [
+        method
+        for method in plan.retrieval_methods
+        if method not in excluded_methods
+    ]
+    if not selected_methods:
+        logger.info(
+            "Retrieval skipped because all planned methods were already run or "
+            "excluded methods=%s.",
+            ",".join(sorted(excluded_methods)),
+        )
+        return plan, []
     logger.info(
         "Query planned type=%s methods=%s sql=%s semantic=%s keyword=%s "
         "structured_target=%s exact_match=%s.",
         plan.query_type,
-        ",".join(plan.retrieval_methods),
+        ",".join(selected_methods),
         plan.sql_required,
         plan.semantic_search_required,
         plan.keyword_search_required,
@@ -89,13 +106,13 @@ def retrieve(
     started_at = perf_counter()
     logger.info(
         "Retrieval execution started methods=%s top_k=%d rrf=%s.",
-        ",".join(plan.retrieval_methods),
+        ",".join(selected_methods),
         top_k,
-        len(plan.retrieval_methods) > 1,
+        len(selected_methods) > 1,
     )
     try:
         llm = get_llama_index_llm()
-        if plan.retrieval_methods == ["semantic"]:
+        if selected_methods == ["semantic"]:
             with observation(
                 "retrieval.semantic",
                 as_type="retriever",
@@ -106,7 +123,7 @@ def retrieve(
                 query_engine = create_vector_query_engine(
                     index,
                     user_id,
-                    top_k,
+                    _document_candidate_k(top_k),
                     llm,
                 )
                 response = query_engine.query(plan.normalized_query)
@@ -135,7 +152,7 @@ def retrieve(
             as_type="chain",
             input={
                 "query": plan.normalized_query,
-                "retrieval_methods": plan.retrieval_methods,
+                "retrieval_methods": selected_methods,
                 "structured_query": (
                     plan.structured_query.model_dump(mode="json")
                     if plan.structured_query is not None
@@ -144,7 +161,9 @@ def retrieve(
             },
             metadata={"top_k": top_k},
         ) as prepare_span:
-            retrievers = _build_retrievers(plan, user_id, top_k)
+            retrievers = _build_retrievers(
+                plan, user_id, top_k, excluded_methods=excluded_methods
+            )
             if prepare_span is not None:
                 prepare_span.update(
                     output={"retriever_count": len(retrievers)}
@@ -187,12 +206,57 @@ def retrieve(
                 preserved_evidence_by_node_id=preserved_evidence,
                 default_methods=[method for method, _ in retrievers],
             )
+            # Fusion ranks candidates, but must not silently remove relevant
+            # market records returned by SQL from a comparison. Keep the
+            # complete bounded SQL result set alongside the fused documents.
+            sql_evidence = [
+                item
+                for _, retriever in retrievers
+                if isinstance(retriever, EvidenceRetriever)
+                for item in retriever.evidence_by_node_id.values()
+                if item.metadata.get("tables")
+            ]
+            known_evidence = {
+                (item.document_id, item.node_id, item.source, item.text)
+                for item in evidence
+            }
+            for item in sql_evidence:
+                identity = (
+                    item.document_id,
+                    item.node_id,
+                    item.source,
+                    item.text,
+                )
+                if identity not in known_evidence:
+                    evidence.append(item)
+                    known_evidence.add(identity)
             if retrieval_span is not None:
                 retrieval_span.update(
                     output={
                         "result_count": len(evidence),
                         "evidence": evidence_trace_details(evidence),
                     }
+                )
+        failed_methods = [
+            f"{retriever.method}:{retriever.last_error}"
+            for retriever in tracked_retrievers
+            if retriever.last_error
+        ]
+        if failed_methods:
+            logger.warning(
+                "Retrieval completed with failed methods=%s successful_methods=%s "
+                "result_count=%d.",
+                ",".join(failed_methods),
+                ",".join(
+                    retriever.method
+                    for retriever in tracked_retrievers
+                    if not retriever.last_error
+                ),
+                len(evidence),
+            )
+            if len(failed_methods) == len(tracked_retrievers):
+                raise RetrievalMethodError(
+                    "+".join(retriever.method for retriever in tracked_retrievers)
                 )
         if len(retrievers) > 1:
             logger.info(
@@ -228,29 +292,34 @@ def _build_retrievers(
     plan: RetrievalPlan,
     user_id: str,
     top_k: int,
+    *,
+    excluded_methods: set[RetrievalMethod] | None = None,
 ) -> list[tuple[RetrievalMethod, BaseRetriever]]:
+    excluded_methods = excluded_methods or set()
     retrievers: list[tuple[RetrievalMethod, BaseRetriever]] = []
-    if plan.semantic_search_required:
+    if plan.semantic_search_required and "semantic" not in excluded_methods:
         index = create_vector_index()
         retrievers.append(
             (
                 "semantic",
-                create_user_vector_retriever(index, user_id, top_k),
+                create_user_vector_retriever(
+                    index, user_id, _document_candidate_k(top_k)
+                ),
             )
         )
-    if plan.keyword_search_required:
+    if plan.keyword_search_required and "bm25" not in excluded_methods:
         retrievers.append(
             (
                 "bm25",
                 create_keyword_retriever(
                     user_id,
-                    top_k,
+                    _document_candidate_k(top_k),
                     exact_match=plan.exact_match,
                 ),
             )
         )
     structured_query = plan.structured_query
-    if structured_query is not None:
+    if structured_query is not None and "sql" not in excluded_methods:
         if structured_query.target == "market_data":
             operation = lambda query: retrieve_market_data(query, top_k)
         else:
@@ -266,3 +335,11 @@ def _build_retrievers(
             )
         )
     return retrievers
+
+
+def _document_candidate_k(requested_top_k: int) -> int:
+    """Over-fetch document candidates so fusion can cover more sections."""
+    return min(
+        _MAX_DOCUMENT_CANDIDATES,
+        max(requested_top_k, requested_top_k * _DOCUMENT_CANDIDATE_MULTIPLIER),
+    )

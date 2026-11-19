@@ -11,8 +11,9 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.sql.elements import TextClause
 
-from app.config.settings import query_table_name
-from app.schema.retrieval import RAGQueryResponse
+from app.config.settings import query_execution_table_name, query_table_name
+from app.schema.agent_orchestration import OrchestrationResult
+from app.schema.retrieval import RAGQueryResponse, RetrievedEvidence
 from app.service.document_management.repository import get_document_engine
 from app.service.query_management.errors import QueryLogPersistenceError
 from app.service.query_management.session_repository import touch_query_session
@@ -43,7 +44,7 @@ def begin_query_log(
     )
     try:
         with engine.begin() as connection:
-            connection.execute(
+            result = connection.execute(
                 statement,
                 {
                     "query_id": query_id,
@@ -53,18 +54,30 @@ def begin_query_log(
                     "top_k": top_k,
                 },
             )
+            if result.rowcount != 1:
+                logger.error(
+                    "Query history insert affected row_count=%d query_id=%s "
+                    "table=%s.",
+                    result.rowcount,
+                    query_id,
+                    query_table_name,
+                )
+                raise QueryLogPersistenceError()
     except SQLAlchemyError as error:
         logger.error(
-            "Could not create query history record query_id=%s error_type=%s.",
+            "Could not create query history record query_id=%s table=%s "
+            "error_type=%s.",
             query_id,
+            query_table_name,
             type(error).__name__,
         )
         raise QueryLogPersistenceError() from error
 
     logger.info(
-        "Created query history record query_id=%s session_id=%s.",
+        "Created query history record query_id=%s session_id=%s table=%s.",
         query_id,
         session_id,
+        query_table_name,
     )
 
 
@@ -74,10 +87,15 @@ def complete_query_log(
     session_id: UUID,
     user_id: str,
     response: RAGQueryResponse,
+    orchestration: OrchestrationResult,
 ) -> None:
-    """Store the routing plan, answer, and cited source data for future memory."""
+    """Atomically persist the answer and its query-scoped execution context."""
     engine, quoted_table = _query_table()
     _ensure_query_log_table(engine, quoted_table)
+    quoted_execution_table = engine.dialect.identifier_preparer.quote(
+        query_execution_table_name
+    )
+    plan = orchestration.plan
     statement = text(
         f"""
         UPDATE {quoted_table}
@@ -101,26 +119,134 @@ def complete_query_log(
         "query_id": query_id,
         "session_id": session_id,
         "user_id": user_id,
-        "normalized_query": response.normalized_query,
-        "query_type": response.retrieval_plan.query_type,
-        "retrieval_methods": json.dumps(
-            response.retrieval_plan.retrieval_methods
-        ),
-        "retrieval_plan": json.dumps(
-            response.retrieval_plan.model_dump(mode="json")
-        ),
+        "normalized_query": plan.normalized_query,
+        "query_type": plan.query_type,
+        "retrieval_methods": json.dumps(plan.retrieval_methods),
+        "retrieval_plan": json.dumps(plan.model_dump(mode="json")),
         "answer": response.answer,
-        "evidence_sufficient": response.evidence_sufficient,
+        "evidence_sufficient": response.evidence_status == "sufficient",
         "sources": json.dumps(
-            [source.model_dump(mode="json") for source in response.sources]
+            [citation.model_dump(mode="json") for citation in response.citations]
         ),
     }
-    _update_query_log(
-        engine,
-        statement,
-        parameters,
-        query_id=query_id,
-        session_id=session_id,
+    retrieved_evidence = _serialize_retrieved_evidence(
+        orchestration.evidence,
+        orchestration.specialist_evidence,
+    )
+    execution_data = {
+        "retrieval_plan": json.dumps(plan.model_dump(mode="json")),
+        "retrieval_summary": json.dumps(
+            response.retrieval_summary.model_dump(mode="json")
+        ),
+        "retrieved_evidence": json.dumps(retrieved_evidence, default=str),
+        "orchestration": json.dumps(
+            {
+                "routing_pattern": orchestration.routing_pattern,
+                "delegation_reason": orchestration.delegation_reason,
+                "specialist_tasks": orchestration.specialist_tasks,
+                "controlled_capabilities": (
+                    orchestration.controlled_capabilities
+                ),
+                "agent_findings": orchestration.agent_findings,
+                "answer_citation_ids": [
+                    citation.citation_id for citation in response.citations
+                ],
+            },
+            default=str,
+        ),
+        "answer_quality": (
+            json.dumps(orchestration.generated_answer.quality.model_dump(mode="json"))
+            if orchestration.generated_answer.quality is not None
+            else None
+        ),
+        "external_verification_status": (
+            response.external_verification_status
+        ),
+    }
+    execution_statement = text(
+        f"""
+        INSERT INTO {quoted_execution_table} (
+            query_id, session_id, user_id, retrieval_plan, retrieval_summary,
+            retrieved_evidence, orchestration, answer_quality,
+            external_verification_status
+        ) VALUES (
+            :query_id, :session_id, :user_id,
+            CAST(:retrieval_plan AS JSONB),
+            CAST(:retrieval_summary AS JSONB),
+            CAST(:retrieved_evidence AS JSONB),
+            CAST(:orchestration AS JSONB),
+            CAST(:answer_quality AS JSONB),
+            :external_verification_status
+        )
+        ON CONFLICT (query_id) DO UPDATE SET
+            session_id = EXCLUDED.session_id,
+            user_id = EXCLUDED.user_id,
+            retrieval_plan = EXCLUDED.retrieval_plan,
+            retrieval_summary = EXCLUDED.retrieval_summary,
+            retrieved_evidence = EXCLUDED.retrieved_evidence,
+            orchestration = EXCLUDED.orchestration,
+            answer_quality = EXCLUDED.answer_quality,
+            external_verification_status = EXCLUDED.external_verification_status
+        """
+    )
+    execution_parameters = {
+        "query_id": query_id,
+        "session_id": session_id,
+        "user_id": user_id,
+        **execution_data,
+    }
+    try:
+        with engine.begin() as connection:
+            result = connection.execute(statement, parameters)
+            if result.rowcount != 1:
+                logger.error(
+                    "Query history completion affected row_count=%s "
+                    "query_id=%s table=%s.",
+                    result.rowcount,
+                    query_id,
+                    query_table_name,
+                )
+                raise QueryLogPersistenceError()
+            detail_result = connection.execute(
+                execution_statement,
+                execution_parameters,
+            )
+            if detail_result.rowcount != 1:
+                logger.error(
+                    "Query execution detail write affected row_count=%s "
+                    "query_id=%s table=%s.",
+                    detail_result.rowcount,
+                    query_id,
+                    query_execution_table_name,
+                )
+                raise QueryLogPersistenceError()
+    except QueryLogPersistenceError:
+        raise
+    except SQLAlchemyError as error:
+        logger.error(
+            "Could not persist query execution context query_id=%s "
+            "table=%s error_type=%s.",
+            query_id,
+            query_execution_table_name,
+            type(error).__name__,
+        )
+        raise QueryLogPersistenceError() from error
+    logger.info(
+        "Persisted query execution context query_id=%s session_id=%s "
+        "table=%s retrieved_evidence_count=%d specialist_evidence_count=%d "
+        "agent_count=%d.",
+        query_id,
+        session_id,
+        query_execution_table_name,
+        len(retrieved_evidence),
+        len(orchestration.specialist_evidence),
+        len(orchestration.agent_findings),
+    )
+    logger.info(
+        "Updated query history record query_id=%s session_id=%s table=%s.",
+        query_id,
+        session_id,
+        query_table_name,
     )
 
 
@@ -275,11 +401,97 @@ def _normalize_query_row(row: dict[str, Any]) -> dict[str, Any]:
     return row
 
 
+def _serialize_retrieved_evidence(
+    phase1_evidence: list[RetrievedEvidence],
+    specialist_evidence: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    records_by_identity: dict[tuple[Any, ...], dict[str, Any]] = {}
+
+    def add_record(record: dict[str, Any]) -> None:
+        identity = (
+            record.get("document_id"),
+            record.get("node_id"),
+            record.get("source_name"),
+            record.get("text"),
+        )
+        existing = records_by_identity.get(identity)
+        if existing is not None:
+            for field in (
+                "retrieval_phases",
+                "retrieved_by",
+                "retrieval_methods",
+                "source_references",
+            ):
+                for value in record.get(field, []):
+                    if value not in existing[field]:
+                        existing[field].append(value)
+            return
+
+        record["evidence_id"] = f"R{len(records) + 1}"
+        records.append(record)
+        records_by_identity[identity] = record
+
+    for evidence in phase1_evidence:
+        metadata = {
+            key: value
+            for key, value in evidence.metadata.items()
+            if not key.startswith("_") and key != "user_id"
+        }
+        add_record(
+            {
+                "retrieval_phases": ["phase1"],
+                "retrieved_by": ["phase1_rag"],
+                "text": evidence.text,
+                "source_name": evidence.source,
+                "document_id": evidence.document_id,
+                "node_id": evidence.node_id,
+                "source_references": list(evidence.source_references),
+                "metadata": metadata,
+                "retrieval_methods": list(evidence.retrieval_methods),
+                "rrf_score": evidence.rrf_score,
+            }
+        )
+
+    for evidence in specialist_evidence:
+        record = dict(evidence)
+        source_name = record.pop("source_name", None)
+        if source_name is None:
+            source_name = record.pop("source", "Uploaded document")
+        else:
+            record.pop("source", None)
+        record["source_name"] = source_name
+        retrieval_phase = record.pop("retrieval_phase", "specialist")
+        record["retrieval_phases"] = [retrieval_phase]
+        retriever = record.pop("retrieved_by", "specialist")
+        record["retrieved_by"] = (
+            list(retriever) if isinstance(retriever, list) else [retriever]
+        )
+        metadata = record.get("metadata", {})
+        record["metadata"] = {
+            key: value
+            for key, value in metadata.items()
+            if not key.startswith("_") and key != "user_id"
+        }
+        add_record(record)
+
+    return records
+
+
 def _ensure_query_log_table(engine: Engine, quoted_table: str) -> None:
-    """Create the configured log table and a composite history lookup index."""
+    """Create scoped query history and its foreign-keyed execution details."""
     index_digest = hashlib.sha256(query_table_name.encode("utf-8")).hexdigest()[:12]
     index_name = engine.dialect.identifier_preparer.quote(
         f"ix_query_history_{index_digest}"
+    )
+    quoted_execution_table = engine.dialect.identifier_preparer.quote(
+        query_execution_table_name
+    )
+    execution_index_digest = hashlib.sha256(
+        f"{query_table_name}:{query_execution_table_name}".encode("utf-8")
+    ).hexdigest()[:12]
+    execution_index_name = engine.dialect.identifier_preparer.quote(
+        f"ix_query_execution_{execution_index_digest}"
     )
     statement = f"""
         CREATE TABLE IF NOT EXISTS {quoted_table} (
@@ -308,13 +520,39 @@ def _ensure_query_log_table(engine: Engine, quoted_table: str) -> None:
         f"CREATE INDEX IF NOT EXISTS {index_name} ON {quoted_table} "
         "(user_id, session_id, created_at, query_id)"
     )
+    execution_table_statement = f"""
+        CREATE TABLE IF NOT EXISTS {quoted_execution_table} (
+            query_id UUID PRIMARY KEY REFERENCES {quoted_table}(query_id)
+                ON DELETE CASCADE,
+            session_id UUID NOT NULL,
+            user_id TEXT NOT NULL,
+            retrieval_plan JSONB NOT NULL,
+            retrieval_summary JSONB NOT NULL,
+            retrieved_evidence JSONB NOT NULL,
+            orchestration JSONB NOT NULL,
+            answer_quality JSONB,
+            external_verification_status TEXT NOT NULL,
+            created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+    """
+    create_execution_index = (
+        f"CREATE INDEX IF NOT EXISTS {execution_index_name} "
+        f"ON {quoted_execution_table} "
+        "(user_id, session_id, created_at, query_id)"
+    )
     try:
         with engine.begin() as connection:
             connection.exec_driver_sql(statement)
             connection.exec_driver_sql(create_index)
+            connection.exec_driver_sql(execution_table_statement)
+            connection.exec_driver_sql(create_execution_index)
     except SQLAlchemyError as error:
         logger.error(
-            "Could not initialize query history table error_type=%s.",
+            "Could not initialize query history tables history_table=%s "
+            "execution_table=%s "
+            "error_type=%s.",
+            query_table_name,
+            query_execution_table_name,
             type(error).__name__,
         )
         raise QueryLogPersistenceError() from error
@@ -332,18 +570,28 @@ def _update_query_log(
         with engine.begin() as connection:
             result = connection.execute(statement, parameters)
             if result.rowcount != 1:
+                logger.error(
+                    "Query history update affected row_count=%d query_id=%s "
+                    "table=%s.",
+                    result.rowcount,
+                    query_id,
+                    query_table_name,
+                )
                 raise QueryLogPersistenceError()
     except QueryLogPersistenceError:
         raise
     except SQLAlchemyError as error:
         logger.error(
-            "Could not update query history record query_id=%s error_type=%s.",
+            "Could not update query history record query_id=%s table=%s "
+            "error_type=%s.",
             query_id,
+            query_table_name,
             type(error).__name__,
         )
         raise QueryLogPersistenceError() from error
     logger.info(
-        "Updated query history record query_id=%s session_id=%s.",
+        "Updated query history record query_id=%s session_id=%s table=%s.",
         query_id,
         session_id,
+        query_table_name,
     )

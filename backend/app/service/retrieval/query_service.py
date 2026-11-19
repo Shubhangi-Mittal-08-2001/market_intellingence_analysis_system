@@ -10,6 +10,7 @@ from app.schema.retrieval import (
     RAGQueryRequest,
     RAGQueryResponse,
     RetrievedEvidence,
+    RetrievalSummary,
     SourceCitation,
 )
 from app.service.query_management.errors import QueryLogPersistenceError
@@ -82,10 +83,14 @@ def execute_query(request: RAGQueryRequest, user_id: str) -> RAGQueryResponse:
                         "evidence": evidence_trace_details(evidence),
                         "routing_pattern": orchestration.routing_pattern,
                         "delegation_reason": orchestration.delegation_reason,
+                        "specialist_tasks": orchestration.specialist_tasks,
                         "controlled_capabilities": (
                             orchestration.controlled_capabilities
                         ),
-                        "agent_executions": orchestration.execution_records,
+                        "agent_findings": orchestration.agent_findings,
+                        "specialist_evidence_count": len(
+                            orchestration.specialist_evidence
+                        ),
                     }
                 )
         with observation(
@@ -94,10 +99,8 @@ def execute_query(request: RAGQueryRequest, user_id: str) -> RAGQueryResponse:
             input={
                 "query_id": str(query_id),
                 "query": plan.normalized_query,
-                "evidence_count": len(orchestration.synthesis_evidence),
-                "evidence": evidence_trace_details(
-                    orchestration.synthesis_evidence
-                ),
+                "evidence_count": len(evidence),
+                "evidence": evidence_trace_details(evidence),
             },
         ) as span:
             generated = orchestration.generated_answer
@@ -106,35 +109,57 @@ def execute_query(request: RAGQueryRequest, user_id: str) -> RAGQueryResponse:
                     output={
                         "answer": generated.answer,
                         "evidence_sufficient": generated.evidence_sufficient,
-                        "citations": generated.citations,
-                        "synthesis_evidence_count": len(
-                            orchestration.synthesis_evidence
+                        "external_verification_status": (
+                            generated.external_verification_status
                         ),
+                        "citations": generated.citations,
+                        "evidence_count": len(evidence),
+                        "retrieval_summary": {
+                            "query_type": plan.query_type,
+                            "retrieval_methods": plan.retrieval_methods,
+                            "retrieved_evidence_count": len(evidence),
+                            "cited_evidence_count": len(
+                                generated.citations
+                            ),
+                        },
                     }
                 )
-        sources = [
+        cited_ids = set(generated.citations)
+        citations = [
             _source_citation(index, item)
             for index, item in enumerate(
-                orchestration.synthesis_evidence,
+                evidence,
                 start=1,
             )
+            if f"S{index}" in cited_ids
         ]
         source_reference_count = len(
             {
                 reference
-                for item in orchestration.synthesis_evidence
-                for reference in item.source_references
+                for citation in citations
+                for reference in citation.source_references
             }
         )
         response = RAGQueryResponse(
             query_id=query_id,
             session_id=session_id,
             query=request.query,
-            normalized_query=plan.normalized_query,
             answer=generated.answer,
-            evidence_sufficient=generated.evidence_sufficient,
-            sources=sources,
-            retrieval_plan=plan,
+            evidence_status=(
+                "sufficient"
+                if generated.evidence_sufficient
+                else "insufficient"
+            ),
+            external_verification_status=(
+                generated.external_verification_status
+            ),
+            citations=citations,
+            retrieval_summary=RetrievalSummary(
+                query_type=plan.query_type,
+                retrieval_methods=plan.retrieval_methods,
+                retrieved_evidence_count=len(evidence),
+                cited_evidence_count=len(citations),
+            ),
         )
         with observation(
             "query.history.complete",
@@ -148,17 +173,18 @@ def execute_query(request: RAGQueryRequest, user_id: str) -> RAGQueryResponse:
                 session_id=session_id,
                 user_id=user_id,
                 response=response,
+                orchestration=orchestration,
             )
             if span is not None:
                 span.update(output={"status": "completed"})
         logger.info(
-            "RAG request completed query_id=%s session_id=%s retrieval_count=%d "
-            "source_count=%d source_reference_count=%d evidence_sufficient=%s "
-            "elapsed_ms=%.1f.",
+            "RAG request completed query_id=%s session_id=%s "
+            "retrieved_evidence_count=%d cited_evidence_count=%d "
+            "source_reference_count=%d evidence_sufficient=%s elapsed_ms=%.1f.",
             query_id,
             session_id,
             len(evidence),
-            len(sources),
+            len(citations),
             source_reference_count,
             generated.evidence_sufficient,
             (perf_counter() - started_at) * 1000,
@@ -212,17 +238,22 @@ def _source_citation(index: int, evidence: RetrievedEvidence) -> SourceCitation:
         citation_id=f"S{index}",
         document_id=evidence.document_id,
         node_id=evidence.node_id,
-        source=evidence.source,
+        source_name=evidence.source,
         source_references=list(dict.fromkeys(evidence.source_references)),
+        source_tables=list(metadata.get("tables", [])),
+        source_columns=list(
+            dict.fromkeys(
+                metadata.get("source_columns")
+                or ([metadata["source_column"]] if metadata.get("source_column") else [])
+            )
+        ),
         page_number=_page_number(metadata),
         content_type=(
             str(metadata["content_type"])
             if metadata.get("content_type") is not None
             else None
         ),
-        metadata=metadata,
         excerpt=evidence.text[:_MAX_SOURCE_EXCERPT_CHARACTERS],
-        retrieval_methods=evidence.retrieval_methods,
     )
 
 

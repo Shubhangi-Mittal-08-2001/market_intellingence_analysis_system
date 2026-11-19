@@ -63,23 +63,26 @@ async def query_documents(
                 span.update(
                     output={
                         "query_id": str(response.query_id),
-                        "normalized_query": response.normalized_query,
-                        "retrieval_plan": response.retrieval_plan.model_dump(
-                            mode="json"
-                        ),
+                        "query": response.query,
                         "answer": response.answer,
                         "citations": [
                             {
-                                "citation_id": source.citation_id,
-                                "document_id": source.document_id,
-                                "node_id": source.node_id,
-                                "page_number": source.page_number,
-                                "retrieval_methods": source.retrieval_methods,
+                                "citation_id": citation.citation_id,
+                                "document_id": citation.document_id,
+                                "node_id": citation.node_id,
+                                "page_number": citation.page_number,
+                                "source_name": citation.source_name,
                             }
-                            for source in response.sources
+                            for citation in response.citations
                         ],
-                        "source_count": len(response.sources),
-                        "evidence_sufficient": response.evidence_sufficient,
+                        "citation_count": len(response.citations),
+                        "evidence_status": response.evidence_status,
+                        "external_verification_status": (
+                            response.external_verification_status
+                        ),
+                        "retrieval_summary": response.retrieval_summary.model_dump(
+                            mode="json"
+                        ),
                     }
                 )
             return response

@@ -2,11 +2,13 @@
 
 from functools import lru_cache
 import logging
+import re
 from typing import Any
 
 from llama_index.core import SQLDatabase
 from llama_index.core.query_engine import NLSQLTableQueryEngine
 from sqlalchemy import text
+from sqlalchemy import inspect
 from sqlglot import exp, parse
 
 from app.config.embeddings import get_embedding_model
@@ -46,7 +48,36 @@ _TABLE_CONTEXT = (
     "This is shared market-intelligence data. Join competitor_products to "
     "competitors using competitor_id. Join product_feature_comparison and "
     "pricing_intelligence to competitor_products using product_id. Use only "
-    "the four listed tables and generate one read-only SELECT query."
+    "the four listed tables and generate one read-only SELECT query. Use "
+    "only column names present in the supplied schema. Select original "
+    "columns and preserve their names and values. Do not invent columns, "
+    "calculate aggregates, ranks, averages, or scores unless the user "
+    "explicitly requests a derived calculation. A feature-level score is "
+    "not an overall product score. Do not rank categorical labels. A request "
+    "for a recommendation, comparison, opportunity, risk, trade-off, or target "
+    "segment is for evidence retrieval and analytical synthesis; do not turn it "
+    "into a SQL score, weighted formula, or inferred market metric. Select "
+    "available source columns and let the answer synthesis explain the trade-offs."
+)
+_DERIVED_METRIC_REQUEST = re.compile(
+    r"\b(?:calculate|compute|derive|aggregate|average|mean|sum|total|"
+    r"count|percentage|percent|ratio)\b",
+    re.I,
+)
+_RANK_REQUEST = re.compile(r"\b(?:rank|ranking|ranked|leader|top)\b", re.I)
+_LOW_TO_HIGH_REQUEST = re.compile(
+    r"\b(?:lowest|cheapest|least expensive|ascending|low(?:est)? to high(?:est)?)\b",
+    re.I,
+)
+_HIGH_TO_LOW_REQUEST = re.compile(
+    r"\b(?:highest|greatest|most|descending|high(?:est)? to low(?:est)?)\b",
+    re.I,
+)
+_COMPETITIVE_COVERAGE_REQUEST = re.compile(
+    r"\b(?:compare|comparison|contrast|competitive|competitor|"
+    r"positioning|capabilit(?:y|ies)|product features?|pricing|"
+    r"customer segments?|go[- ]to[- ]market|gtm)\b",
+    re.I,
 )
 
 
@@ -90,6 +121,19 @@ def _create_market_query_engine() -> NLSQLTableQueryEngine:
     if engine.dialect.name != "postgresql":
         raise RuntimeError("Market NL-to-SQL requires a PostgreSQL database.")
 
+    # Fail early if deployment schema differs from the configured allowlist;
+    # SQLDatabase then supplies the live columns to the NL-to-SQL prompt.
+    inspector = inspect(engine)
+    missing_tables = [
+        table for table in MARKET_DATA_TABLES
+        if not inspector.has_table(table)
+    ]
+    if missing_tables:
+        raise RuntimeError(
+            "Market data schema is missing allowlisted tables: "
+            + ", ".join(missing_tables)
+        )
+
     sql_database = _ReadOnlyMarketSQLDatabase(
         engine,
         include_tables=list(MARKET_DATA_TABLES),
@@ -118,15 +162,130 @@ def retrieve_market_data(
         metadata={"top_k": top_k, "allowed_tables": MARKET_DATA_TABLES},
     ) as span:
         try:
+            requested_metrics = _requested_market_metrics(query)
+            if requested_metrics:
+                calculate_rank = bool(_RANK_REQUEST.search(query))
+                evidence, sql_traces = _retrieve_original_market_metrics(
+                    query,
+                    requested_metrics,
+                    calculate_rank=calculate_rank,
+                )
+                if _COMPETITIVE_COVERAGE_REQUEST.search(query):
+                    supplemental = _retrieve_raw_market_evidence(top_k)
+                    known = {
+                        (item.source, item.text, item.document_id, item.node_id)
+                        for item in evidence
+                    }
+                    for item in supplemental:
+                        identity = (
+                            item.source,
+                            item.text,
+                            item.document_id,
+                            item.node_id,
+                        )
+                        if identity not in known:
+                            evidence.append(item)
+                            known.add(identity)
+                if span is not None:
+                    span.update(
+                        output={
+                            "sql_queries": sql_traces,
+                            "result_count": len(evidence),
+                            "requested_metrics": requested_metrics,
+                            "rank_calculated": calculate_rank,
+                            "source_references": sorted({
+                                reference
+                                for item in evidence
+                                for reference in item.source_references
+                            }),
+                        }
+                    )
+                return evidence
+
             response = _create_market_query_engine().query(query)
             response_metadata = response.metadata or {}
             rows = response_metadata.get("result")
             columns = response_metadata.get("col_keys")
             sql_query = response_metadata.get("sql_query")
+            if span is not None:
+                # Record generated SQL before validation so rejected queries
+                # remain diagnosable in the retrieval trace.
+                span.update(
+                    output={
+                        "generated_sql": sql_query,
+                        "columns": columns,
+                        "stage": "generated_before_validation",
+                    }
+                )
+            logger.debug(
+                "Market NL-to-SQL generated query before validation "
+                "sql_present=%s column_count=%d.",
+                bool(sql_query),
+                len(columns) if isinstance(columns, list) else 0,
+            )
             if not isinstance(rows, list) or not isinstance(columns, list):
-                raise ValueError("NL-to-SQL returned incomplete result metadata.")
+                logger.warning(
+                    "Market NL-to-SQL response has incomplete result metadata "
+                    "result_type=%s columns_type=%s metadata_keys=%s; "
+                    "using allowlisted raw market rows.",
+                    type(rows).__name__,
+                    type(columns).__name__,
+                    sorted(response_metadata),
+                )
+                evidence = _retrieve_raw_market_evidence(top_k)
+                if span is not None:
+                    span.update(
+                        output={
+                            "generated_sql": sql_query,
+                            "metadata_keys": sorted(response_metadata),
+                            "fallback": "allowlisted_raw_market_rows",
+                            "fallback_reason": "incomplete_result_metadata",
+                            "result_count": len(evidence),
+                        }
+                    )
+                return evidence
 
             _, table_names = _validate_market_query(sql_query)
+            if not _DERIVED_METRIC_REQUEST.search(query):
+                columns, rows, removed_outputs = (
+                    _remove_unrequested_metric_projections(
+                        sql_query,
+                        columns,
+                        rows,
+                    )
+                )
+                if removed_outputs:
+                    logger.warning(
+                        "Discarded unrequested computed SQL outputs "
+                        "outputs=%s; retaining raw result columns=%d.",
+                        ",".join(removed_outputs),
+                        len(columns),
+                    )
+                    if span is not None:
+                        span.update(
+                            output={
+                                "generated_sql": sql_query,
+                                "discarded_computed_outputs": removed_outputs,
+                                "retained_columns": columns,
+                                "stage": "unrequested_computations_removed",
+                            }
+                        )
+                if not columns or (removed_outputs and not rows):
+                    logger.warning(
+                        "Generated SQL produced no usable raw evidence after "
+                        "computed outputs were removed; retrieving raw market rows."
+                    )
+                    evidence = _retrieve_raw_market_evidence(top_k)
+                    if span is not None:
+                        span.update(
+                            output={
+                                "generated_sql": sql_query,
+                                "discarded_computed_outputs": removed_outputs,
+                                "fallback": "allowlisted_raw_market_rows",
+                                "result_count": len(evidence),
+                            }
+                        )
+                    return evidence
             if not rows:
                 if span is not None:
                     span.update(
@@ -151,30 +310,72 @@ def retrieve_market_data(
                     )
                 ]
 
+            if any(len(row) != len(columns) for row in rows):
+                raise ValueError("NL-to-SQL returned a row with an invalid shape.")
+            result_rows = [
+                dict(zip(columns, row, strict=True))
+                for row in rows[:_MAX_SQL_ROWS]
+            ]
+            deduplicated_rows = _deduplicate_market_result_rows(result_rows)
             evidence = []
-            for row in rows[:top_k]:
-                if len(row) != len(columns):
-                    raise ValueError(
-                        "NL-to-SQL returned a row with an invalid shape."
-                    )
-                values = dict(zip(columns, row, strict=True))
+            for values, data_quality_flags in deduplicated_rows[:_MAX_SQL_ROWS]:
+                primary_keys = {
+                    key.removeprefix("__pk_"): value
+                    for key, value in values.items()
+                    if key.startswith("__pk_") and value is not None
+                }
+                public_values = {
+                    key: value
+                    for key, value in values.items()
+                    if not key.startswith("__pk_")
+                }
+                column_references = _column_source_references(
+                    sql_query,
+                    public_values.keys(),
+                    table_names,
+                )
                 table_label = ", ".join(table_names)
                 details = "; ".join(
                     f"{column}: {value}"
-                    for column, value in values.items()
+                    for column, value in public_values.items()
                 )
                 evidence.append(
                     RetrievedEvidence(
                         text=details,
                         source=f"Market intelligence: {table_label}",
                         metadata={
-                            **values,
+                            **public_values,
                             "tables": table_names,
                             "sql_query": sql_query,
+                            "record_primary_keys": primary_keys,
+                            "data_quality_flags": data_quality_flags,
+                            "source_columns": column_references,
                         },
-                        source_references=list(table_names),
+                        source_references=column_references or list(table_names),
                         retrieval_methods=["sql"],
                     )
+                )
+            if _COMPETITIVE_COVERAGE_REQUEST.search(query):
+                supplemental = _retrieve_raw_market_evidence(top_k)
+                known = {
+                    (item.source, item.text, item.document_id, item.node_id)
+                    for item in evidence
+                }
+                for item in supplemental:
+                    identity = (
+                        item.source,
+                        item.text,
+                        item.document_id,
+                        item.node_id,
+                    )
+                    if identity not in known:
+                        evidence.append(item)
+                        known.add(identity)
+                logger.info(
+                    "Added original market rows for comparative coverage "
+                    "supplemental_count=%d combined_count=%d.",
+                    len(supplemental),
+                    len(evidence),
                 )
             if span is not None:
                 span.update(
@@ -188,10 +389,297 @@ def retrieve_market_data(
             return evidence
         except Exception as error:
             logger.error(
-                "Market NL-to-SQL retrieval failed (error_type=%s).",
+                "Market NL-to-SQL retrieval failed (error_type=%s reason=%s).",
                 type(error).__name__,
+                str(error)[:240],
             )
             raise RetrievalMethodError("sql") from error
+
+
+def _requested_market_metrics(query: str) -> list[str]:
+    normalized = query.casefold()
+    metrics = []
+    if re.search(r"\bmarket\s+share\b", normalized):
+        metrics.append("market_share")
+    if re.search(
+        r"\b(?:monthly\s+price|monthly\s+pricing|price|prices)\b",
+        normalized,
+    ):
+        metrics.append("monthly_price")
+    if re.search(r"\bdifferentiation\s+score\b", normalized):
+        metrics.append("feature_differentiation")
+    return metrics
+
+
+def _retrieve_original_market_metrics(
+    query: str,
+    metrics: list[str],
+    *,
+    calculate_rank: bool,
+) -> tuple[list[RetrievedEvidence], list[dict[str, Any]]]:
+    """Read original metric rows by key; rank numeric fields only on request."""
+    engine = get_document_engine()
+    sql_by_metric = {
+        "market_share": (
+            "competitors.estimated_market_share",
+            """
+            SELECT c.competitor_id AS record_id, c.competitor_id,
+                   c.company_name, c.estimated_market_share AS metric_value
+            FROM public.competitors c
+            ORDER BY c.competitor_id
+            LIMIT :limit
+            """,
+            "competitors",
+            "estimated_market_share",
+            "competitor_id",
+        ),
+        "monthly_price": (
+            "pricing_intelligence.monthly_price_usd",
+            """
+            SELECT pi.pricing_id AS record_id, pi.pricing_id,
+                   cp.product_id, c.competitor_id, c.company_name,
+                   cp.product_name, pi.pricing_tier,
+                   pi.monthly_price_usd AS metric_value
+            FROM public.competitor_products cp
+            JOIN public.competitors c ON c.competitor_id = cp.competitor_id
+            LEFT JOIN public.pricing_intelligence pi ON pi.product_id = cp.product_id
+            ORDER BY c.competitor_id, cp.product_id, pi.pricing_id
+            LIMIT :limit
+            """,
+            "pricing_intelligence",
+            "monthly_price_usd",
+            "pricing_id",
+        ),
+        "feature_differentiation": (
+            "product_feature_comparison.differentiation_score",
+            """
+            SELECT pfc.feature_id AS record_id, pfc.feature_id,
+                   cp.product_id, c.competitor_id, c.company_name,
+                   cp.product_name, pfc.feature_name,
+                   pfc.differentiation_score AS metric_value
+            FROM public.competitor_products cp
+            JOIN public.competitors c ON c.competitor_id = cp.competitor_id
+            LEFT JOIN public.product_feature_comparison pfc ON pfc.product_id = cp.product_id
+            ORDER BY c.competitor_id, cp.product_id, pfc.feature_id
+            LIMIT :limit
+            """,
+            "product_feature_comparison",
+            "differentiation_score",
+            "feature_id",
+        ),
+    }
+    evidence: list[RetrievedEvidence] = []
+    traces: list[dict[str, Any]] = []
+    with engine.connect() as connection:
+        with connection.begin():
+            connection.exec_driver_sql("SET TRANSACTION READ ONLY")
+            connection.exec_driver_sql(
+                "SET LOCAL statement_timeout = '10000ms'"
+            )
+            for metric in metrics:
+                (
+                    source_reference,
+                    statement,
+                    table,
+                    column,
+                    key,
+                ) = sql_by_metric[metric]
+                rows = [
+                    dict(row)
+                    for row in connection.execute(
+                        text(statement), {"limit": _MAX_SQL_ROWS + 1}
+                    ).mappings()
+                ]
+                rows = _deduplicate_rank_rows(rows, key, source_reference)
+                truncated = len(rows) > _MAX_SQL_ROWS
+                rows = rows[:_MAX_SQL_ROWS]
+                direction = (
+                    _metric_rank_direction(query, metric)
+                    if calculate_rank
+                    else None
+                )
+                rank_by_record = (
+                    _rank_numeric_rows(rows, direction)
+                    if direction is not None
+                    else {index: None for index in range(len(rows))}
+                )
+                conflict_ids = {
+                    row.get("_conflict_id") for row in rows
+                    if row.get("_conflict_id") is not None
+                }
+                ordered_rows = list(enumerate(rows))
+                if calculate_rank:
+                    ordered_rows.sort(
+                        key=lambda pair: (
+                            rank_by_record.get(pair[0]) is None,
+                            rank_by_record.get(pair[0]) or _MAX_SQL_ROWS + 1,
+                            str(pair[1].get("company_name") or "").casefold(),
+                        )
+                    )
+                for index, row in ordered_rows:
+                    value = row.get("metric_value")
+                    rank = rank_by_record.get(index)
+                    context = [
+                        f"Competitor: {row.get('company_name')}",
+                    ]
+                    for name in (
+                        "product_name",
+                        "feature_name",
+                        "pricing_tier",
+                    ):
+                        if row.get(name) is not None:
+                            context.append(f"{name}: {row[name]}")
+                    context.append(f"{table}.{column}: {value}")
+                    if calculate_rank:
+                        context.append(
+                            (
+                                f"Calculated rank ({direction}): unranked due to conflicting source records"
+                                if row.get("_conflict_id") is not None
+                                else f"Calculated rank ({direction}): {rank if rank is not None else 'unranked; numeric value unavailable'}"
+                            )
+                        )
+                    flags = []
+                    if row.get("_conflict_id") is not None:
+                        flags.append(
+                            f"Conflicting returned values share {table}.{key}={row['_conflict_id']}."
+                        )
+                    if truncated:
+                        flags.append(
+                            f"Results exceeded the {_MAX_SQL_ROWS}-row evidence limit."
+                        )
+                    primary_keys = {
+                        name: row[name]
+                        for name in ("competitor_id", "product_id", "pricing_id", "feature_id")
+                        if row.get(name) is not None
+                    }
+                    source_references = [
+                        "competitors.company_name",
+                        source_reference,
+                    ]
+                    if row.get("product_name") is not None:
+                        source_references.append("competitor_products.product_name")
+                    if row.get("feature_name") is not None:
+                        source_references.append(
+                            "product_feature_comparison.feature_name"
+                        )
+                    if row.get("pricing_tier") is not None:
+                        source_references.append("pricing_intelligence.pricing_tier")
+                    evidence.append(
+                        RetrievedEvidence(
+                            text="; ".join(context),
+                            source=f"Market intelligence: {table}",
+                            metadata={
+                                **{
+                                    name: value
+                                    for name, value in row.items()
+                                    if not name.startswith("_")
+                                },
+                                "tables": ["competitors", *(
+                                    ["competitor_products"] if row.get("product_id") is not None else []
+                                ), table],
+                                "source_column": f"{table}.{column}",
+                                "record_primary_keys": primary_keys,
+                                **(
+                                    {
+                                        "rank_direction": direction,
+                                        "rank_calculation": (
+                                            "competition rank computed from the original numeric field; ties share a rank"
+                                        ),
+                                    }
+                                    if calculate_rank else {}
+                                ),
+                                "data_quality_flags": flags,
+                            },
+                            source_references=list(dict.fromkeys(source_references)),
+                            retrieval_methods=["sql"],
+                        )
+                    )
+                traces.append({
+                    "metric": metric,
+                    "sql_query": " ".join(statement.split()),
+                    "source_column": source_reference,
+                    "primary_key": f"{table}.{key}",
+                    "result_count": len(rows),
+                    "conflicting_primary_keys": sorted(str(value) for value in conflict_ids),
+                    "truncated": truncated,
+                })
+    return evidence, traces
+
+
+def _deduplicate_rank_rows(
+    rows: list[dict[str, Any]],
+    primary_key: str,
+    source_reference: str,
+) -> list[dict[str, Any]]:
+    """Collapse exact repeated SQL rows, preserving and flagging conflicts."""
+    retained: list[dict[str, Any]] = []
+    first_by_key: dict[Any, dict[str, Any]] = {}
+    for row in rows:
+        key = row.get(primary_key)
+        if key is None:
+            key = tuple(
+                row.get(name)
+                for name in ("competitor_id", "product_id", primary_key)
+            )
+        existing = first_by_key.get(key)
+        if existing is None:
+            first_by_key[key] = row
+            retained.append(row)
+            continue
+        existing_values = {k: v for k, v in existing.items() if not k.startswith("_")}
+        current_values = {k: v for k, v in row.items() if not k.startswith("_")}
+        if existing_values == current_values:
+            continue
+        existing["_conflict_id"] = key
+        row["_conflict_id"] = key
+        retained.append(row)
+        logger.warning(
+            "Conflicting SQL evidence for primary key table_column=%s key=%s; preserving both rows.",
+            source_reference,
+            key,
+        )
+    return retained
+
+
+def _rank_numeric_rows(
+    rows: list[dict[str, Any]],
+    direction: str,
+) -> dict[int, int | None]:
+    """Assign competition ranks from the returned original numeric values."""
+    numeric = [
+        (index, row.get("metric_value"))
+        for index, row in enumerate(rows)
+        if row.get("_conflict_id") is None
+        if isinstance(row.get("metric_value"), (int, float))
+        and not isinstance(row.get("metric_value"), bool)
+    ]
+    numeric.sort(key=lambda item: item[1], reverse=direction == "desc")
+    ranks: dict[int, int | None] = {index: None for index in range(len(rows))}
+    previous_value = object()
+    current_rank = 0
+    for position, (index, value) in enumerate(numeric, start=1):
+        if value != previous_value:
+            current_rank = position
+            previous_value = value
+        ranks[index] = current_rank
+    return ranks
+
+
+def _metric_rank_direction(query: str, metric: str) -> str:
+    metric_pattern = {
+        "market_share": r"\bmarket\s+share\b",
+        "monthly_price": r"\b(?:monthly\s+)?price\b",
+        "feature_differentiation": r"\bdifferentiation\s+score\b",
+    }[metric]
+    match = re.search(metric_pattern, query, re.I)
+    context = (
+        query[max(0, match.start() - 36):min(len(query), match.end() + 36)]
+        if match
+        else query
+    )
+    if _LOW_TO_HIGH_REQUEST.search(context) and not _HIGH_TO_LOW_REQUEST.search(context):
+        return "asc"
+    return "desc"
 
 
 def _validate_market_query(command: str) -> tuple[str, tuple[str, ...]]:
@@ -235,6 +723,45 @@ def _validate_market_query(command: str) -> tuple[str, tuple[str, ...]]:
     if not referenced_tables:
         raise ValueError("Generated SQL must query a market-intelligence table.")
 
+    schema_columns = _market_schema_columns()
+    columns_by_table = _market_columns_by_table()
+    aliases = {
+        table.alias_or_name.casefold(): table.name.casefold()
+        for table in query.find_all(exp.Table)
+        if table.name.casefold() in referenced_tables
+    }
+    projection_aliases = {
+        projection.alias.casefold()
+        for projection in query.find_all(exp.Expression)
+        if isinstance(projection, exp.Alias) and projection.alias
+    }
+    unknown_columns = set()
+    for column in query.find_all(exp.Column):
+        if not column.name:
+            continue
+        column_name = column.name.casefold()
+        if column_name in cte_names or column_name in projection_aliases:
+            continue
+        source_table = aliases.get(column.table.casefold()) if column.table else None
+        valid = (
+            column_name in columns_by_table.get(source_table, frozenset())
+            if source_table is not None
+            else column_name in schema_columns
+        )
+        if not valid:
+            unknown_columns.add(
+                f"{source_table}.{column_name}"
+                if source_table is not None
+                else column_name
+            )
+    if unknown_columns:
+        raise ValueError(
+            "Generated SQL referenced columns absent from the live schema: "
+            + ", ".join(sorted(unknown_columns))
+        )
+
+    _add_primary_key_projections(query, referenced_tables, cte_names)
+
     limit = query.args.get("limit")
     limit_value = limit.expression if limit is not None else None
     if (
@@ -250,3 +777,368 @@ def _validate_market_query(command: str) -> tuple[str, tuple[str, ...]]:
 
     table_names = tuple(sorted(referenced_tables))
     return query.sql(dialect="postgres"), table_names
+
+
+@lru_cache(maxsize=1)
+def _market_schema_columns() -> frozenset[str]:
+    """Return actual allowlisted column names for generated-SQL validation."""
+    inspector = inspect(get_document_engine())
+    return frozenset(
+        column["name"].casefold()
+        for table in MARKET_DATA_TABLES
+        for column in inspector.get_columns(table)
+    )
+
+
+@lru_cache(maxsize=1)
+def _market_schema_primary_keys() -> dict[str, tuple[str, ...]]:
+    inspector = inspect(get_document_engine())
+    return {
+        table: tuple(
+            inspector.get_pk_constraint(table).get("constrained_columns") or ()
+        )
+        for table in MARKET_DATA_TABLES
+    }
+
+
+@lru_cache(maxsize=1)
+def _market_columns_by_table() -> dict[str, frozenset[str]]:
+    inspector = inspect(get_document_engine())
+    return {
+        table: frozenset(
+            column["name"].casefold()
+            for column in inspector.get_columns(table)
+        )
+        for table in MARKET_DATA_TABLES
+    }
+
+
+def _column_source_references(
+    command: str,
+    output_columns: Any,
+    table_names: tuple[str, ...],
+) -> list[str]:
+    """Map projected output labels back to their base table columns."""
+    statements = [statement for statement in parse(command, read="postgres") if statement]
+    if len(statements) != 1 or not isinstance(statements[0], exp.Query):
+        return list(table_names)
+    query = statements[0]
+    aliases = {
+        table.alias_or_name.casefold(): table.name.casefold()
+        for table in query.find_all(exp.Table)
+        if table.name.casefold() in table_names
+    }
+    output_names = {str(column).casefold() for column in output_columns}
+    references: list[str] = []
+    for select in query.find_all(exp.Select):
+        for projection in select.expressions:
+            label = (
+                projection.alias.casefold()
+                if isinstance(projection, exp.Alias) and projection.alias
+                else projection.name.casefold()
+                if isinstance(projection, exp.Column)
+                else ""
+            )
+            if label and label not in output_names:
+                continue
+            expression = projection.this if isinstance(projection, exp.Alias) else projection
+            for column in expression.find_all(exp.Column):
+                source_table = aliases.get(column.table.casefold()) if column.table else None
+                if source_table is None:
+                    candidates = [
+                        table
+                        for table in table_names
+                        if column.name.casefold()
+                        in _market_columns_by_table().get(table, frozenset())
+                    ]
+                    if len(candidates) == 1:
+                        source_table = candidates[0]
+                if source_table is not None:
+                    reference = f"{source_table}.{column.name}"
+                    if reference not in references:
+                        references.append(reference)
+    return references
+
+
+def _add_primary_key_projections(
+    query: exp.Query,
+    referenced_tables: set[str],
+    cte_names: set[str],
+) -> None:
+    """Project base-row keys for safe result deduplication when row-level."""
+    if (
+        cte_names
+        or query.find(exp.Subquery)
+        or query.find(exp.Group)
+        or query.args.get("distinct")
+        or any(query.find_all(exp.AggFunc))
+    ):
+        return
+    if not isinstance(query, exp.Select):
+        return
+    existing_aliases = {
+        projection.alias.casefold()
+        for projection in query.expressions
+        if isinstance(projection, exp.Alias) and projection.alias
+    }
+    for table in query.find_all(exp.Table):
+        table_name = table.name.casefold()
+        if table_name not in referenced_tables:
+            continue
+        alias = table.alias_or_name
+        for primary_key in _market_schema_primary_keys().get(table_name, ()):
+            result_alias = f"__pk_{table_name}_{primary_key}".casefold()
+            if result_alias in existing_aliases:
+                continue
+            query.append(
+                "expressions",
+                exp.column(primary_key, table=alias).as_(result_alias),
+            )
+            existing_aliases.add(result_alias)
+
+
+def _deduplicate_market_result_rows(
+    rows: list[dict[str, Any]],
+) -> list[tuple[dict[str, Any], list[str]]]:
+    """Deduplicate identical PK rows; preserve conflicting values with flags."""
+    if not rows:
+        return []
+    key_columns = sorted(
+        key for key in rows[0] if key.startswith("__pk_")
+    )
+    if not key_columns:
+        return [(row, []) for row in rows]
+    retained: list[tuple[dict[str, Any], list[str]]] = []
+    first_by_key: dict[tuple[Any, ...], tuple[dict[str, Any], int]] = {}
+    for row in rows:
+        key = tuple(row.get(column) for column in key_columns)
+        existing = first_by_key.get(key)
+        if existing is None:
+            first_by_key[key] = (row, len(retained))
+            retained.append((row, []))
+            continue
+        first_row, first_index = existing
+        visible = lambda value: {
+            name: item
+            for name, item in value.items()
+            if not name.startswith("__pk_")
+        }
+        if visible(first_row) == visible(row):
+            continue
+        flag = "Conflicting projected values share primary-key tuple " + repr(key)
+        retained[first_index][1].append(flag)
+        retained.append((row, [flag]))
+        logger.warning(
+            "Conflicting market SQL rows share primary_key_tuple=%s; preserving both.",
+            key,
+        )
+    return retained
+
+
+def _remove_unrequested_metric_projections(
+    command: str,
+    columns: list[str],
+    rows: list[list[Any]],
+) -> tuple[list[str], list[list[Any]], list[str]]:
+    """Drop computed SELECT outputs when the request did not ask for them."""
+    statements = [statement for statement in parse(command, read="postgres") if statement]
+    if len(statements) != 1 or not isinstance(statements[0], exp.Query):
+        raise ValueError("Generated SQL must contain one query.")
+    selects = list(statements[0].find_all(exp.Select))
+    computed_selects = [
+        select
+        for select in selects
+        if any(
+            not isinstance(
+                projection.this if isinstance(projection, exp.Alias) else projection,
+                (exp.Column, exp.Star),
+            )
+            for projection in select.expressions
+        )
+    ]
+    if not computed_selects:
+        return columns, rows, []
+    if len(selects) != 1 or not isinstance(statements[0], exp.Select):
+        return [], [], ["computed projection in nested SQL"]
+
+    projections = statements[0].expressions
+    computed_indexes = set()
+    computed_labels = set()
+    for index, projection in enumerate(projections):
+        expression = projection.this if isinstance(projection, exp.Alias) else projection
+        if isinstance(expression, (exp.Column, exp.Star)):
+            continue
+        computed_indexes.add(index)
+        label = (
+            projection.alias
+            if isinstance(projection, exp.Alias) and projection.alias
+            else expression.output_name
+        )
+        if label:
+            computed_labels.add(label.casefold())
+
+    if not computed_indexes:
+        return columns, rows, []
+
+    if len(projections) == len(columns):
+        removed_indexes = computed_indexes
+    else:
+        removed_indexes = {
+            index
+            for index, column in enumerate(columns)
+            if column.casefold() in computed_labels
+        }
+    if not removed_indexes:
+        labels = [
+            projection.alias
+            if isinstance(projection, exp.Alias) and projection.alias
+            else (
+                projection.this if isinstance(projection, exp.Alias) else projection
+            ).output_name
+            for index, projection in enumerate(projections)
+            if index in computed_indexes
+        ]
+        return [], [], [label or "unmapped computed output" for label in labels]
+
+    removed_outputs = [
+        columns[index]
+        for index in sorted(removed_indexes)
+        if index < len(columns)
+    ]
+    retained_indexes = [
+        index for index in range(len(columns)) if index not in removed_indexes
+    ]
+    return (
+        [columns[index] for index in retained_indexes],
+        [
+            [row[index] for index in retained_indexes]
+            for row in rows
+        ],
+        removed_outputs,
+    )
+
+
+def _retrieve_raw_market_evidence(top_k: int) -> list[RetrievedEvidence]:
+    """Fetch bounded original market rows when generated projections are unusable."""
+    queries = [
+        (
+            "competitors",
+            """SELECT competitor_id, company_name, headquarters_region,
+                      founded_year, market_segment, estimated_market_share,
+                      funding_stage
+               FROM public.competitors
+               ORDER BY competitor_id LIMIT :limit""",
+            [
+                "competitors.competitor_id",
+                "competitors.company_name",
+                "competitors.market_segment",
+                "competitors.headquarters_region",
+                "competitors.founded_year",
+                "competitors.estimated_market_share",
+                "competitors.funding_stage",
+            ],
+        ),
+        (
+            "competitor_products",
+            """SELECT c.company_name, c.market_segment, cp.product_id,
+                      cp.product_name, cp.product_category, cp.pricing_model,
+                      cp.launch_year, cp.product_status
+               FROM public.competitor_products cp
+               JOIN public.competitors c ON c.competitor_id = cp.competitor_id
+               ORDER BY cp.product_id LIMIT :limit""",
+            [
+                "competitors.company_name",
+                "competitors.market_segment",
+                "competitor_products.product_id",
+                "competitor_products.product_name",
+                "competitor_products.product_category",
+                "competitor_products.pricing_model",
+                "competitor_products.launch_year",
+                "competitor_products.product_status",
+            ],
+        ),
+        (
+            "pricing_intelligence",
+            """SELECT pi.pricing_id, c.company_name, c.market_segment, cp.product_name,
+                      pi.pricing_tier, pi.monthly_price_usd,
+                      pi.target_customer_segment, pi.pricing_strategy
+               FROM public.pricing_intelligence pi
+               JOIN public.competitor_products cp ON cp.product_id = pi.product_id
+               JOIN public.competitors c ON c.competitor_id = cp.competitor_id
+               ORDER BY pi.pricing_id LIMIT :limit""",
+            [
+                "pricing_intelligence.pricing_id",
+                "competitors.company_name",
+                "competitors.market_segment",
+                "competitor_products.product_name",
+                "pricing_intelligence.pricing_tier",
+                "pricing_intelligence.monthly_price_usd",
+                "pricing_intelligence.target_customer_segment",
+                "pricing_intelligence.pricing_strategy",
+            ],
+        ),
+        (
+            "product_feature_comparison",
+            """SELECT pfc.feature_id, c.company_name, c.market_segment, cp.product_name,
+                      pfc.feature_name, pfc.feature_category,
+                      pfc.feature_availability, pfc.differentiation_score
+               FROM public.product_feature_comparison pfc
+               JOIN public.competitor_products cp ON cp.product_id = pfc.product_id
+               JOIN public.competitors c ON c.competitor_id = cp.competitor_id
+               ORDER BY pfc.feature_id LIMIT :limit""",
+            [
+                "competitors.company_name",
+                "competitors.market_segment",
+                "competitor_products.product_name",
+                "product_feature_comparison.feature_id",
+                "product_feature_comparison.feature_name",
+                "product_feature_comparison.feature_category",
+                "product_feature_comparison.feature_availability",
+                "product_feature_comparison.differentiation_score",
+            ],
+        ),
+    ]
+    rows_by_table: list[tuple[str, list[str], list[dict[str, Any]]]] = []
+    engine = get_document_engine()
+    with engine.connect() as connection:
+        with connection.begin():
+            connection.exec_driver_sql("SET TRANSACTION READ ONLY")
+            connection.exec_driver_sql("SET LOCAL statement_timeout = '10000ms'")
+            for table, statement, source_columns in queries:
+                rows = [
+                    dict(row)
+                    for row in connection.execute(
+                        text(statement), {"limit": _MAX_SQL_ROWS + 1}
+                    ).mappings()
+                ]
+                if len(rows) > _MAX_SQL_ROWS:
+                    rows = rows[:_MAX_SQL_ROWS]
+                rows_by_table.append((table, source_columns, rows))
+
+    evidence = []
+    for table, source_columns, rows in rows_by_table:
+        for row_index, values in enumerate(rows):
+            details = "; ".join(
+                f"{column}: {value}"
+                for column, value in values.items()
+                if value is not None
+            )
+            evidence.append(
+                RetrievedEvidence(
+                    text=details,
+                    source=f"Market intelligence: {table}",
+                    metadata={
+                        "tables": [table],
+                        "source_columns": source_columns,
+                        "record_primary_keys": {
+                            key: value
+                            for key, value in values.items()
+                            if key.endswith("_id") and value is not None
+                        },
+                        "raw_data_fallback": True,
+                    },
+                    source_references=source_columns,
+                    retrieval_methods=["sql"],
+                )
+            )
+    return evidence

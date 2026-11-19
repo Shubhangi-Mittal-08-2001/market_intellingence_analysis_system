@@ -34,8 +34,11 @@ def generate_caption(image_path: str, prompt: Optional[str] = None) -> str:
 
     if prompt is None:
         prompt = (
-            "Describe the content and purpose of this image in a concise caption, "
-            "focusing on any nutritional or dietary information."
+            "Describe only the visible content of this image in a concise "
+            "caption. For charts and tables, preserve legible labels, figures, "
+            "units, dates, and segment definitions exactly. Do not estimate "
+            "unreadable values, infer trends or causation, or add claims that "
+            "are not visible. State when key text is unreadable."
         )
 
     logger.debug(f"Reading and encoding image: {image_path}")

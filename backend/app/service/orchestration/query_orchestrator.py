@@ -12,7 +12,7 @@ from app.schema.agent_orchestration import (
     OrchestratorState,
     SpecialistTask,
 )
-from app.schema.retrieval import RetrievedEvidence
+from app.schema.retrieval import RetrievedEvidence, evidence_registry_key
 from app.service.agents.competitor_intelligence_agent import (
     run_competitor_intelligence,
 )
@@ -25,16 +25,37 @@ logger = logging.getLogger(__name__)
 
 _COMPETITOR_CUES = re.compile(
     r"\b(?:competitors?|rivals?|competitive|competitor products?|"
-    r"feature comparison|market positioning|competitive landscape)\b"
+    r"feature comparison|market positioning|competitive landscape|"
+    r"product roadmaps?|go[- ]to[- ]market|gtm|customer segments?|"
+    r"competitive advantages?|strengths and weaknesses)\b"
 )
 _TRENDS_CUES = re.compile(
     r"\b(?:market trends?|industry trends?|emerging|forecast|outlook|"
     r"market growth|industry growth|market shifts?|adoption trends?|"
-    r"future of the market|regulatory trends?)\b"
+    r"future of the market|regulatory trends?|market size|cagr|"
+    r"growth rate|growth drivers?|future growth|growth potential|"
+    r"growth prospects?|technology trends?|technological disruption|"
+    r"industry disruption|disruptions?|competitive threats?|"
+    r"competitive landscape|competitive pressure|regulatory risks?|"
+    r"regulatory developments?|growth opportunit(?:y|ies)|"
+    r"industry opportunities|policy shifts?)\b"
 )
 _CROSS_IMPACT_CUES = re.compile(
     r"\b(?:impact|affect|influence|shape|implications?|in light of|"
     r"based on|relate to|drive)\b"
+)
+_DIRECT_FACT_QUERY = re.compile(
+    r"^\s*(?:what(?:'s| is| are)|who|when|where|which|"
+    r"how (?:many|much|long|old)|list|show|find|tell me|give me)\b",
+    re.I,
+)
+_ANALYTICAL_INTENT = re.compile(
+    r"\b(?:analy[sz]e|compare|contrast|evaluate|assess|recommend|"
+    r"forecast|predict|summari[sz]e|drivers?|trends?|impact|implications?|"
+    r"strategy|strategic|risks?|opportunities|threats?|positioning|"
+    r"landscape|outlook|future|differentiators?|disruptions?|"
+    r"regulatory developments?|emerging technologies?)\b",
+    re.I,
 )
 _CONTROLLED_CAPABILITY_CUES: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
@@ -57,14 +78,22 @@ def _build_routing_decision(query: str) -> dict[str, Any]:
     normalized_query = " ".join(query.casefold().split())
     wants_competitor = bool(_COMPETITOR_CUES.search(normalized_query))
     wants_trends = bool(_TRENDS_CUES.search(normalized_query))
+    if (
+        _DIRECT_FACT_QUERY.search(normalized_query)
+        and not _ANALYTICAL_INTENT.search(normalized_query)
+    ):
+        wants_competitor = False
+        wants_trends = False
     tasks: list[SpecialistTask] = []
     if wants_competitor:
         tasks.append(
             SpecialistTask(
                 agent="competitor_intelligence",
                 objective=(
-                    "Analyze competitor positioning, products, features, and "
-                    "competitive evidence relevant to the user query."
+                    "Analyze the competitor-specific evidence relevant to the "
+                    "user query, including products, features, funding, "
+                    "customer segments, roadmaps, and GTM only when present. "
+                    "Support any recommendation with cited source evidence."
                 ),
             )
         )
@@ -73,8 +102,9 @@ def _build_routing_decision(query: str) -> dict[str, Any]:
             SpecialistTask(
                 agent="market_trends",
                 objective=(
-                    "Analyze market direction, industry shifts, adoption, and "
-                    "trend evidence relevant to the user query."
+                    "Analyze relevant market size, CAGR, industry shifts, "
+                    "adoption, regulation, and trend evidence. Distinguish "
+                    "descriptive trends from evidenced causal growth drivers."
                 ),
             )
         )
@@ -140,6 +170,7 @@ def _run_specialist(
     top_k: int,
     evidence: list[RetrievedEvidence],
     prior_findings: list[dict[str, Any]],
+    initial_retrieval_methods: list[str],
 ) -> dict[str, Any]:
     specialist_task = SpecialistTask.model_validate(task)
     runners = {
@@ -153,6 +184,7 @@ def _run_specialist(
         top_k=top_k,
         evidence=evidence,
         prior_findings=prior_findings,
+        initial_retrieval_methods=initial_retrieval_methods,
     )
 
 
@@ -169,6 +201,7 @@ def _route_initial(state: OrchestratorState) -> str | list[Send]:
                     "top_k": state["top_k"],
                     "evidence": state["evidence"],
                     "prior_findings": [],
+                    "initial_retrieval_methods": state["plan"].retrieval_methods,
                 },
             )
             for task in state["specialist_tasks"]
@@ -177,7 +210,7 @@ def _route_initial(state: OrchestratorState) -> str | list[Send]:
         return "run_sequential_competitor"
     if pattern == "hierarchical":
         return "run_single_specialist"
-    return "prepare_synthesis"
+    return "synthesize"
 
 
 def _specialist_runner(state: dict[str, Any]) -> dict[str, Any]:
@@ -188,10 +221,12 @@ def _specialist_runner(state: dict[str, Any]) -> dict[str, Any]:
         top_k=state["top_k"],
         evidence=state.get("evidence", []),
         prior_findings=state.get("prior_findings", []),
+        initial_retrieval_methods=state.get("initial_retrieval_methods", []),
     )
+    specialist_evidence = finding.pop("_retrieved_evidence", [])
     return {
-        "task_results": [finding],
-        "execution_records": [finding],
+        "agent_findings": [finding],
+        "specialist_evidence": specialist_evidence,
     }
 
 
@@ -208,10 +243,12 @@ def _run_sequential_competitor(state: OrchestratorState) -> dict[str, Any]:
         top_k=state["top_k"],
         evidence=state["evidence"],
         prior_findings=[],
+        initial_retrieval_methods=state["plan"].retrieval_methods,
     )
+    specialist_evidence = finding.pop("_retrieved_evidence", [])
     return {
-        "task_results": [finding],
-        "execution_records": [finding],
+        "agent_findings": [finding],
+        "specialist_evidence": specialist_evidence,
     }
 
 
@@ -226,12 +263,17 @@ def _run_sequential_trends(state: OrchestratorState) -> dict[str, Any]:
         query=state["query"],
         user_id=state["user_id"],
         top_k=state["top_k"],
-        evidence=state["evidence"],
-        prior_findings=state.get("task_results", []),
+        evidence=_merge_specialist_evidence(
+            state["evidence"],
+            state.get("specialist_evidence", []),
+        ),
+        prior_findings=state.get("agent_findings", []),
+        initial_retrieval_methods=state["plan"].retrieval_methods,
     )
+    specialist_evidence = finding.pop("_retrieved_evidence", [])
     return {
-        "task_results": [finding],
-        "execution_records": [finding],
+        "agent_findings": [finding],
+        "specialist_evidence": specialist_evidence,
     }
 
 
@@ -244,55 +286,12 @@ def _run_single_specialist(state: OrchestratorState) -> dict[str, Any]:
             "top_k": state["top_k"],
             "evidence": state["evidence"],
             "prior_findings": [],
+            "initial_retrieval_methods": state["plan"].retrieval_methods,
         }
     )
 
 
-def _prepare_synthesis(state: OrchestratorState) -> dict[str, Any]:
-    evidence = list(state["evidence"])
-    original_evidence_count = len(evidence)
-    specialist_evidence_count = 0
-    for finding in state.get("task_results", []):
-        if not finding.get("finding") or not finding.get("source_references"):
-            logger.info(
-                "Specialist finding excluded from synthesis agent=%s "
-                "has_finding=%s source_reference_count=%d.",
-                finding.get("agent", "unknown"),
-                bool(finding.get("finding")),
-                len(finding.get("source_references", [])),
-            )
-            continue
-        evidence.append(
-            RetrievedEvidence(
-                text=(
-                    f"{finding['agent']} specialist finding "
-                    f"(quality: {finding['quality_status']}): "
-                    f"{finding['finding']}\nEvidence gaps: "
-                    f"{'; '.join(finding['evidence_gaps']) or 'none reported'}"
-                ),
-                source=f"{finding['agent']} specialist analysis",
-                metadata={
-                    "agent": finding["agent"],
-                    "quality_status": finding["quality_status"],
-                    "evidence_gaps": finding["evidence_gaps"],
-                },
-                source_references=list(finding["source_references"]),
-                retrieval_methods=[],
-            )
-        )
-        specialist_evidence_count += 1
-    logger.info(
-        "Synthesis evidence prepared original_evidence_count=%d "
-        "specialist_finding_count=%d total_evidence_count=%d.",
-        original_evidence_count,
-        specialist_evidence_count,
-        len(evidence),
-    )
-    return {"synthesis_evidence": evidence}
-
-
 def _synthesize(state: OrchestratorState) -> dict[str, Any]:
-    evidence = state.get("synthesis_evidence", state["evidence"])
     query = state["plan"].normalized_query
     capabilities = state.get("controlled_capabilities", [])
     if capabilities:
@@ -300,7 +299,76 @@ def _synthesize(state: OrchestratorState) -> dict[str, Any]:
             "\nAddress these controlled analysis lenses only where supported "
             "by the evidence: " + ", ".join(capabilities) + "."
         )
-    return {"generated_answer": generate_answer(query, evidence)}
+    evidence = _merge_specialist_evidence(
+        state["evidence"], state.get("specialist_evidence", [])
+    )
+    agent_findings = _bind_agent_evidence_ids(
+        state.get("agent_findings", []), evidence
+    )
+    return {
+        "evidence": evidence,
+        "generated_answer": generate_answer(
+            query,
+            evidence,
+            agent_findings=agent_findings,
+        )
+    }
+
+
+def _bind_agent_evidence_ids(
+    findings: list[dict[str, Any]],
+    evidence: list[RetrievedEvidence],
+) -> list[dict[str, Any]]:
+    """Resolve specialist-local evidence keys into final merged S identifiers."""
+    source_ids_by_key = {
+        evidence_registry_key(item): f"S{index}"
+        for index, item in enumerate(evidence, start=1)
+    }
+    bound_findings = []
+    for finding in findings:
+        bound = dict(finding)
+        bound["source_ids"] = list(
+            dict.fromkeys(
+                source_ids_by_key[key]
+                for key in finding.get("cited_evidence_keys", [])
+                if key in source_ids_by_key
+            )
+        )
+        bound_findings.append(bound)
+    return bound_findings
+
+
+def _merge_specialist_evidence(
+    evidence: list[RetrievedEvidence],
+    additional: list[dict[str, Any]],
+) -> list[RetrievedEvidence]:
+    """Include traceable evidence from specialist refinement in synthesis."""
+    merged = list(evidence)
+    seen = {
+        (item.document_id, item.node_id, item.source, item.text)
+        for item in evidence
+    }
+    for item in additional:
+        restored = RetrievedEvidence(
+            text=item["text"],
+            source=item["source_name"],
+            metadata=item.get("metadata", {}),
+            document_id=item.get("document_id"),
+            node_id=item.get("node_id"),
+            source_references=item.get("source_references", []),
+            retrieval_methods=item.get("retrieval_methods", []),
+            rrf_score=item.get("rrf_score", 0.0),
+        )
+        identity = (
+            restored.document_id,
+            restored.node_id,
+            restored.source,
+            restored.text,
+        )
+        if identity not in seen:
+            merged.append(restored)
+            seen.add(identity)
+    return merged
 
 
 def _build_orchestrator_graph():
@@ -323,7 +391,6 @@ def _build_orchestrator_graph():
     graph.add_node("run_single_specialist", _run_single_specialist)
     graph.add_node("run_sequential_competitor", _run_sequential_competitor)
     graph.add_node("run_sequential_trends", _run_sequential_trends)
-    graph.add_node("prepare_synthesis", _prepare_synthesis)
     graph.add_node("synthesize", _synthesize)
     graph.add_edge(START, "retrieve")
     graph.add_edge("retrieve", "decide")
@@ -334,14 +401,13 @@ def _build_orchestrator_graph():
             "parallel": "specialist_runner",
             "run_single_specialist": "run_single_specialist",
             "run_sequential_competitor": "run_sequential_competitor",
-            "prepare_synthesis": "prepare_synthesis",
+            "synthesize": "synthesize",
         },
     )
-    graph.add_edge("specialist_runner", "prepare_synthesis")
-    graph.add_edge("run_single_specialist", "prepare_synthesis")
+    graph.add_edge("specialist_runner", "synthesize")
+    graph.add_edge("run_single_specialist", "synthesize")
     graph.add_edge("run_sequential_competitor", "run_sequential_trends")
-    graph.add_edge("run_sequential_trends", "prepare_synthesis")
-    graph.add_edge("prepare_synthesis", "synthesize")
+    graph.add_edge("run_sequential_trends", "synthesize")
     graph.add_edge("synthesize", END)
     return graph.compile()
 
@@ -362,22 +428,23 @@ def run_orchestration(
             "query": query,
             "user_id": user_id,
             "top_k": top_k,
-            "task_results": [],
-            "execution_records": [],
+            "agent_findings": [],
+            "specialist_evidence": [],
         }
     )
     logger.info(
         "Query orchestration completed pattern=%s agent_count=%d.",
         state["routing_pattern"],
-        len(state.get("execution_records", [])),
+        len(state.get("agent_findings", [])),
     )
     return OrchestrationResult(
         plan=state["plan"],
         evidence=state["evidence"],
-        synthesis_evidence=state.get("synthesis_evidence", state["evidence"]),
         generated_answer=state["generated_answer"],
         routing_pattern=state["routing_pattern"],
         delegation_reason=state["delegation_reason"],
         controlled_capabilities=state["controlled_capabilities"],
-        execution_records=state.get("execution_records", []),
+        specialist_tasks=state.get("specialist_tasks", []),
+        agent_findings=state.get("agent_findings", []),
+        specialist_evidence=state.get("specialist_evidence", []),
     )

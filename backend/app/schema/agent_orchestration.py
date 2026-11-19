@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.schema.retrieval import (
     GeneratedAnswer,
+    RetrievalMethod,
     RetrievalPlan,
     RetrievedEvidence,
 )
@@ -59,6 +60,7 @@ class SpecialistState(TypedDict, total=False):
     user_id: str
     top_k: int
     shared_evidence: list[RetrievedEvidence]
+    initial_retrieval_methods: list[RetrievalMethod]
     prior_findings: list[dict[str, Any]]
     target_query: str
     working_evidence: list[RetrievedEvidence]
@@ -66,7 +68,10 @@ class SpecialistState(TypedDict, total=False):
     best_draft: dict[str, Any] | None
     best_quality_score: int
     best_evidence_references: list[str]
+    best_cited_evidence_keys: list[str]
     quality_result: dict[str, Any]
+    retrieval_retry_reason: str | None
+    retrieval_attempted: bool
     refinement_count: int
     status: str
     action_error: str | None
@@ -87,9 +92,8 @@ class OrchestratorState(TypedDict, total=False):
     controlled_capabilities: list[str]
     routing_pattern: RoutingPattern
     delegation_reason: str
-    task_results: Annotated[list[dict[str, Any]], operator.add]
-    execution_records: Annotated[list[dict[str, Any]], operator.add]
-    synthesis_evidence: list[RetrievedEvidence]
+    agent_findings: Annotated[list[dict[str, Any]], operator.add]
+    specialist_evidence: Annotated[list[dict[str, Any]], operator.add]
     generated_answer: GeneratedAnswer
 
 
@@ -99,9 +103,10 @@ class OrchestrationResult:
 
     plan: RetrievalPlan
     evidence: list[RetrievedEvidence]
-    synthesis_evidence: list[RetrievedEvidence]
     generated_answer: GeneratedAnswer
     routing_pattern: str
     delegation_reason: str
     controlled_capabilities: list[str]
-    execution_records: list[dict[str, Any]]
+    specialist_tasks: list[dict[str, Any]]
+    agent_findings: list[dict[str, Any]]
+    specialist_evidence: list[dict[str, Any]]
