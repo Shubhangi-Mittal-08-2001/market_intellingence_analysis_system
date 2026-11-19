@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 import logging
+import math
 from typing import Any
 
 from app.config.settings import (
@@ -12,6 +13,11 @@ from app.config.settings import (
     gemini_base_url,
     llm_deployment,
     primary_llm_provider,
+)
+from app.service.query_budget import (
+    LLM_TIMEOUT_SECONDS,
+    remaining_seconds,
+    request_timeout,
 )
 
 logger = logging.getLogger(__name__)
@@ -31,7 +37,12 @@ def initialize_azure_openai_client() -> Any:
             primary_llm_provider,
             llm_deployment,
         )
-        return OpenAI(api_key=gemini_api_key, base_url=gemini_base_url)
+        return OpenAI(
+            api_key=gemini_api_key,
+            base_url=gemini_base_url,
+            max_retries=0,
+            timeout=LLM_TIMEOUT_SECONDS,
+        )
 
     from openai import AzureOpenAI
 
@@ -44,12 +55,35 @@ def initialize_azure_openai_client() -> Any:
         api_key=api_key,
         api_version=api_version,
         azure_endpoint=endpoint,
+        max_retries=0,
+        timeout=LLM_TIMEOUT_SECONDS,
     )
 
 
-@lru_cache(maxsize=2)
 def get_llama_index_llm(json_output: bool = True) -> Any:
     """Return the LlamaIndex LLM adapter for the configured provider."""
+    timeout_seconds = math.floor(
+        request_timeout(
+            LLM_TIMEOUT_SECONDS,
+            stage="llama_index_llm_configuration",
+        ) * 4
+    ) / 4
+    if timeout_seconds <= 0:
+        timeout_seconds = 0.25
+    logger.debug(
+        "Configured LlamaIndex request timeout_seconds=%.2f "
+        "remaining_query_seconds=%s.",
+        timeout_seconds,
+        remaining_seconds(),
+    )
+    return _get_llama_index_llm(json_output, timeout_seconds)
+
+
+@lru_cache(maxsize=64)
+def _get_llama_index_llm(
+    json_output: bool,
+    timeout_seconds: float,
+) -> Any:
     if primary_llm_provider == "gemini":
         from google.genai import types
         from llama_index.llms.google_genai import GoogleGenAI
@@ -57,6 +91,10 @@ def get_llama_index_llm(json_output: bool = True) -> Any:
         kwargs: dict[str, Any] = {
             "model": llm_deployment,
             "api_key": gemini_api_key,
+            "max_retries": 0,
+            "http_options": types.HttpOptions(
+                timeout=int(timeout_seconds * 1000)
+            ),
         }
         if json_output:
             kwargs["generation_config"] = types.GenerateContentConfig(
@@ -77,6 +115,8 @@ def get_llama_index_llm(json_output: bool = True) -> Any:
         "api_key": api_key,
         "azure_endpoint": endpoint,
         "api_version": api_version,
+        "timeout": timeout_seconds,
+        "max_retries": 0,
     }
     if json_output:
         kwargs["additional_kwargs"] = {

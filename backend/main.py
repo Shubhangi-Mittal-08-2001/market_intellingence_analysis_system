@@ -1,5 +1,6 @@
 """Application entry point and shared logging configuration."""
 
+import asyncio
 from contextlib import asynccontextmanager
 import logging
 from pathlib import Path
@@ -12,6 +13,12 @@ from app.routes.document import router as document_router
 from app.routes.query import router as query_router
 from app.routes.sessions import router as sessions_router
 from app.security.security import get_authenticated_user
+from app.service.query_management.repository import (
+    initialize_query_history_storage,
+)
+from app.service.retrieval.market_sql_retriever import (
+    initialize_market_query_engine,
+)
 from app.observability.tracing import (
     RequestIdLogFilter,
     RequestTracingMiddleware,
@@ -46,8 +53,21 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """Log application startup and shutdown events."""
+    """Warm query dependencies before accepting requests."""
     logger.info("Application startup")
+    for component, initializer in (
+        ("query_history", initialize_query_history_storage),
+        ("market_sql", initialize_market_query_engine),
+    ):
+        try:
+            await asyncio.to_thread(initializer)
+        except Exception as error:
+            logger.warning(
+                "Query dependency warmup failed component=%s; lazy "
+                "initialization will be used error_type=%s.",
+                component,
+                type(error).__name__,
+            )
     try:
         yield
     finally:

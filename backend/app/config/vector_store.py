@@ -3,14 +3,16 @@
 import os
 import re
 from functools import lru_cache
+from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.engine import make_url
 from llama_index.core.vector_stores.types import FilterOperator, MetadataFilter
 from llama_index.vector_stores.postgres import PGVectorStore
 
 from app.config.embeddings import embedding_dimension
 from app.config.settings import database_url
+from app.service.query_budget import set_local_statement_timeout
 
 vector_store_table_name = os.environ.get(
     "DB_TABLE_NAME", "market_documents_embeddings"
@@ -39,6 +41,10 @@ def _filter_active_embeddings(statement, table_class, **kwargs):
     del kwargs
     table_name = table_class.__tablename__
     return statement.where(text(f'"{table_name}".active_status IS TRUE'))
+
+
+def _set_retrieval_statement_timeout(connection: Any) -> None:
+    set_local_statement_timeout(connection, maximum_seconds=20.0)
 
 
 def _ensure_embedding_audit_columns(vector_store: PGVectorStore) -> None:
@@ -85,15 +91,34 @@ def _create_vector_store(*, perform_setup: bool) -> PGVectorStore:
         drivername="postgresql+asyncpg",
         query=async_query,
     )
+    engine_kwargs = None
+    if not perform_setup:
+        configured_options = sync_url.query.get("options")
+        connect_args: dict[str, Any] = {"connect_timeout": 5}
+        if isinstance(configured_options, str) and configured_options.strip():
+            connect_args["options"] = configured_options
+        engine_kwargs = {
+            "connect_args": connect_args,
+            "pool_timeout": 5,
+        }
 
-    return ParameterizedMetadataPGVectorStore.from_params(
+    vector_store = ParameterizedMetadataPGVectorStore.from_params(
         connection_string=sync_url.render_as_string(hide_password=False),
         async_connection_string=async_url.render_as_string(hide_password=False),
         table_name=vector_store_table_name,
         embed_dim=embedding_dimension,
         perform_setup=perform_setup,
+        create_engine_kwargs=engine_kwargs,
         customize_query_fn=_filter_active_embeddings,
     )
+    if not perform_setup:
+        vector_store._initialize()
+        event.listen(
+            vector_store.client,
+            "begin",
+            _set_retrieval_statement_timeout,
+        )
+    return vector_store
 
 
 @lru_cache(maxsize=1)

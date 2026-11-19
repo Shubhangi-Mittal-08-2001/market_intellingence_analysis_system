@@ -19,6 +19,7 @@ from app.service.query_management.repository import (
     complete_query_log,
     fail_query_log,
 )
+from app.service.query_budget import QUERY_DEADLINE_SECONDS, query_budget
 from app.service.retrieval.query_engines import evidence_trace_details
 from app.service.orchestration.query_orchestrator import run_orchestration
 
@@ -28,14 +29,24 @@ _MAX_SOURCE_EXCERPT_CHARACTERS = 1200
 
 def execute_query(request: RAGQueryRequest, user_id: str) -> RAGQueryResponse:
     """Run retrieval and answer services and shape the API response."""
+    with query_budget(QUERY_DEADLINE_SECONDS):
+        return _execute_query(request, user_id)
+
+
+def _execute_query(
+    request: RAGQueryRequest,
+    user_id: str,
+) -> RAGQueryResponse:
     started_at = perf_counter()
     query_id = uuid4()
     session_id = request.session_id
     logger.info(
-        "RAG processing started query_id=%s session_id=%s top_k=%d.",
+        "RAG processing started query_id=%s session_id=%s top_k=%d "
+        "query_deadline_seconds=%.1f.",
         query_id,
         session_id,
         request.top_k,
+        QUERY_DEADLINE_SECONDS,
     )
     with observation(
         "query.history.begin",
@@ -156,7 +167,19 @@ def execute_query(request: RAGQueryRequest, user_id: str) -> RAGQueryResponse:
             citations=citations,
             retrieval_summary=RetrievalSummary(
                 query_type=plan.query_type,
-                retrieval_methods=plan.retrieval_methods,
+                retrieval_methods=list(
+                    dict.fromkeys(
+                        [
+                            *plan.retrieval_methods,
+                            *(
+                                method
+                                for item in evidence
+                                for method in item.retrieval_methods
+                                if method == "mcp"
+                            ),
+                        ]
+                    )
+                ),
                 retrieved_evidence_count=len(evidence),
                 cited_evidence_count=len(citations),
             ),
@@ -168,15 +191,30 @@ def execute_query(request: RAGQueryRequest, user_id: str) -> RAGQueryResponse:
                 "session_id": str(session_id),
             },
         ) as span:
-            complete_query_log(
-                query_id=query_id,
-                session_id=session_id,
-                user_id=user_id,
-                response=response,
-                orchestration=orchestration,
-            )
-            if span is not None:
-                span.update(output={"status": "completed"})
+            try:
+                complete_query_log(
+                    query_id=query_id,
+                    session_id=session_id,
+                    user_id=user_id,
+                    response=response,
+                    orchestration=orchestration,
+                )
+            except QueryLogPersistenceError as persistence_error:
+                logger.error(
+                    "Answer generated but query history completion failed "
+                    "query_id=%s error_type=%s.",
+                    query_id,
+                    type(persistence_error).__name__,
+                )
+                if span is not None:
+                    span.update(
+                        level="ERROR",
+                        status_message="query_history_persistence_failed",
+                        output={"status": "answer_returned_history_incomplete"},
+                    )
+            else:
+                if span is not None:
+                    span.update(output={"status": "completed"})
         logger.info(
             "RAG request completed query_id=%s session_id=%s "
             "retrieved_evidence_count=%d cited_evidence_count=%d "
@@ -236,23 +274,39 @@ def _source_citation(index: int, evidence: RetrievedEvidence) -> SourceCitation:
     }
     return SourceCitation(
         citation_id=f"S{index}",
-        document_id=evidence.document_id,
-        node_id=evidence.node_id,
+        evidence_id=evidence.evidence_id,
         source_name=evidence.source,
         source_references=list(dict.fromkeys(evidence.source_references)),
-        source_tables=list(metadata.get("tables", [])),
-        source_columns=list(
-            dict.fromkeys(
-                metadata.get("source_columns")
-                or ([metadata["source_column"]] if metadata.get("source_column") else [])
+        original_url=(
+            str(metadata.get("original_url"))
+            if metadata.get("original_url") not in (None, "", "unavailable")
+            else next(
+                (
+                    reference
+                    for reference in evidence.source_references
+                    if reference.startswith(("http://", "https://"))
+                ),
+                None,
             )
         ),
-        page_number=_page_number(metadata),
-        content_type=(
-            str(metadata["content_type"])
-            if metadata.get("content_type") is not None
+        publisher=(
+            str(metadata["publisher"])
+            if metadata.get("publisher") not in (None, "", "unavailable")
             else None
         ),
+        publication_date=(
+            str(metadata["publication_date"])
+            if metadata.get("publication_date") not in (None, "", "unavailable")
+            else None
+        ),
+        evidence_origin=metadata["evidence_origin"],
+        evidence_type=metadata["evidence_type"],
+        entity_identity_match_status=(
+            str(metadata.get("entity_identity_match_status"))
+            if metadata.get("evidence_origin") == "MCP"
+            else None
+        ),
+        page_number=_page_number(metadata),
         excerpt=evidence.text[:_MAX_SOURCE_EXCERPT_CHARACTERS],
     )
 

@@ -127,6 +127,10 @@ query_execution_table_name = os.environ.get(
 query_session_table_name = os.environ.get(
     "QUERY_SESSION_TABLE_NAME", "market_query_sessions"
 )
+tavily_api_key = os.environ.get("TAVILY_API_KEY")
+tavily_mcp_url = os.environ.get(
+    "TAVILY_MCP_URL", "https://mcp.tavily.com/mcp/"
+).strip()
 
 if (
     len(document_table_name) > 63

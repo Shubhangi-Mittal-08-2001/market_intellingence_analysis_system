@@ -2,6 +2,7 @@
 
 import hashlib
 import logging
+from functools import lru_cache
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -15,6 +16,7 @@ from app.service.query_management.errors import (
     QuerySessionNotFoundError,
     QuerySessionPersistenceError,
 )
+from app.service.query_budget import set_local_statement_timeout
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +35,7 @@ def create_query_session(*, user_id: str) -> dict[str, Any]:
     )
     try:
         with engine.begin() as connection:
+            set_local_statement_timeout(connection)
             row = connection.execute(
                 statement,
                 {"session_id": session_id, "user_id": user_id},
@@ -116,6 +119,12 @@ def touch_query_session(*, session_id: UUID, user_id: str) -> None:
         raise QuerySessionPersistenceError() from error
 
 
+def initialize_query_session_storage() -> None:
+    """Create the query-session table before handling the first request."""
+    engine, quoted_table = _session_table()
+    _ensure_session_table(engine, quoted_table)
+
+
 def _session_table() -> tuple[Engine, str]:
     try:
         engine = get_document_engine()
@@ -131,6 +140,7 @@ def _session_table() -> tuple[Engine, str]:
         raise QuerySessionPersistenceError() from error
 
 
+@lru_cache(maxsize=32)
 def _ensure_session_table(engine: Engine, quoted_table: str) -> None:
     """Create the session owner registry and per-user history index."""
     index_digest = hashlib.sha256(
@@ -153,6 +163,7 @@ def _ensure_session_table(engine: Engine, quoted_table: str) -> None:
     )
     try:
         with engine.begin() as connection:
+            set_local_statement_timeout(connection)
             connection.exec_driver_sql(statement)
             connection.exec_driver_sql(create_index)
     except SQLAlchemyError as error:

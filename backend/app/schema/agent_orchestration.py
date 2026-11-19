@@ -51,6 +51,10 @@ class SpecialistDraft(BaseModel):
     finding: str = Field(min_length=1)
     evidence_ids: list[str] = Field(default_factory=list)
     quality: SpecialistQuality
+    external_research_needed: bool = False
+    external_research_query: str | None = None
+    external_entities: list[str] = Field(default_factory=list)
+    industry_research_query: str | None = None
 
 
 class SpecialistState(TypedDict, total=False):
@@ -59,6 +63,7 @@ class SpecialistState(TypedDict, total=False):
     focus: str
     user_id: str
     top_k: int
+    request_deadline: float | None
     shared_evidence: list[RetrievedEvidence]
     initial_retrieval_methods: list[RetrievalMethod]
     prior_findings: list[dict[str, Any]]
@@ -72,6 +77,12 @@ class SpecialistState(TypedDict, total=False):
     quality_result: dict[str, Any]
     retrieval_retry_reason: str | None
     retrieval_attempted: bool
+    external_research_attempted: bool
+    external_research_needed: bool
+    external_research_query: str | None
+    external_entities: list[str]
+    industry_research_query: str | None
+    external_research_status: str
     refinement_count: int
     status: str
     action_error: str | None
@@ -86,10 +97,12 @@ class OrchestratorState(TypedDict, total=False):
     query: str
     user_id: str
     top_k: int
+    request_deadline: float | None
     plan: RetrievalPlan
     evidence: list[RetrievedEvidence]
     specialist_tasks: list[dict[str, Any]]
     controlled_capabilities: list[str]
+    external_research_requested: bool
     routing_pattern: RoutingPattern
     delegation_reason: str
     agent_findings: Annotated[list[dict[str, Any]], operator.add]

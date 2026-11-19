@@ -13,9 +13,9 @@ from app.service.orchestration.graph_diagram import save_langgraph_png
 
 logger = logging.getLogger(__name__)
 _FOCUS = (
-    "competitor and product positioning, funding, roadmaps, customer "
-    "segments, go-to-market evidence, strengths, weaknesses, and supported "
-    "company-specific growth signals"
+    "competitor positioning and market position, target customers, product "
+    "capabilities, pricing, funding, roadmaps, go-to-market evidence, "
+    "strengths, weaknesses, and supported company-specific growth signals"
 )
 _WORKFLOW = build_specialist_workflow()
 save_langgraph_png(_WORKFLOW, "competitor_intelligence_agent")
@@ -29,6 +29,7 @@ def run_competitor_intelligence(
     evidence: list[RetrievedEvidence],
     prior_findings: list[dict[str, Any]],
     initial_retrieval_methods: list[str] | None = None,
+    request_deadline: float | None = None,
 ) -> dict[str, Any]:
     """Run competitor analysis with upstream findings and shared evidence."""
     specialist_task = SpecialistTask.model_validate(task)
@@ -45,6 +46,7 @@ def run_competitor_intelligence(
         evidence=evidence,
         prior_findings=prior_findings,
         initial_retrieval_methods=initial_retrieval_methods,
+        request_deadline=request_deadline,
     )
     logger.info(
         "Competitor intelligence workflow completed status=%s.",

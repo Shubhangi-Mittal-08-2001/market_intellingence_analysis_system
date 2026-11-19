@@ -1,8 +1,10 @@
 """Read-only NL-to-SQL retrieval over shared market-intelligence tables."""
 
+from collections import Counter
 from functools import lru_cache
 import logging
 import re
+from time import perf_counter
 from typing import Any
 
 from llama_index.core import SQLDatabase
@@ -16,6 +18,7 @@ from app.config.llm import get_llama_index_llm
 from app.observability.tracing import observation
 from app.schema.retrieval import RetrievedEvidence
 from app.service.document_management.repository import get_document_engine
+from app.service.query_budget import set_local_statement_timeout
 from app.service.retrieval.errors import RetrievalMethodError
 
 logger = logging.getLogger(__name__)
@@ -79,6 +82,9 @@ _COMPETITIVE_COVERAGE_REQUEST = re.compile(
     r"customer segments?|go[- ]to[- ]market|gtm)\b",
     re.I,
 )
+_BRAND_TOKEN_PATTERN = re.compile(
+    r"\b(?:[A-Z][A-Za-z0-9]*[A-Z][A-Za-z0-9]*|[A-Z]{2,})\b"
+)
 
 
 class _ReadOnlyMarketSQLDatabase(SQLDatabase):
@@ -86,12 +92,14 @@ class _ReadOnlyMarketSQLDatabase(SQLDatabase):
 
     def run_sql(self, command: str) -> tuple[str, dict[str, Any]]:
         safe_command, table_names = _validate_market_query(command)
+        logger.debug(
+            "Executing validated market SQL tables=%s.",
+            ",".join(table_names),
+        )
         with self._engine.connect() as connection:
             with connection.begin():
                 connection.exec_driver_sql("SET TRANSACTION READ ONLY")
-                connection.exec_driver_sql(
-                    "SET LOCAL statement_timeout = '10000ms'"
-                )
+                set_local_statement_timeout(connection, maximum_seconds=10.0)
                 result = connection.execute(text(safe_command))
                 if not result.returns_rows:
                     return "", {}
@@ -121,19 +129,6 @@ def _create_market_query_engine() -> NLSQLTableQueryEngine:
     if engine.dialect.name != "postgresql":
         raise RuntimeError("Market NL-to-SQL requires a PostgreSQL database.")
 
-    # Fail early if deployment schema differs from the configured allowlist;
-    # SQLDatabase then supplies the live columns to the NL-to-SQL prompt.
-    inspector = inspect(engine)
-    missing_tables = [
-        table for table in MARKET_DATA_TABLES
-        if not inspector.has_table(table)
-    ]
-    if missing_tables:
-        raise RuntimeError(
-            "Market data schema is missing allowlisted tables: "
-            + ", ".join(missing_tables)
-        )
-
     sql_database = _ReadOnlyMarketSQLDatabase(
         engine,
         include_tables=list(MARKET_DATA_TABLES),
@@ -150,11 +145,23 @@ def _create_market_query_engine() -> NLSQLTableQueryEngine:
     )
 
 
+def initialize_market_query_engine() -> None:
+    """Load the allowlisted SQL schema before the first user query."""
+    started_at = perf_counter()
+    _create_market_query_engine()
+    logger.info(
+        "Market NL-to-SQL engine initialized elapsed_ms=%.1f.",
+        (perf_counter() - started_at) * 1000,
+    )
+
+
 def retrieve_market_data(
     query: str,
     top_k: int,
 ) -> list[RetrievedEvidence]:
     """Translate a market-data question to allowlisted, bounded SQL evidence."""
+    started_at = perf_counter()
+    stage = "classify_query"
     with observation(
         "retrieval.market_nl2sql",
         as_type="retriever",
@@ -162,8 +169,53 @@ def retrieve_market_data(
         metadata={"top_k": top_k, "allowed_tables": MARKET_DATA_TABLES},
     ) as span:
         try:
+            stage = "named_competitor_sql"
+            named_competitor_evidence = _retrieve_named_competitor_evidence(
+                query
+            )
+            if named_competitor_evidence is not None:
+                if span is not None:
+                    span.update(
+                        output={
+                            "retrieval_strategy": "matched_competitor_rows",
+                            "result_count": len(named_competitor_evidence),
+                            "source_references": sorted({
+                                reference
+                                for item in named_competitor_evidence
+                                for reference in item.source_references
+                            }),
+                        }
+                    )
+                return named_competitor_evidence
+
+            # Broad competitor comparisons are raw structured facts. Avoid
+            # spending a model call generating SQL for questions whose
+            # requested dimensions can be answered by the bounded allowlisted
+            # market tables.
+            if _COMPETITIVE_COVERAGE_REQUEST.search(query):
+                evidence = _retrieve_raw_market_evidence()
+                if span is not None:
+                    span.update(
+                        output={
+                            "retrieval_strategy": "raw_allowlisted_market_rows",
+                            "result_count": len(evidence),
+                            "source_references": sorted({
+                                reference
+                                for item in evidence
+                                for reference in item.source_references
+                            }),
+                        }
+                    )
+                logger.info(
+                    "Market SQL used bounded raw rows for comparative coverage "
+                    "evidence_count=%d.",
+                    len(evidence),
+                )
+                return evidence
+
             requested_metrics = _requested_market_metrics(query)
             if requested_metrics:
+                stage = "structured_metric_sql"
                 calculate_rank = bool(_RANK_REQUEST.search(query))
                 evidence, sql_traces = _retrieve_original_market_metrics(
                     query,
@@ -171,7 +223,7 @@ def retrieve_market_data(
                     calculate_rank=calculate_rank,
                 )
                 if _COMPETITIVE_COVERAGE_REQUEST.search(query):
-                    supplemental = _retrieve_raw_market_evidence(top_k)
+                    supplemental = _retrieve_raw_market_evidence()
                     known = {
                         (item.source, item.text, item.document_id, item.node_id)
                         for item in evidence
@@ -202,7 +254,15 @@ def retrieve_market_data(
                     )
                 return evidence
 
-            response = _create_market_query_engine().query(query)
+            stage = "nl_to_sql_engine_initialization"
+            engine_started_at = perf_counter()
+            query_engine = _create_market_query_engine()
+            logger.debug(
+                "Market NL-to-SQL engine lookup completed elapsed_ms=%.1f.",
+                (perf_counter() - engine_started_at) * 1000,
+            )
+            stage = "nl_to_sql_generation_and_execution"
+            response = query_engine.query(query)
             response_metadata = response.metadata or {}
             rows = response_metadata.get("result")
             columns = response_metadata.get("col_keys")
@@ -232,7 +292,7 @@ def retrieve_market_data(
                     type(columns).__name__,
                     sorted(response_metadata),
                 )
-                evidence = _retrieve_raw_market_evidence(top_k)
+                evidence = _retrieve_raw_market_evidence()
                 if span is not None:
                     span.update(
                         output={
@@ -245,6 +305,7 @@ def retrieve_market_data(
                     )
                 return evidence
 
+            stage = "validate_generated_sql_and_shape_results"
             _, table_names = _validate_market_query(sql_query)
             if not _DERIVED_METRIC_REQUEST.search(query):
                 columns, rows, removed_outputs = (
@@ -275,7 +336,7 @@ def retrieve_market_data(
                         "Generated SQL produced no usable raw evidence after "
                         "computed outputs were removed; retrieving raw market rows."
                     )
-                    evidence = _retrieve_raw_market_evidence(top_k)
+                    evidence = _retrieve_raw_market_evidence()
                     if span is not None:
                         span.update(
                             output={
@@ -356,7 +417,7 @@ def retrieve_market_data(
                     )
                 )
             if _COMPETITIVE_COVERAGE_REQUEST.search(query):
-                supplemental = _retrieve_raw_market_evidence(top_k)
+                supplemental = _retrieve_raw_market_evidence()
                 known = {
                     (item.source, item.text, item.document_id, item.node_id)
                     for item in evidence
@@ -388,10 +449,40 @@ def retrieve_market_data(
                 )
             return evidence
         except Exception as error:
+            cause = error
+            while cause.__cause__ is not None:
+                cause = cause.__cause__
+            driver_error = getattr(cause, "orig", cause)
+            diagnostic = getattr(driver_error, "diag", None)
+            sqlstate = (
+                getattr(driver_error, "sqlstate", None)
+                or getattr(driver_error, "pgcode", None)
+                or "unavailable"
+            )
+            cause_message = getattr(diagnostic, "message_primary", None)
+            if not cause_message and driver_error is cause:
+                cause_message = str(cause).splitlines()[0]
+            if not cause_message:
+                cause_message = "unavailable"
+            cause_message = re.sub(
+                r"(?i)(postgres(?:ql)?(?:\+\w+)?://)[^@\s]+@",
+                r"\1<redacted>@",
+                cause_message,
+            )
+            cause_message = re.sub(
+                r"(?i)(password|pwd)=\S+",
+                r"\1=<redacted>",
+                cause_message,
+            )
             logger.error(
-                "Market NL-to-SQL retrieval failed (error_type=%s reason=%s).",
+                "Market NL-to-SQL retrieval failed stage=%s error_type=%s "
+                "cause_type=%s sqlstate=%s cause_message=%s elapsed_ms=%.1f.",
+                stage,
                 type(error).__name__,
-                str(error)[:240],
+                type(cause).__name__,
+                sqlstate,
+                cause_message[:240],
+                (perf_counter() - started_at) * 1000,
             )
             raise RetrievalMethodError("sql") from error
 
@@ -418,6 +509,7 @@ def _retrieve_original_market_metrics(
     calculate_rank: bool,
 ) -> tuple[list[RetrievedEvidence], list[dict[str, Any]]]:
     """Read original metric rows by key; rank numeric fields only on request."""
+    row_limit = _MAX_SQL_ROWS
     engine = get_document_engine()
     sql_by_metric = {
         "market_share": (
@@ -473,9 +565,7 @@ def _retrieve_original_market_metrics(
     with engine.connect() as connection:
         with connection.begin():
             connection.exec_driver_sql("SET TRANSACTION READ ONLY")
-            connection.exec_driver_sql(
-                "SET LOCAL statement_timeout = '10000ms'"
-            )
+            set_local_statement_timeout(connection, maximum_seconds=10.0)
             for metric in metrics:
                 (
                     source_reference,
@@ -487,12 +577,12 @@ def _retrieve_original_market_metrics(
                 rows = [
                     dict(row)
                     for row in connection.execute(
-                        text(statement), {"limit": _MAX_SQL_ROWS + 1}
+                        text(statement), {"limit": row_limit + 1}
                     ).mappings()
                 ]
                 rows = _deduplicate_rank_rows(rows, key, source_reference)
-                truncated = len(rows) > _MAX_SQL_ROWS
-                rows = rows[:_MAX_SQL_ROWS]
+                truncated = len(rows) > row_limit
+                rows = rows[:row_limit]
                 direction = (
                     _metric_rank_direction(query, metric)
                     if calculate_rank
@@ -1018,16 +1108,95 @@ def _remove_unrequested_metric_projections(
     )
 
 
-def _retrieve_raw_market_evidence(top_k: int) -> list[RetrievedEvidence]:
-    """Fetch bounded original market rows when generated projections are unusable."""
+def _retrieve_named_competitor_evidence(
+    query: str,
+) -> list[RetrievedEvidence] | None:
+    """Fetch original rows for company names explicitly present in the query."""
+    engine = get_document_engine()
+    with engine.connect() as connection:
+        with connection.begin():
+            connection.exec_driver_sql("SET TRANSACTION READ ONLY")
+            set_local_statement_timeout(connection, maximum_seconds=10.0)
+            rows = connection.execute(
+                text(
+                    "SELECT competitor_id, company_name "
+                    "FROM public.competitors WHERE company_name IS NOT NULL "
+                    "AND company_name <> ''"
+                )
+            ).mappings()
+            companies = [
+                (row["competitor_id"], str(row["company_name"]))
+                for row in rows
+            ]
+    query_tokens_in_order = re.findall(r"[a-z0-9]+", query.casefold())
+    query_tokens = set(query_tokens_in_order)
+    named_query_tokens = set(query_tokens)
+    companies_with_tokens = [
+        (
+            competitor_id,
+            name,
+            re.findall(r"[a-z0-9]+", name.casefold()),
+        )
+        for competitor_id, name in companies
+    ]
+    first_name_tokens = [
+        name_tokens[0]
+        for _, _, name_tokens in companies_with_tokens
+        if name_tokens
+    ]
+    token_counts = Counter(first_name_tokens)
+    normalized_query = f" {' '.join(query_tokens_in_order)} "
+    competitor_ids = []
+    for competitor_id, _, name_tokens in companies_with_tokens:
+        if not name_tokens:
+            continue
+        normalized_name = f" {' '.join(name_tokens)} "
+        matches_full_name = normalized_name in normalized_query
+        brand_token = name_tokens[0]
+        matches_unique_brand = (
+            len(brand_token) >= 6
+            and brand_token in query_tokens
+            and brand_token in named_query_tokens
+            and token_counts.get(brand_token) == 1
+        )
+        if matches_full_name or matches_unique_brand:
+            competitor_ids.append(competitor_id)
+    if not competitor_ids:
+        return None
+
+    evidence = _retrieve_raw_market_evidence(competitor_ids=competitor_ids)
+    logger.info(
+        "Market SQL matched named competitors count=%d evidence_count=%d.",
+        len(competitor_ids),
+        len(evidence),
+    )
+    return evidence
+
+
+def _retrieve_raw_market_evidence(
+    *,
+    competitor_ids: list[int] | None = None,
+) -> list[RetrievedEvidence]:
+    """Fetch bounded original market rows, optionally for matched competitors."""
+    competitor_filter = (
+        "WHERE competitor_id = ANY(:competitor_ids)"
+        if competitor_ids is not None
+        else ""
+    )
+    product_filter = (
+        "WHERE cp.competitor_id = ANY(:competitor_ids)"
+        if competitor_ids is not None
+        else ""
+    )
     queries = [
         (
             "competitors",
-            """SELECT competitor_id, company_name, headquarters_region,
-                      founded_year, market_segment, estimated_market_share,
-                      funding_stage
-               FROM public.competitors
-               ORDER BY competitor_id LIMIT :limit""",
+            f"""SELECT competitor_id, company_name, headquarters_region,
+                       founded_year, market_segment, estimated_market_share,
+                       funding_stage
+                FROM public.competitors
+                {competitor_filter}
+                ORDER BY competitor_id LIMIT :limit""",
             [
                 "competitors.competitor_id",
                 "competitors.company_name",
@@ -1040,12 +1209,13 @@ def _retrieve_raw_market_evidence(top_k: int) -> list[RetrievedEvidence]:
         ),
         (
             "competitor_products",
-            """SELECT c.company_name, c.market_segment, cp.product_id,
-                      cp.product_name, cp.product_category, cp.pricing_model,
-                      cp.launch_year, cp.product_status
-               FROM public.competitor_products cp
-               JOIN public.competitors c ON c.competitor_id = cp.competitor_id
-               ORDER BY cp.product_id LIMIT :limit""",
+            f"""SELECT c.company_name, c.market_segment, cp.product_id,
+                       cp.product_name, cp.product_category, cp.pricing_model,
+                       cp.launch_year, cp.product_status
+                FROM public.competitor_products cp
+                JOIN public.competitors c ON c.competitor_id = cp.competitor_id
+                {product_filter}
+                ORDER BY cp.product_id LIMIT :limit""",
             [
                 "competitors.company_name",
                 "competitors.market_segment",
@@ -1059,13 +1229,14 @@ def _retrieve_raw_market_evidence(top_k: int) -> list[RetrievedEvidence]:
         ),
         (
             "pricing_intelligence",
-            """SELECT pi.pricing_id, c.company_name, c.market_segment, cp.product_name,
-                      pi.pricing_tier, pi.monthly_price_usd,
-                      pi.target_customer_segment, pi.pricing_strategy
-               FROM public.pricing_intelligence pi
-               JOIN public.competitor_products cp ON cp.product_id = pi.product_id
-               JOIN public.competitors c ON c.competitor_id = cp.competitor_id
-               ORDER BY pi.pricing_id LIMIT :limit""",
+            f"""SELECT pi.pricing_id, c.company_name, c.market_segment, cp.product_name,
+                       pi.pricing_tier, pi.monthly_price_usd,
+                       pi.target_customer_segment, pi.pricing_strategy
+                FROM public.pricing_intelligence pi
+                JOIN public.competitor_products cp ON cp.product_id = pi.product_id
+                JOIN public.competitors c ON c.competitor_id = cp.competitor_id
+                {product_filter}
+                ORDER BY pi.pricing_id LIMIT :limit""",
             [
                 "pricing_intelligence.pricing_id",
                 "competitors.company_name",
@@ -1079,13 +1250,14 @@ def _retrieve_raw_market_evidence(top_k: int) -> list[RetrievedEvidence]:
         ),
         (
             "product_feature_comparison",
-            """SELECT pfc.feature_id, c.company_name, c.market_segment, cp.product_name,
-                      pfc.feature_name, pfc.feature_category,
-                      pfc.feature_availability, pfc.differentiation_score
-               FROM public.product_feature_comparison pfc
-               JOIN public.competitor_products cp ON cp.product_id = pfc.product_id
-               JOIN public.competitors c ON c.competitor_id = cp.competitor_id
-               ORDER BY pfc.feature_id LIMIT :limit""",
+            f"""SELECT pfc.feature_id, c.company_name, c.market_segment, cp.product_name,
+                       pfc.feature_name, pfc.feature_category,
+                       pfc.feature_availability, pfc.differentiation_score
+                FROM public.product_feature_comparison pfc
+                JOIN public.competitor_products cp ON cp.product_id = pfc.product_id
+                JOIN public.competitors c ON c.competitor_id = cp.competitor_id
+                {product_filter}
+                ORDER BY pfc.feature_id LIMIT :limit""",
             [
                 "competitors.company_name",
                 "competitors.market_segment",
@@ -1103,12 +1275,15 @@ def _retrieve_raw_market_evidence(top_k: int) -> list[RetrievedEvidence]:
     with engine.connect() as connection:
         with connection.begin():
             connection.exec_driver_sql("SET TRANSACTION READ ONLY")
-            connection.exec_driver_sql("SET LOCAL statement_timeout = '10000ms'")
+            set_local_statement_timeout(connection, maximum_seconds=10.0)
             for table, statement, source_columns in queries:
+                parameters: dict[str, Any] = {"limit": _MAX_SQL_ROWS + 1}
+                if competitor_ids is not None:
+                    parameters["competitor_ids"] = competitor_ids
                 rows = [
                     dict(row)
                     for row in connection.execute(
-                        text(statement), {"limit": _MAX_SQL_ROWS + 1}
+                        text(statement), parameters
                     ).mappings()
                 ]
                 if len(rows) > _MAX_SQL_ROWS:
@@ -1117,7 +1292,7 @@ def _retrieve_raw_market_evidence(top_k: int) -> list[RetrievedEvidence]:
 
     evidence = []
     for table, source_columns, rows in rows_by_table:
-        for row_index, values in enumerate(rows):
+        for values in rows:
             details = "; ".join(
                 f"{column}: {value}"
                 for column, value in values.items()

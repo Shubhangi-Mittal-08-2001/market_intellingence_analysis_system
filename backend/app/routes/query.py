@@ -27,7 +27,12 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
-@router.post("/query", response_model=RAGQueryResponse, tags=["Retrieval"])
+@router.post(
+    "/query",
+    response_model=RAGQueryResponse,
+    response_model_exclude_none=True,
+    tags=["Retrieval"],
+)
 async def query_documents(
     request: RAGQueryRequest,
     current_user: Dict[str, Any] = Depends(get_authenticated_user),
@@ -68,10 +73,10 @@ async def query_documents(
                         "citations": [
                             {
                                 "citation_id": citation.citation_id,
-                                "document_id": citation.document_id,
-                                "node_id": citation.node_id,
+                                "evidence_id": citation.evidence_id,
                                 "page_number": citation.page_number,
                                 "source_name": citation.source_name,
+                                "original_url": citation.original_url,
                             }
                             for citation in response.citations
                         ],

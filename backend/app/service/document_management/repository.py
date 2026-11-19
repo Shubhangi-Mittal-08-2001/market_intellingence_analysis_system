@@ -22,7 +22,11 @@ def _get_engine() -> Engine:
         raise EnvironmentError("Missing DATABASE_URL for document persistence.")
 
     sync_url = make_url(database_url).set(drivername="postgresql+psycopg2")
-    return create_engine(sync_url)
+    return create_engine(
+        sync_url,
+        connect_args={"connect_timeout": 5},
+        pool_timeout=5,
+    )
 
 
 def get_document_engine() -> Engine:

@@ -3,6 +3,7 @@
 import hashlib
 import json
 import logging
+from functools import lru_cache
 from typing import Any
 from uuid import UUID
 
@@ -16,9 +17,20 @@ from app.schema.agent_orchestration import OrchestrationResult
 from app.schema.retrieval import RAGQueryResponse, RetrievedEvidence
 from app.service.document_management.repository import get_document_engine
 from app.service.query_management.errors import QueryLogPersistenceError
-from app.service.query_management.session_repository import touch_query_session
+from app.service.query_management.session_repository import (
+    initialize_query_session_storage,
+    touch_query_session,
+)
+from app.service.query_budget import set_local_statement_timeout
 
 logger = logging.getLogger(__name__)
+
+
+def initialize_query_history_storage() -> None:
+    """Initialize query-history tables before the first request."""
+    engine, quoted_table = _query_table()
+    _ensure_query_log_table(engine, quoted_table)
+    initialize_query_session_storage()
 
 
 def begin_query_log(
@@ -44,6 +56,7 @@ def begin_query_log(
     )
     try:
         with engine.begin() as connection:
+            set_local_statement_timeout(connection)
             result = connection.execute(
                 statement,
                 {
@@ -197,6 +210,7 @@ def complete_query_log(
     }
     try:
         with engine.begin() as connection:
+            set_local_statement_timeout(connection)
             result = connection.execute(statement, parameters)
             if result.rowcount != 1:
                 logger.error(
@@ -409,11 +423,21 @@ def _serialize_retrieved_evidence(
     records_by_identity: dict[tuple[Any, ...], dict[str, Any]] = {}
 
     def add_record(record: dict[str, Any]) -> None:
+        metadata = record.get("metadata") or {}
+        stable_evidence_id = (
+            metadata.get("evidence_id")
+            or record.get("evidence_id")
+            or "unavailable"
+        )
         identity = (
-            record.get("document_id"),
-            record.get("node_id"),
-            record.get("source_name"),
-            record.get("text"),
+            ("stable", stable_evidence_id)
+            if stable_evidence_id != "unavailable"
+            else (
+                record.get("document_id"),
+                record.get("node_id"),
+                record.get("source_name"),
+                record.get("text"),
+            )
         )
         existing = records_by_identity.get(identity)
         if existing is not None:
@@ -428,6 +452,10 @@ def _serialize_retrieved_evidence(
                         existing[field].append(value)
             return
 
+        record.setdefault(
+            "stable_evidence_id",
+            stable_evidence_id,
+        )
         record["evidence_id"] = f"R{len(records) + 1}"
         records.append(record)
         records_by_identity[identity] = record
@@ -478,6 +506,7 @@ def _serialize_retrieved_evidence(
     return records
 
 
+@lru_cache(maxsize=32)
 def _ensure_query_log_table(engine: Engine, quoted_table: str) -> None:
     """Create scoped query history and its foreign-keyed execution details."""
     index_digest = hashlib.sha256(query_table_name.encode("utf-8")).hexdigest()[:12]
@@ -542,6 +571,7 @@ def _ensure_query_log_table(engine: Engine, quoted_table: str) -> None:
     )
     try:
         with engine.begin() as connection:
+            set_local_statement_timeout(connection)
             connection.exec_driver_sql(statement)
             connection.exec_driver_sql(create_index)
             connection.exec_driver_sql(execution_table_statement)
@@ -568,6 +598,7 @@ def _update_query_log(
 ) -> None:
     try:
         with engine.begin() as connection:
+            set_local_statement_timeout(connection)
             result = connection.execute(statement, parameters)
             if result.rowcount != 1:
                 logger.error(

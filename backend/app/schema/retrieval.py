@@ -1,7 +1,7 @@
 """Request and response schemas for retrieval-augmented queries."""
 
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from hashlib import sha256
 from typing import Any, Literal, Self
 from uuid import UUID
@@ -18,7 +18,7 @@ from pydantic import (
 
 from app.config.settings import default_top_k
 
-RetrievalMethod = Literal["semantic", "bm25", "sql"]
+RetrievalMethod = Literal["semantic", "bm25", "sql", "mcp"]
 QueryType = Literal["semantic", "keyword", "structured", "hybrid"]
 DocumentStatus = Literal["processing", "processed", "failed"]
 EvidenceStatus = Literal["sufficient", "insufficient"]
@@ -40,19 +40,75 @@ class RetrievedEvidence:
     source_references: list[str] = field(default_factory=list)
     retrieval_methods: list[RetrievalMethod] = field(default_factory=list)
     rrf_score: float = 0.0
+    evidence_id: str = field(init=False)
+
+    def __post_init__(self) -> None:
+        origin = self.metadata.get("evidence_origin")
+        if origin not in {"SQL", "indexed_document", "MCP"}:
+            origin = (
+                "MCP"
+                if "mcp" in self.retrieval_methods
+                else "SQL"
+                if "sql" in self.retrieval_methods or self.metadata.get("tables")
+                else "indexed_document"
+            )
+        content_type = self.metadata.get("content_type")
+        evidence_type = self.metadata.get("evidence_type")
+        if evidence_type not in {
+            "structured_fact",
+            "source_reported_claim",
+            "independently_verified_fact",
+            "derived_interpretation",
+        }:
+            evidence_type = (
+                "structured_fact"
+                if origin == "SQL"
+                else "derived_interpretation"
+                if content_type in {"image_caption", "table_summary"}
+                else "source_reported_claim"
+            )
+
+        self.metadata["evidence_origin"] = origin
+        self.metadata["evidence_type"] = evidence_type
+        for field_name in (
+            "title",
+            "original_url",
+            "publisher",
+            "publication_date",
+        ):
+            if not self.metadata.get(field_name):
+                self.metadata[field_name] = "unavailable"
+        if not self.metadata.get("retrieval_timestamp"):
+            self.metadata["retrieval_timestamp"] = datetime.now(
+                timezone.utc
+            ).isoformat()
+        if not self.metadata.get("entity_identity_match_status"):
+            self.metadata["entity_identity_match_status"] = (
+                "unavailable" if origin == "MCP" else "not_applicable"
+            )
+        stable_identity = "\x1f".join(
+            (
+                origin,
+                str(self.metadata["original_url"]),
+                self.document_id or "",
+                self.node_id or "",
+                self.source,
+                self.text,
+                repr(self.metadata.get("tables", [])),
+                repr(self.metadata.get("record_primary_keys", {})),
+                "\x1e".join(sorted(self.source_references)),
+            )
+        )
+        if not self.metadata.get("evidence_id"):
+            self.metadata["evidence_id"] = (
+                "EV-" + sha256(stable_identity.encode("utf-8")).hexdigest()
+            )
+        self.evidence_id = str(self.metadata["evidence_id"])
 
 
 def evidence_registry_key(evidence: RetrievedEvidence) -> str:
     """Return a stable in-process key for matching evidence across agents."""
-    identity = "\x1f".join(
-        (
-            evidence.document_id or "",
-            evidence.node_id or "",
-            evidence.source,
-            evidence.text,
-        )
-    )
-    return sha256(identity.encode("utf-8")).hexdigest()
+    return evidence.evidence_id
 
 
 class QueryClassification(BaseModel):
@@ -221,19 +277,26 @@ class RetrievalPlan(BaseModel):
 
 
 class SourceCitation(BaseModel):
-    """Evidence returned with stable source and node identifiers."""
+    """Compact source details for evidence cited in a query answer."""
 
     citation_id: str
-    document_id: str | None = None
-    node_id: str | None = None
+    evidence_id: str
     source_name: str = Field(
         validation_alias=AliasChoices("source_name", "source")
     )
-    source_references: list[str]
-    source_tables: list[str] = Field(default_factory=list)
-    source_columns: list[str] = Field(default_factory=list)
+    source_references: list[str] = Field(default_factory=list)
+    original_url: str | None = None
+    publisher: str | None = None
+    publication_date: str | None = None
+    evidence_origin: Literal["SQL", "indexed_document", "MCP"]
+    evidence_type: Literal[
+        "structured_fact",
+        "source_reported_claim",
+        "independently_verified_fact",
+        "derived_interpretation",
+    ]
+    entity_identity_match_status: str | None = None
     page_number: int | None = None
-    content_type: str | None = None
     excerpt: str
 
 

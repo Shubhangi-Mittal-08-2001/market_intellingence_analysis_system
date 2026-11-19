@@ -178,7 +178,6 @@ def retrieve(
         query_engine, tracked_retrievers = create_retriever_query_engine(
             retrievers,
             llm,
-            top_k,
         )
         fusion_enabled = len(retrievers) > 1
         with observation(

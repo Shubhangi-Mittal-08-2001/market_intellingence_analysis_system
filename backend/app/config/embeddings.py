@@ -4,6 +4,7 @@ import os
 from functools import lru_cache
 from typing import TypeAlias
 
+import httpx
 from llama_index.embeddings.azure_openai import AzureOpenAIEmbedding
 
 from app.config.settings import (
@@ -12,6 +13,7 @@ from app.config.settings import (
     embedding_deployment,
     endpoint,
 )
+from app.service.query_budget import EMBEDDING_TIMEOUT_SECONDS
 
 EmbeddingModel: TypeAlias = AzureOpenAIEmbedding
 
@@ -37,4 +39,7 @@ def get_embedding_model() -> EmbeddingModel:
         api_key=api_key,
         azure_endpoint=endpoint,
         api_version=api_version,
+        max_retries=0,
+        http_client=httpx.Client(timeout=EMBEDDING_TIMEOUT_SECONDS),
+        async_http_client=httpx.AsyncClient(timeout=EMBEDDING_TIMEOUT_SECONDS),
     )

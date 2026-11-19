@@ -65,7 +65,8 @@ _COMPETITOR_COMPARISON_CUES = re.compile(
     re.I,
 )
 _DOCUMENT_CONTEXT_CUES = re.compile(
-    r"\b(?:documents?|reports?|pdf|docx|spreadsheets?|attachments?)\b|"
+    r"\b(?:documents?|reports?(?![- ](?:stated|reported|based))|pdf|docx|"
+    r"spreadsheets?|attachments?)\b|"
     r"\b(?:my|uploaded)\s+files?\b"
 )
 _DATABASE_SOURCE_CUES = re.compile(

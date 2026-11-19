@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Sequence
 import logging
+import re
 from time import perf_counter
 from typing import Any
 from typing import Callable
@@ -26,6 +27,31 @@ from app.schema.retrieval import RetrievalMethod, RetrievedEvidence
 
 logger = logging.getLogger(__name__)
 EvidenceOperation = Callable[[str], list[RetrievedEvidence]]
+
+
+def _retrieval_error_details(error: Exception) -> tuple[str, str, str]:
+    cause = error
+    while cause.__cause__ is not None:
+        cause = cause.__cause__
+    driver_error = getattr(cause, "orig", cause)
+    diagnostic = getattr(driver_error, "diag", None)
+    sqlstate = (
+        getattr(driver_error, "sqlstate", None)
+        or getattr(driver_error, "pgcode", None)
+        or "unavailable"
+    )
+    message = getattr(diagnostic, "message_primary", None)
+    if not message:
+        message = str(driver_error).splitlines()[0]
+    if not message:
+        message = "unavailable"
+    message = re.sub(
+        r"(?i)(postgres(?:ql)?(?:\+\w+)?://)[^@\s]+@",
+        r"\1<redacted>@",
+        message,
+    )
+    message = re.sub(r"(?i)(password|pwd)=\S+", r"\1=<redacted>", message)
+    return type(cause).__name__, str(sqlstate), message[:240]
 
 
 class EvidenceRetriever(BaseRetriever):
@@ -97,6 +123,9 @@ class MethodTrackingRetriever(BaseRetriever):
                 nodes = self._delegate.retrieve(query_bundle)
             except Exception as error:
                 self._last_error = type(error).__name__
+                cause_type, sqlstate, cause_message = (
+                    _retrieval_error_details(error)
+                )
                 if span is not None:
                     span.update(
                         level="ERROR",
@@ -107,9 +136,15 @@ class MethodTrackingRetriever(BaseRetriever):
                         },
                     )
                 logger.error(
-                    "LlamaIndex retriever failed method=%s error_type=%s.",
+                    "LlamaIndex retriever failed method=%s error_type=%s "
+                    "cause_type=%s sqlstate=%s cause_message=%s "
+                    "elapsed_ms=%.1f.",
                     self._method,
                     type(error).__name__,
+                    cause_type,
+                    sqlstate,
+                    cause_message,
+                    (perf_counter() - started_at) * 1000,
                 )
                 # Retrieval methods are independent sources. Keep successful
                 # candidates from the other methods when one source fails.
@@ -154,7 +189,6 @@ class MethodTrackingRetriever(BaseRetriever):
 def create_retriever_query_engine(
     retrievers: Sequence[tuple[RetrievalMethod, BaseRetriever]],
     llm: Any,
-    top_k: int,
 ) -> tuple[RetrieverQueryEngine, list[MethodTrackingRetriever]]:
     """Build a no-synthesis RQE, using LlamaIndex RRF for multiple methods."""
     tracked_retrievers = [
@@ -167,9 +201,7 @@ def create_retriever_query_engine(
         retriever = QueryFusionRetriever(
             retrievers=tracked_retrievers,
             llm=llm,
-            # Each source applies its own bounded candidate limit. Keep the
-            # fused pool large enough to retain relevant document passages;
-            # market SQL rows are restored separately after fusion.
+            # SQL evidence is restored separately after fusion.
             similarity_top_k=100,
             num_queries=1,
             mode="reciprocal_rerank",

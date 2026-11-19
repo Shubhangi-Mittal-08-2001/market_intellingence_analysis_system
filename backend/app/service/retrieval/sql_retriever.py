@@ -9,6 +9,7 @@ from sqlalchemy import text
 from app.config.settings import document_table_name
 from app.schema.retrieval import RetrievedEvidence, StructuredQuerySpec
 from app.service.document_management.repository import get_document_engine
+from app.service.query_budget import set_local_statement_timeout
 from app.service.retrieval.errors import RetrievalMethodError
 
 logger = logging.getLogger(__name__)
@@ -58,9 +59,11 @@ def retrieve_structured(
                 """
             )
             with engine.connect() as connection:
-                count = int(
-                    connection.execute(statement, parameters).scalar_one()
-                )
+                with connection.begin():
+                    set_local_statement_timeout(connection)
+                    count = int(
+                        connection.execute(statement, parameters).scalar_one()
+                    )
             return [
                 RetrievedEvidence(
                     text=f"Matching active documents: {count}.",
@@ -94,12 +97,14 @@ def retrieve_structured(
             """
         )
         with engine.connect() as connection:
-            rows = [
-                dict(row)
-                for row in connection.execute(
-                    statement, list_parameters
-                ).mappings()
-            ]
+            with connection.begin():
+                set_local_statement_timeout(connection)
+                rows = [
+                    dict(row)
+                    for row in connection.execute(
+                        statement, list_parameters
+                    ).mappings()
+                ]
 
         if not rows:
             return [

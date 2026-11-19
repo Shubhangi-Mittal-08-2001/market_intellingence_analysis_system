@@ -14,6 +14,8 @@ from app.schema.agent_orchestration import (
     SpecialistTask,
 )
 from app.schema.retrieval import RetrievedEvidence, evidence_registry_key
+from app.service.mcp.tavily_client import research_with_tavily
+from app.service.query_budget import query_budget_until, remaining_seconds
 from app.service.retrieval.retrieval_service import retrieve
 
 logger = logging.getLogger(__name__)
@@ -129,26 +131,48 @@ def _context_items(
 ) -> list[dict[str, Any]]:
     items = [
         {
-            "id": f"E{index}",
+            "id": f"E{item.evidence_id}",
             "source": item.source,
             "evidence_kind": (
                 "structured SQL record"
-                if item.metadata.get("tables")
-                or "sql" in item.retrieval_methods
+                if item.metadata.get("evidence_origin") == "SQL"
                 else "AI-generated image caption"
                 if item.metadata.get("content_type") == "image_caption"
                 else "AI-generated table summary with original table"
                 if item.metadata.get("content_type") == "table_summary"
+                else "external source-reported claim"
+                if item.metadata.get("evidence_origin") == "MCP"
                 else "uploaded-document passage"
             ),
-            "verification_status": "not independently verified",
+            "evidence_id": item.evidence_id,
+            "evidence_origin": item.metadata.get(
+                "evidence_origin", "unavailable"
+            ),
+            "evidence_type": item.metadata.get("evidence_type", "unavailable"),
+            "title": item.metadata.get("title", "unavailable"),
+            "original_url": item.metadata.get("original_url", "unavailable"),
+            "publisher": item.metadata.get("publisher", "unavailable"),
+            "publication_date": item.metadata.get(
+                "publication_date", "unavailable"
+            ),
+            "retrieval_timestamp": item.metadata.get(
+                "retrieval_timestamp", "unavailable"
+            ),
+            "entity_identity_match_status": item.metadata.get(
+                "entity_identity_match_status", "unavailable"
+            ),
+            "verification_status": (
+                "external reported source; not independently verified"
+                if item.metadata.get("evidence_origin") == "MCP"
+                else "not independently verified"
+            ),
             "source_references": list(dict.fromkeys(item.source_references)),
-            "evidence_key": evidence_registry_key(item),
+            "evidence_key": item.evidence_id,
             "document_id": item.document_id,
             "node_id": item.node_id,
             "text": item.text,
         }
-        for index, item in enumerate(evidence, start=1)
+        for item in evidence
     ]
     items.extend(
         {
@@ -191,8 +215,12 @@ def _plan_specialist(state: SpecialistState) -> dict[str, Any]:
         tools.insert(0, "phase1_rag_retrieval")
     else:
         tools.insert(0, "shared_phase1_rag_evidence")
-    if refinement_count and retry_reason:
+    if refinement_count and retry_reason and not state.get(
+        "external_research_needed"
+    ):
         tools[0] = "phase1_rag_retrieval"
+    if not state.get("external_research_attempted", False):
+        tools.extend(["tavily_search", "tavily_extract"])
     if state.get("prior_findings"):
         tools.append("upstream_specialist_findings")
 
@@ -249,12 +277,9 @@ def _merge_evidence(
     additional: list[RetrievedEvidence],
 ) -> list[RetrievedEvidence]:
     merged = list(existing)
-    seen = {
-        (item.document_id, item.node_id, item.text)
-        for item in existing
-    }
+    seen = {evidence_registry_key(item) for item in existing}
     for item in additional:
-        identity = (item.document_id, item.node_id, item.text)
+        identity = evidence_registry_key(item)
         if identity not in seen:
             merged.append(item)
             seen.add(identity)
@@ -267,12 +292,33 @@ def _specialist_prompt(
     query: str,
     evidence_context: list[dict[str, Any]],
 ) -> str:
+    prompt_evidence = [
+        {
+            key: value
+            for key, value in item.items()
+            if key
+            not in {
+                "document_id",
+                "node_id",
+                "evidence_key",
+                "retrieval_timestamp",
+            }
+            and value not in (None, "", "unavailable")
+        }
+        for item in evidence_context
+    ]
     role = {
         "competitor_intelligence": (
             "Role: Competitor Intelligence analyst. Responsibility: analyze "
             "company and product positioning, strengths, weaknesses, funding, "
-            "roadmaps, customer segments, and go-to-market evidence when those "
-            "facts are present. Objective: answer the assigned competitive "
+            "roadmaps, target customers, product capabilities, pricing, market "
+            "position, and go-to-market evidence when those facts are present. "
+            "When the assigned objective includes market analysis, also cover "
+            "supported market size, growth, industry shifts, adoption, and "
+            "regulation, while distinguishing descriptive trends from causal "
+            "drivers. "
+            "Compare all requested competitors and dimensions; name unsupported "
+            "dimensions instead of filling them by inference. Objective: answer the assigned competitive "
             "question and support recommendations with the relevant evidence. "
             "Compare competitors only on supported dimensions; do not infer "
             "a roadmap, customer traction, or GTM execution from a product "
@@ -344,14 +390,30 @@ def _specialist_prompt(
         "period, segment, and source context. Separate source facts, derived "
         "conclusions, and potential risks; an undisclosed feature is not a "
         "confirmed weakness. Attach valid evidence IDs to each material claim "
-        "and never invent or reuse IDs. Return only JSON with "
-        "exactly these fields: "
-        "finding (string), evidence_ids (array of provided IDs), and quality "
+        "and never invent or reuse IDs. Decide dynamically whether the query "
+        "needs current external research after examining internal evidence. "
+        "Request external research only for a material source gap or a "
+        "current/original-source fact internal evidence cannot answer; "
+        "otherwise set external_research_needed false. If requested, give one "
+        "focused search query, list only explicitly relevant organization "
+        "names whose identity needs verification, and give a separate "
+        "industry-level fallback query for use if those identities cannot be "
+        "confirmed. Do not force a company identity match from a name alone. "
+        "Use MCP evidence marked industry_level only for industry context, not "
+        "for company-specific attribution. For competitor-intelligence tasks "
+        "with named organizations, if no MCP evidence has a matched identity, "
+        "state that competitor-specific external verification was unavailable "
+        "and qualify the external-evidence gap. "
+        "Return only JSON with exactly these fields: finding (string), "
+        "evidence_ids (array of provided IDs), external_research_needed "
+        "(boolean), external_research_query (string or null), "
+        "external_entities (array of strings), industry_research_query "
+        "(string or null), and quality "
         "(object with boolean fields relevance, completeness, "
         "evidence_sufficiency, source_traceability, output_quality, and "
         "evidence_gaps (array of strings)). Cite only IDs present in evidence. "
         "Evidence:\n"
-        f"{json.dumps(evidence_context, ensure_ascii=True, default=str)}"
+        f"{json.dumps(prompt_evidence, ensure_ascii=True, default=str)}"
     )
 
 
@@ -365,7 +427,11 @@ def _act_specialist(state: SpecialistState) -> dict[str, Any]:
     retrieval_attempted = state.get("retrieval_attempted", False)
     should_retrieve = bool(
         (not state.get("shared_evidence") and not retrieval_attempted)
-        or (state.get("refinement_count", 0) > 0 and retry_reason)
+        or (
+            state.get("refinement_count", 0) > 0
+            and retry_reason
+            and not state.get("external_research_needed")
+        )
     )
     probable_reason = (
         retry_reason
@@ -450,17 +516,29 @@ def _act_specialist(state: SpecialistState) -> dict[str, Any]:
                 type(error).__name__,
             )
 
+    external_research_attempted = state.get(
+        "external_research_attempted", False
+    )
+    external_research_status = state.get(
+        "external_research_status", "not_requested"
+    )
     context_items = _context_items(evidence, state.get("prior_findings", []))
     draft = None
+    specialist_prompt = _specialist_prompt(
+        task,
+        state["focus"],
+        state["target_query"],
+        context_items,
+    )
+    logger.info(
+        "Specialist analysis prompt prepared agent=%s evidence_count=%d "
+        "prompt_characters=%d.",
+        task.agent,
+        len(evidence),
+        len(specialist_prompt),
+    )
     try:
-        response = get_llama_index_llm().complete(
-            _specialist_prompt(
-                task,
-                state["focus"],
-                state["target_query"],
-                context_items,
-            )
-        )
+        response = get_llama_index_llm().complete(specialist_prompt)
         draft = SpecialistDraft.model_validate_json(response.text)
         actions.append(
             f"Analyzed {len(evidence)} evidence item(s) and "
@@ -473,16 +551,78 @@ def _act_specialist(state: SpecialistState) -> dict[str, Any]:
             f"({type(error).__name__})."
         )
         logger.warning(
-            "Specialist analysis failed agent=%s error_type=%s.",
+            "Specialist analysis failed agent=%s error_type=%s "
+            "evidence_count=%d prompt_characters=%d "
+            "remaining_query_seconds=%s.",
             task.agent,
             type(error).__name__,
+            len(evidence),
+            len(specialist_prompt),
+            remaining_seconds(),
         )
+
+    if (
+        draft is not None
+        and draft.external_research_needed
+        and not external_research_attempted
+    ):
+        external_research_attempted = True
+        try:
+            external_context = _context_items(
+                evidence,
+                state.get("prior_findings", []),
+            )
+            external_evidence, external_research_status = research_with_tavily(
+                query=draft.external_research_query or state["target_query"],
+                industry_query=draft.industry_research_query,
+                entities=draft.external_entities,
+                user_query=state["query"],
+                internal_context=external_context,
+            )
+            evidence = _merge_evidence(evidence, external_evidence)
+            if external_research_status in {
+                "completed",
+                "identity_unverified",
+            }:
+                actions.append(
+                    f"Completed Tavily MCP research; accepted "
+                    f"{len(external_evidence)} source evidence item(s)."
+                )
+                if external_research_status == "identity_unverified":
+                    actions.append(
+                        "No competitor-specific organization identity was "
+                        "verified; only relevant industry-level evidence may "
+                        "be used."
+                    )
+                if not external_evidence:
+                    actions.append(
+                        "No relevant external sources passed entity and "
+                        "industry-context validation."
+                    )
+            else:
+                actions.append(
+                    "Tavily MCP research was unavailable; continued with "
+                    "internal evidence."
+                )
+        except Exception as error:
+            external_research_status = "unavailable"
+            actions.append(
+                "Tavily MCP research was unavailable "
+                f"({type(error).__name__}); continued with internal evidence."
+            )
+            logger.warning(
+                "Specialist MCP research failed agent=%s error_type=%s.",
+                task.agent,
+                type(error).__name__,
+            )
 
     result: dict[str, Any] = {
         "working_evidence": evidence,
         "retrieval_attempted": bool(
             retrieval_attempted or should_retrieve
         ),
+        "external_research_attempted": external_research_attempted,
+        "external_research_status": external_research_status,
         "action_error": action_error,
         "actions": actions,
         "status": "acting",
@@ -556,6 +696,39 @@ def _check_specialist(state: SpecialistState) -> dict[str, Any]:
         gaps.append("The finding cited evidence IDs not present in its context.")
     if not source_references:
         gaps.append("No traceable source references support the finding.")
+    external_research_needed = bool(
+        draft is not None
+        and draft.external_research_needed
+        and not state.get("external_research_attempted", False)
+    )
+    if (
+        state.get("external_research_attempted")
+        and state.get("external_research_status") == "unavailable"
+    ):
+        gaps.append(
+            "External research could not be completed; external verification "
+            "is unavailable for this finding."
+        )
+    elif (
+        state.get("external_research_attempted")
+        and state.get("external_research_status")
+        in {"completed", "identity_unverified"}
+        and not any(
+            item.metadata.get("evidence_origin") == "MCP"
+            for item in state.get("working_evidence", [])
+        )
+    ):
+        gaps.append(
+            "No relevant external source passed entity and context validation."
+        )
+    if (
+        state.get("external_research_attempted")
+        and state.get("external_research_status") == "identity_unverified"
+    ):
+        gaps.append(
+            "Competitor-specific external verification was unavailable; "
+            "external evidence is limited to industry-level sources."
+        )
     if state.get("action_error"):
         gaps.append(
             "An action failed during this attempt "
@@ -594,8 +767,25 @@ def _check_specialist(state: SpecialistState) -> dict[str, Any]:
             "unavailable_gaps": _unavailable_evidence_gaps(
                 gaps, state.get("working_evidence", [])
             ),
+            "external_research_needed": external_research_needed,
         },
         "retrieval_retry_reason": retrieval_retry_reason,
+        "external_research_needed": external_research_needed,
+        "external_research_query": (
+            draft.external_research_query
+            if draft is not None
+            else state.get("external_research_query")
+        ),
+        "external_entities": (
+            draft.external_entities
+            if draft is not None
+            else state.get("external_entities", [])
+        ),
+        "industry_research_query": (
+            draft.industry_research_query
+            if draft is not None
+            else state.get("industry_research_query")
+        ),
         "quality_results": [
             {
                 "attempt": state.get("refinement_count", 0) + 1,
@@ -638,9 +828,12 @@ def _check_specialist(state: SpecialistState) -> dict[str, Any]:
 
 
 def _should_refine(state: SpecialistState) -> str:
-    if state.get("quality_result", {}).get("passed"):
+    quality_result = state.get("quality_result", {})
+    if quality_result.get("passed"):
         return "finalize"
-    if state.get("refinement_count", 0) == 0:
+    if state.get("refinement_count", 0) == 0 and (
+        state.get("retrieval_retry_reason")
+    ):
         return "refine"
     return "finalize"
 
@@ -725,6 +918,7 @@ def _finalize_specialist(state: SpecialistState) -> dict[str, Any]:
                 },
                 "retrieval_methods": list(item.retrieval_methods),
                 "rrf_score": item.rrf_score,
+                "evidence_id": item.evidence_id,
             }
         )
     logger.info(
@@ -757,6 +951,9 @@ def _finalize_specialist(state: SpecialistState) -> dict[str, Any]:
         "evidence_gaps": gaps,
         "source_references": state.get("best_evidence_references", []),
         "cited_evidence_keys": state.get("best_cited_evidence_keys", []),
+        "external_research_status": state.get(
+            "external_research_status", "not_requested"
+        ),
         "_retrieved_evidence": retrieved_evidence,
     }
     return {
@@ -798,27 +995,38 @@ def run_specialist_workflow(
     evidence: list[RetrievedEvidence],
     prior_findings: list[dict[str, Any]],
     initial_retrieval_methods: list[str] | None = None,
+    request_deadline: float | None = None,
 ) -> dict[str, Any]:
     """Execute one specialist graph and return its traceable final finding."""
     task_model = SpecialistTask.model_validate(task)
-    outcome = graph.invoke(
-        {
+    state: SpecialistState = {
             "task": task_model.model_dump(),
             "query": query,
             "focus": focus,
             "user_id": user_id,
             "top_k": top_k,
+            "request_deadline": request_deadline,
             "shared_evidence": evidence,
             "initial_retrieval_methods": initial_retrieval_methods or [],
             "prior_findings": prior_findings,
             "working_evidence": list(evidence),
             "refinement_count": 0,
             "retrieval_attempted": False,
+            "external_research_attempted": False,
+            "external_research_needed": False,
+            "external_research_query": None,
+            "external_entities": [],
+            "industry_research_query": None,
+            "external_research_status": "not_requested",
             "best_quality_score": -1,
             "selected_tools": [],
             "actions": [],
             "status_history": [],
             "quality_results": [],
         }
-    )
+    if request_deadline is None:
+        outcome = graph.invoke(state)
+    else:
+        with query_budget_until(request_deadline):
+            outcome = graph.invoke(state)
     return outcome["final_finding"]

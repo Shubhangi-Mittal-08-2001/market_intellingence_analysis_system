@@ -13,6 +13,7 @@ from llama_index.core.schema import NodeWithScore, QueryBundle, TextNode
 from llama_index.retrievers.bm25 import BM25Retriever
 
 from app.service.retrieval.errors import RetrievalMethodError
+from app.service.query_budget import set_local_statement_timeout
 from app.service.retrieval.vector_table import get_vector_table
 
 logger = logging.getLogger(__name__)
@@ -114,10 +115,14 @@ def _build_bm25_retriever(
             """
         )
         with engine.connect() as connection:
-            rows = [
-                dict(row)
-                for row in connection.execute(statement, parameters).mappings()
-            ]
+            with connection.begin():
+                set_local_statement_timeout(connection)
+                rows = [
+                    dict(row)
+                    for row in connection.execute(
+                        statement, parameters
+                    ).mappings()
+                ]
         nodes = [
             TextNode(
                 id_=str(row["node_id"]),
