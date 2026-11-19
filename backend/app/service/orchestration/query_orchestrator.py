@@ -27,7 +27,11 @@ _COMPETITOR_CUES = re.compile(
     r"\b(?:competitors?|rivals?|competitive|competitor products?|"
     r"feature comparison|market positioning|competitive landscape|"
     r"product roadmaps?|go[- ]to[- ]market|gtm|customer segments?|"
-    r"competitive advantages?|strengths and weaknesses)\b"
+    r"competitive advantages?|strengths and weaknesses|funding rounds?|"
+    r"fundraises?|investments?|acquisitions?|mergers?|product launches?|"
+    r"product updates?|product releases?|release notes?|feature updates?|"
+    r"pricing changes?|company profiles?|company positioning|customer segments?|"
+    r"customers?|products?)\b"
 )
 _TRENDS_CUES = re.compile(
     r"\b(?:market trends?|industry trends?|emerging|forecast|outlook|"
@@ -38,7 +42,18 @@ _TRENDS_CUES = re.compile(
     r"industry disruption|disruptions?|competitive threats?|"
     r"competitive landscape|competitive pressure|regulatory risks?|"
     r"regulatory developments?|growth opportunit(?:y|ies)|"
-    r"industry opportunities|policy shifts?)\b"
+    r"industry opportunities|policy shifts?|regulations?|compliance "
+    r"requirements?|regulatory changes?|policy changes?)\b"
+)
+_SPECIALIST_FACT_CUES = re.compile(
+    r"\b(?:latest|current|currently|recent|recently|up[- ]to[- ]date|"
+    r"as of today|this year|this month|announced|announcement|news|"
+    r"web search|online sources|external sources|verify externally|"
+    r"funding|fundraise|investments?|acquisitions?|mergers?|"
+    r"product updates?|product releases?|pricing changes?|"
+    r"release notes?|company profiles?|company positioning|customer segments?|"
+    r"customers?|products?|regulations?|compliance requirements?)\b",
+    re.I,
 )
 _CROSS_IMPACT_CUES = re.compile(
     r"\b(?:impact|affect|influence|shape|implications?|in light of|"
@@ -81,6 +96,7 @@ def _build_routing_decision(query: str) -> dict[str, Any]:
     if (
         _DIRECT_FACT_QUERY.search(normalized_query)
         and not _ANALYTICAL_INTENT.search(normalized_query)
+        and not _SPECIALIST_FACT_CUES.search(normalized_query)
     ):
         wants_competitor = False
         wants_trends = False
@@ -345,7 +361,13 @@ def _merge_specialist_evidence(
     """Include traceable evidence from specialist refinement in synthesis."""
     merged = list(evidence)
     seen = {
-        (item.document_id, item.node_id, item.source, item.text)
+        (
+            item.document_id,
+            item.node_id,
+            item.source,
+            item.text,
+            tuple(sorted(item.source_references)),
+        )
         for item in evidence
     }
     for item in additional:
@@ -364,6 +386,7 @@ def _merge_specialist_evidence(
             restored.node_id,
             restored.source,
             restored.text,
+            tuple(sorted(restored.source_references)),
         )
         if identity not in seen:
             merged.append(restored)

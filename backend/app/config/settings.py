@@ -10,6 +10,7 @@ logger = logging.getLogger(__name__)
 load_dotenv()
 
 # Azure remains the embedding provider; retain these aliases for embeddings.py.
+tavily_api_key = os.environ.get("TAVILY_API_KEY")
 api_key = os.environ.get("AZURE_OPENAI_API_KEY")
 endpoint = os.environ.get("AZURE_OPENAI_ENDPOINT")
 api_version = os.environ.get("AZURE_OPENAI_API_VERSION", "2024-02-15-preview")

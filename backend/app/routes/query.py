@@ -8,7 +8,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
 
 from app.schema.query_history import QueryHistoryDetail, QueryHistorySummary
-from app.schema.retrieval import RAGQueryRequest, RAGQueryResponse
+from app.schema.retrieval import (
+    RAGQueryApiResponse,
+    RAGQueryRequest,
+)
 from app.security.security import get_authenticated_user
 from app.service.query_management.errors import (
     QueryManagementPersistenceError,
@@ -27,11 +30,11 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
-@router.post("/query", response_model=RAGQueryResponse, tags=["Retrieval"])
+@router.post("/query", response_model=RAGQueryApiResponse, tags=["Retrieval"])
 async def query_documents(
     request: RAGQueryRequest,
     current_user: Dict[str, Any] = Depends(get_authenticated_user),
-) -> RAGQueryResponse:
+) -> RAGQueryApiResponse:
     """Return a grounded answer with citations from the user's documents."""
     trace_input = {
         "method": "POST",
@@ -85,7 +88,28 @@ async def query_documents(
                         ),
                     }
                 )
-            return response
+            return RAGQueryApiResponse(
+                query_id=response.query_id,
+                answer=response.answer,
+                plan=response.action_plan,
+                citations=[
+                    {
+                        "citation_id": citation.citation_id,
+                        "source_name": citation.source_name,
+                        "source_references": citation.source_references,
+                        "page_number": citation.page_number,
+                        "evidence_origin": citation.evidence_origin,
+                        "publication_date": citation.publication_date,
+                        "evidence_type": citation.evidence_type,
+                        "excerpt": citation.excerpt,
+                    }
+                    for citation in response.citations
+                ],
+                evidence_status=response.evidence_status,
+                external_verification_status=(
+                    response.external_verification_status
+                ),
+            )
         except InvalidQueryError as error:
             raise HTTPException(
                 status_code=422,

@@ -72,6 +72,8 @@ class SpecialistState(TypedDict, total=False):
     quality_result: dict[str, Any]
     retrieval_retry_reason: str | None
     retrieval_attempted: bool
+    external_research_attempted: bool
+    external_research_errors: list[str]
     refinement_count: int
     status: str
     action_error: str | None
