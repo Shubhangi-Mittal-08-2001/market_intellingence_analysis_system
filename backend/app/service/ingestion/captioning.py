@@ -10,7 +10,7 @@ from pathlib import Path
 import base64
 from dotenv import load_dotenv
 from app.config.llm import initialize_azure_openai_client
-from app.config.settings import llm_deployment
+from app.config.settings import llm_deployment, primary_llm_provider
 from app.observability.tracing import observation
 
 client = initialize_azure_openai_client()
@@ -64,7 +64,8 @@ def generate_caption(image_path: str, prompt: Optional[str] = None) -> str:
     
     # Make the vision API call using chat completions format
     logger.debug(
-        "Calling Azure OpenAI vision API for caption generation (deployment: %s).",
+        "Calling LLM vision API provider=%s model=%s for caption generation.",
+        primary_llm_provider,
         llm_deployment,
     )
     with observation(

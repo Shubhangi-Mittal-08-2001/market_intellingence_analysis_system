@@ -9,17 +9,38 @@ logger = logging.getLogger(__name__)
 
 load_dotenv()
 
-# Get Azure OpenAI configuration
+# Azure remains the embedding provider; retain these aliases for embeddings.py.
 api_key = os.environ.get("AZURE_OPENAI_API_KEY")
 endpoint = os.environ.get("AZURE_OPENAI_ENDPOINT")
 api_version = os.environ.get("AZURE_OPENAI_API_VERSION", "2024-02-15-preview")
-llm_deployment = os.environ.get("AZURE_OPENAI_LLM_DEPLOYMENT")
-    
-if not all([api_key, endpoint, llm_deployment, api_version]):
-    logger.error("Missing required environment variables for Azure OpenAI")
-    raise EnvironmentError(
-        "Missing required environment variables for Azure OpenAI"
-    )
+azure_llm_deployment = os.environ.get("AZURE_OPENAI_LLM_DEPLOYMENT")
+embedding_deployment = os.environ.get("AZURE_OPENAI_EMBEDDING_DEPLOYMENT")
+primary_llm_provider = os.environ.get("PRIMARY_LLM_PROVIDER", "azure").strip().lower()
+gemini_api_key = os.environ.get("GEMINI_API_KEY")
+gemini_base_url = os.environ.get(
+    "GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/"
+).strip()
+gemini_model_name = os.environ.get("GEMINI_MODEL_NAME")
+
+if primary_llm_provider not in {"azure", "gemini"}:
+    raise ValueError("PRIMARY_LLM_PROVIDER must be either 'azure' or 'gemini'.")
+
+# Azure embeddings are still used regardless of the selected generation provider.
+if not all([api_key, endpoint, api_version, embedding_deployment]):
+    logger.error("Missing required Azure OpenAI configuration for embeddings")
+    raise EnvironmentError("Missing required Azure OpenAI configuration for embeddings")
+
+if primary_llm_provider == "azure":
+    if not azure_llm_deployment:
+        raise EnvironmentError("AZURE_OPENAI_LLM_DEPLOYMENT is required when PRIMARY_LLM_PROVIDER=azure")
+    llm_deployment = azure_llm_deployment
+else:
+    if not gemini_api_key or not gemini_model_name:
+        raise EnvironmentError("GEMINI_API_KEY and GEMINI_MODEL_NAME are required when PRIMARY_LLM_PROVIDER=gemini")
+    if not gemini_base_url:
+        raise EnvironmentError("GEMINI_BASE_URL must not be empty when PRIMARY_LLM_PROVIDER=gemini")
+    gemini_base_url = gemini_base_url.rstrip("/") + "/"
+    llm_deployment = gemini_model_name
 
 
 #extract the overlap_size and chunk_size from the environment variables
@@ -96,7 +117,6 @@ allowed_file_types = [
 if not allowed_file_types:
     raise ValueError("ALLOWED_FILE_TYPES must contain at least one file extension.")
 
-embedding_deployment = os.environ.get("AZURE_OPENAI_EMBEDDING_DEPLOYMENT")
 database_url = os.environ.get("DATABASE_URL")
 document_table_name = os.environ.get("DOCUMENT_TABLE_NAME", "document_uploads")
 query_table_name = os.environ.get("QUERY_TABLE_NAME", "market_query_logs")
