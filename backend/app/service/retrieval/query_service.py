@@ -7,7 +7,6 @@ from uuid import uuid4
 
 from app.observability.tracing import observation
 from app.schema.retrieval import (
-    QueryActionPlan,
     RAGQueryRequest,
     RAGQueryResponse,
     RetrievedEvidence,
@@ -161,20 +160,6 @@ def execute_query(request: RAGQueryRequest, user_id: str) -> RAGQueryResponse:
                 retrieved_evidence_count=len(evidence),
                 cited_evidence_count=len(citations),
             ),
-            action_plan=QueryActionPlan(
-                query_type=plan.query_type,
-                retrieval_methods=plan.retrieval_methods,
-                reason=plan.reason,
-                execution_steps=plan.execution_plan,
-                routing_pattern=orchestration.routing_pattern,
-                agents_called=list(
-                    dict.fromkeys(
-                        finding["agent"]
-                        for finding in orchestration.agent_findings
-                        if isinstance(finding.get("agent"), str)
-                    )
-                ),
-            ),
         )
         with observation(
             "query.history.complete",
@@ -268,18 +253,6 @@ def _source_citation(index: int, evidence: RetrievedEvidence) -> SourceCitation:
             if metadata.get("content_type") is not None
             else None
         ),
-        evidence_origin=(
-            "external"
-            if metadata.get("evidence_origin") == "external"
-            else "internal"
-        ),
-        publication_date=(
-            str(metadata["publication_date"])
-            if metadata.get("publication_date") is not None
-            else None
-        ),
-        retrieval_timestamp=metadata.get("retrieval_timestamp"),
-        evidence_type=metadata.get("evidence_type"),
         excerpt=evidence.text[:_MAX_SOURCE_EXCERPT_CHARACTERS],
     )
 

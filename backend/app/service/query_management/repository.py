@@ -414,7 +414,6 @@ def _serialize_retrieved_evidence(
             record.get("node_id"),
             record.get("source_name"),
             record.get("text"),
-            tuple(sorted(record.get("source_references", []))),
         )
         existing = records_by_identity.get(identity)
         if existing is not None:

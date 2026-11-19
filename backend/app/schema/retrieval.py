@@ -18,7 +18,7 @@ from pydantic import (
 
 from app.config.settings import default_top_k
 
-RetrievalMethod = Literal["semantic", "bm25", "sql", "mcp"]
+RetrievalMethod = Literal["semantic", "bm25", "sql"]
 QueryType = Literal["semantic", "keyword", "structured", "hybrid"]
 DocumentStatus = Literal["processing", "processed", "failed"]
 EvidenceStatus = Literal["sufficient", "insufficient"]
@@ -50,7 +50,6 @@ def evidence_registry_key(evidence: RetrievedEvidence) -> str:
             evidence.node_id or "",
             evidence.source,
             evidence.text,
-            "\x1e".join(sorted(evidence.source_references)),
         )
     )
     return sha256(identity.encode("utf-8")).hexdigest()
@@ -235,14 +234,6 @@ class SourceCitation(BaseModel):
     source_columns: list[str] = Field(default_factory=list)
     page_number: int | None = None
     content_type: str | None = None
-    evidence_origin: Literal["internal", "external"] = "internal"
-    publication_date: str | None = None
-    retrieval_timestamp: datetime | None = None
-    evidence_type: Literal[
-        "independently_verified_external_fact",
-        "reported_claim",
-        "derived_interpretation",
-    ] | None = None
     excerpt: str
 
 
@@ -261,45 +252,6 @@ class RetrievalSummary(BaseModel):
         if self.cited_evidence_count > self.retrieved_evidence_count:
             raise ValueError("Cited evidence cannot exceed retrieved evidence.")
         return self
-
-
-class QueryActionPlan(BaseModel):
-    """Compact plan details useful for checking how an answer was produced."""
-
-    query_type: QueryType
-    retrieval_methods: list[RetrievalMethod]
-    reason: str
-    execution_steps: list[str]
-    routing_pattern: str
-    agents_called: list[str]
-
-
-class QueryResponseCitation(BaseModel):
-    """Citation fields needed to locate and verify supporting evidence."""
-
-    citation_id: str
-    source_name: str
-    source_references: list[str]
-    page_number: int | None = None
-    evidence_origin: Literal["internal", "external"]
-    publication_date: str | None = None
-    evidence_type: Literal[
-        "independently_verified_external_fact",
-        "reported_claim",
-        "derived_interpretation",
-    ] | None = None
-    excerpt: str
-
-
-class RAGQueryApiResponse(BaseModel):
-    """Small public response for validating the plan, citations, and answer."""
-
-    query_id: UUID
-    answer: str
-    plan: QueryActionPlan
-    citations: list[QueryResponseCitation]
-    evidence_status: EvidenceStatus
-    external_verification_status: ExternalVerificationStatus
 
 
 class RAGQueryResponse(BaseModel):
@@ -321,4 +273,3 @@ class RAGQueryResponse(BaseModel):
     )
     citations: list[SourceCitation]
     retrieval_summary: RetrievalSummary
-    action_plan: QueryActionPlan

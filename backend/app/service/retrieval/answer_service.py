@@ -47,12 +47,8 @@ _ANSWER_PROMPT = PromptTemplate(
     "use them only when corroborated by the supplied source evidence, label "
     "inferences, and never cite agent notes. Source IDs attached to agent "
     "notes are pointers into the supplied source registry; verify the cited "
-    "source text directly before using those IDs. Treat SQL values as internal "
-    "records from the simulated capstone dataset, not externally verified "
-    "market facts. Clearly distinguish internal simulated records from "
-    "externally retrieved sources. Describe external search results as "
-    "reported claims unless independently corroborated, and cite the actual "
-    "source URLs through their source IDs. Describe document claims as "
+    "source text directly before using those IDs. Treat SQL values as values "
+    "recorded in the structured database. Describe document claims as "
     "report-stated (for example, 'the report states'). Table summaries and "
     "image captions are AI-generated aids, not direct report statements. "
     "Verify table figures against the original table included in the evidence; "
@@ -112,11 +108,7 @@ _ANSWER_PROMPT = PromptTemplate(
     "Compare potentially conflicting values only after checking entity, "
     "metric, unit, period, segment, and source context. Different contexts "
     "are not contradictions. Missing information is unknown or unreported, "
-    "not conflicting information. If internal simulated records conflict with "
-    "external reports, present both with their source contexts rather than "
-    "silently replacing either. If external research was requested but could "
-    "not be retrieved, state that limitation and do not imply external "
-    "verification. Do not call information unavailable across "
+    "not conflicting information. Do not call information unavailable across "
     "sources unless relevant report/document evidence was searched; when only "
     "structured records were searched, limit the statement to those records. "
     "If comparable sources disagree, state each "
@@ -404,11 +396,6 @@ def _append_agent_findings(
                 + ", ".join(finding.get("source_ids", [])),
             )
         )
-        external_errors = finding.get("external_research_errors", [])
-        if external_errors:
-            note_lines.append(
-                "External research limitations: " + "; ".join(external_errors)
-            )
         gaps = finding.get("evidence_gaps", [])
         if gaps:
             note_lines.append("Agent-identified gaps: " + "; ".join(gaps))
@@ -504,16 +491,8 @@ def _format_answer_evidence(index: int, evidence: RetrievedEvidence) -> str:
         evidence.metadata.get("tables") or "sql" in evidence.retrieval_methods
     )
     content_type = evidence.metadata.get("content_type")
-    is_external = evidence.metadata.get("evidence_origin") == "external"
-    if is_external:
-        evidence_kind = (
-            "Externally retrieved source; reported claim, not independently verified"
-        )
-    elif is_sql:
-        evidence_kind = (
-            "Internal SQL record from the simulated capstone dataset; "
-            "not externally verified"
-        )
+    if is_sql:
+        evidence_kind = "Structured SQL database record; not independently verified"
     elif content_type == "image_caption":
         evidence_kind = (
             "AI-generated image caption from an uploaded document; not a "
@@ -542,10 +521,6 @@ def _format_answer_evidence(index: int, evidence: RetrievedEvidence) -> str:
         f"Node ID: {evidence.node_id or 'unknown'}\n"
         f"Section: {section_path or 'not specified'}\n"
         f"Content type: {content_type or 'not specified'}\n"
-        f"Evidence origin: {evidence.metadata.get('evidence_origin', 'internal')}\n"
-        f"Evidence type: {evidence.metadata.get('evidence_type') or 'not classified'}\n"
-        f"Publication date: {evidence.metadata.get('publication_date') or 'not provided'}\n"
-        f"Retrieval timestamp: {evidence.metadata.get('retrieval_timestamp') or 'not recorded'}\n"
         "Underlying source references: "
         f"{', '.join(evidence.source_references) or 'unavailable'}\n"
         f"Source columns: {source_columns or 'not specified'}\n"

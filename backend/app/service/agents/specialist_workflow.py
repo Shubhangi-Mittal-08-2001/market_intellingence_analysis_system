@@ -14,10 +14,6 @@ from app.schema.agent_orchestration import (
     SpecialistTask,
 )
 from app.schema.retrieval import RetrievedEvidence, evidence_registry_key
-from app.service.mcp.market_intelligence import (
-    retrieve_external_evidence,
-    should_search_external,
-)
 from app.service.retrieval.retrieval_service import retrieve
 
 logger = logging.getLogger(__name__)
@@ -136,7 +132,7 @@ def _context_items(
             "id": f"E{index}",
             "source": item.source,
             "evidence_kind": (
-                "internal SQL record from the simulated capstone dataset"
+                "structured SQL record"
                 if item.metadata.get("tables")
                 or "sql" in item.retrieval_methods
                 else "AI-generated image caption"
@@ -145,15 +141,7 @@ def _context_items(
                 if item.metadata.get("content_type") == "table_summary"
                 else "uploaded-document passage"
             ),
-            "evidence_origin": item.metadata.get("evidence_origin", "internal"),
-            "evidence_type": item.metadata.get("evidence_type"),
-            "publication_date": item.metadata.get("publication_date"),
-            "retrieval_timestamp": item.metadata.get("retrieval_timestamp"),
-            "verification_status": (
-                "reported claim; not independently verified"
-                if item.metadata.get("evidence_origin") == "external"
-                else "internal evidence; not independently verified"
-            ),
+            "verification_status": "not independently verified",
             "source_references": list(dict.fromkeys(item.source_references)),
             "evidence_key": evidence_registry_key(item),
             "document_id": item.document_id,
@@ -262,23 +250,11 @@ def _merge_evidence(
 ) -> list[RetrievedEvidence]:
     merged = list(existing)
     seen = {
-        (
-            item.document_id,
-            item.node_id,
-            item.source,
-            item.text,
-            tuple(sorted(item.source_references)),
-        )
+        (item.document_id, item.node_id, item.text)
         for item in existing
     }
     for item in additional:
-        identity = (
-            item.document_id,
-            item.node_id,
-            item.source,
-            item.text,
-            tuple(sorted(item.source_references)),
-        )
+        identity = (item.document_id, item.node_id, item.text)
         if identity not in seen:
             merged.append(item)
             seen.add(identity)
@@ -334,15 +310,8 @@ def _specialist_prompt(
         "Do not infer unsupported facts. Your focus is "
         f"{focus}. Assigned objective: {task.objective}\n"
         f"User query: {query}\n"
-        "Treat structured SQL values as internal records from a simulated "
-        "capstone dataset, not externally verified market facts; distinguish "
-        "them explicitly from external web evidence. Treat document content "
-        "as report-stated claims. External search results are reported claims "
-        "unless independently corroborated; cite their original URLs and "
-        "preserve publication dates only when supplied. If internal simulated "
-        "data conflicts with an external report, present both with their "
-        "different source contexts instead of replacing either. Table "
-        "summaries and image captions "
+        "Treat structured SQL values as database-reported values and document "
+        "content as report-stated claims. Table summaries and image captions "
         "are AI-generated aids, not source statements: verify table claims "
         "against the included original table and attribute captions as captions. "
         "Neither source type is independently verified by this workflow. "
@@ -394,12 +363,6 @@ def _act_specialist(state: SpecialistState) -> dict[str, Any]:
 
     retry_reason = state.get("retrieval_retry_reason")
     retrieval_attempted = state.get("retrieval_attempted", False)
-    external_research_attempted = state.get(
-        "external_research_attempted", False
-    )
-    external_research_errors = list(
-        state.get("external_research_errors", [])
-    )
     should_retrieve = bool(
         (not state.get("shared_evidence") and not retrieval_attempted)
         or (state.get("refinement_count", 0) > 0 and retry_reason)
@@ -487,39 +450,6 @@ def _act_specialist(state: SpecialistState) -> dict[str, Any]:
                 type(error).__name__,
             )
 
-    should_search = should_search_external(
-        task.agent,
-        state["target_query"],
-        evidence,
-        refinement_count=state.get("refinement_count", 0),
-        evidence_gaps=state.get("quality_result", {}).get(
-            "evidence_gaps", []
-        ),
-        attempted=external_research_attempted,
-    )
-    external_tools: list[str] = []
-    if should_search:
-        external_research_attempted = True
-        external_evidence, external_tools, external_errors = (
-            retrieve_external_evidence(task.agent, state["target_query"])
-        )
-        evidence = _merge_evidence(evidence, external_evidence)
-        external_research_errors.extend(external_errors)
-        if external_evidence:
-            actions.append(
-                f"Retrieved {len(external_evidence)} external source item(s) "
-                "through MCP."
-            )
-        else:
-            actions.append(
-                "External MCP research returned no source evidence."
-            )
-        if external_errors:
-            actions.append(
-                "External MCP research limitation: "
-                + "; ".join(external_errors)
-            )
-
     context_items = _context_items(evidence, state.get("prior_findings", []))
     draft = None
     try:
@@ -550,14 +480,11 @@ def _act_specialist(state: SpecialistState) -> dict[str, Any]:
 
     result: dict[str, Any] = {
         "working_evidence": evidence,
-        "external_research_attempted": external_research_attempted,
-        "external_research_errors": list(dict.fromkeys(external_research_errors)),
         "retrieval_attempted": bool(
             retrieval_attempted or should_retrieve
         ),
         "action_error": action_error,
         "actions": actions,
-        "selected_tools": external_tools,
         "status": "acting",
         "status_history": ["acting"],
     }
@@ -621,7 +548,6 @@ def _check_specialist(state: SpecialistState) -> dict[str, Any]:
         and len(draft.finding.strip()) >= 30
     )
     gaps = list(draft.quality.evidence_gaps) if draft is not None else []
-    gaps.extend(state.get("external_research_errors", []))
     if draft is None:
         gaps.append(
             "No valid structured finding was produced for this attempt."
@@ -712,12 +638,6 @@ def _check_specialist(state: SpecialistState) -> dict[str, Any]:
 
 
 def _should_refine(state: SpecialistState) -> str:
-    checks = state.get("quality_result", {}).get("checks", {})
-    if (
-        not state.get("external_research_attempted")
-        and checks.get("completeness") is False
-    ):
-        return "refine"
     if state.get("quality_result", {}).get("passed"):
         return "finalize"
     if state.get("refinement_count", 0) == 0:
@@ -835,9 +755,6 @@ def _finalize_specialist(state: SpecialistState) -> dict[str, Any]:
         "quality_checks": latest_quality.get("checks", {}),
         "finding": finding,
         "evidence_gaps": gaps,
-        "external_research_errors": list(
-            state.get("external_research_errors", [])
-        ),
         "source_references": state.get("best_evidence_references", []),
         "cited_evidence_keys": state.get("best_cited_evidence_keys", []),
         "_retrieved_evidence": retrieved_evidence,
@@ -897,8 +814,6 @@ def run_specialist_workflow(
             "working_evidence": list(evidence),
             "refinement_count": 0,
             "retrieval_attempted": False,
-            "external_research_attempted": False,
-            "external_research_errors": [],
             "best_quality_score": -1,
             "selected_tools": [],
             "actions": [],
