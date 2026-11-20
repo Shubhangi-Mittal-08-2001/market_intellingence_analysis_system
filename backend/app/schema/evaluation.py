@@ -46,7 +46,7 @@ class AnswerEvaluation(BaseModel):
     confidence_rationale: str | None = None
     confidence_calibration_status: Literal["uncalibrated", "calibrated"] = "uncalibrated"
     rationale: str | None = None
-    evaluator_version: str = "llm_judge_hybrid_v3"
+    evaluator_version: str = "llm_judge_hybrid_v4"
     handoff_triggered: bool = False
     handoff_reason: str | None = None
     handoff_notification_status: Literal["sent", "failed"] | None = None

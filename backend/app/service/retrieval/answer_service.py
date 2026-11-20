@@ -4,7 +4,7 @@ import logging
 import json
 import re
 from decimal import Decimal, InvalidOperation
-from time import perf_counter
+from time import perf_counter, sleep
 from typing import Any
 
 from pydantic import BaseModel, Field, PrivateAttr
@@ -38,6 +38,7 @@ _ORPHAN_HEADING_FRAGMENT_PATTERN = re.compile(
 )
 _CITATION_VALIDATION_RESERVE_SECONDS = 50.0
 _ANSWER_REPAIR_MINIMUM_REMAINING_SECONDS = 110.0
+_TRANSIENT_RETRY_MINIMUM_REMAINING_SECONDS = 65.0
 _UNCITED_FACTUAL_CUES = re.compile(
     r"\b(?:is|are|was|were|has|have|had|shows?|reports?|states?|lists?|"
     r"provides?|uses?|offers?|includes?|costs?|prices?|funded|launched|"
@@ -49,7 +50,7 @@ _UNCITED_FACTUAL_CUES = re.compile(
     re.I,
 )
 _ANSWER_DIMENSION_CUES = (
-    ("positioning", re.compile(r"\bposition(?:ing)?\b", re.I)),
+    ("positioning", re.compile(r"\bpositioning\b", re.I)),
     (
         "product capabilities",
         re.compile(
@@ -61,14 +62,17 @@ _ANSWER_DIMENSION_CUES = (
     (
         "target customers and segments",
         re.compile(
-            r"\b(?:target customers?|customer segments?|market segments?)\b",
+            r"\b(?:target customers?|customer segments?)\b",
             re.I,
         ),
     ),
     (
         "market position",
-        re.compile(r"\b(?:market position|market share|leadership|ranking)\b", re.I),
+        re.compile(r"\b(?:market position|leadership|ranking)\b", re.I),
     ),
+    ("market share", re.compile(r"\bmarket share\b", re.I)),
+    ("market segment", re.compile(r"\bmarket segments?\b", re.I)),
+    ("funding stage", re.compile(r"\bfunding stage\b", re.I)),
     (
         "strengths and weaknesses",
         re.compile(r"\b(?:strengths?|weakness(?:es)?)\b", re.I),
@@ -109,13 +113,24 @@ _DIMENSION_EVIDENCE_CUES = {
         re.I,
     ),
     "target customers and segments": re.compile(
-        r"\b(?:target_customer_segment|customer segment|market_segment|"
+        r"\b(?:target_customer_segment|customer segment|"
         r"target market|target customer)\b",
         re.I,
     ),
     "market position": re.compile(
-        r"\b(?:market position|market share|estimated_market_share|"
-        r"leadership|ranking)\b",
+        r"\b(?:market position|leadership|ranking)\b",
+        re.I,
+    ),
+    "market share": re.compile(
+        r"\b(?:market share|estimated_market_share)\b",
+        re.I,
+    ),
+    "market segment": re.compile(
+        r"\b(?:market segment|market_segment)\b",
+        re.I,
+    ),
+    "funding stage": re.compile(
+        r"\b(?:funding stage|funding_stage)\b",
         re.I,
     ),
     "strengths and weaknesses": re.compile(
@@ -193,6 +208,13 @@ _MARKET_PRICING_FIELD_PATTERNS = {
         "pricing_tier",
         "monthly_price_usd",
     )
+}
+_MARKET_PROFILE_FIELD_PATTERNS = {
+    field: re.compile(
+        rf"(?:^|[;\n])\s*(?:[A-Za-z_][\w.]*\.)?{field}\s*:\s*([^;\n]+)",
+        re.I,
+    )
+    for field in ("market_segment", "funding_stage")
 }
 _COMPANY_MARKET_SHARE_PATTERN = re.compile(
     r"(?:^|[;\n])\s*(?:competitors\.)?estimated_market_share\s*:\s*([^;\n]+)",
@@ -475,7 +497,11 @@ def generate_answer(
             },
             model=llm_deployment,
         ) as span:
-            response = query_engine.query(answer_query)
+            response = _query_with_transient_retry(
+                query_engine,
+                answer_query,
+                stage="answer_generation",
+            )
             draft = AnswerGenerationDraft.model_validate_json(str(response))
             answer, mentioned, invalid_ids = _sanitize_citations(
                 draft.answer,
@@ -524,7 +550,11 @@ def generate_answer(
                     + answer
                 )
                 try:
-                    repair_response = query_engine.query(repair_query)
+                    repair_response = _query_with_transient_retry(
+                        query_engine,
+                        repair_query,
+                        stage="answer_repair",
+                    )
                     repair_draft = AnswerGenerationDraft.model_validate_json(
                         str(repair_response)
                     )
@@ -660,6 +690,22 @@ def generate_answer(
             agent_findings=agent_findings,
         )
     answer = _remove_empty_answer_headings(answer)
+    final_citation_ids = set(_CITATION_PATTERN.findall(answer))
+    dangling_citation_ids = final_citation_ids.difference(evidence_registry)
+    if dangling_citation_ids:
+        answer = _CITATION_PATTERN.sub(
+            lambda match: (
+                ""
+                if match.group(1) in dangling_citation_ids
+                else match.group(0)
+            ),
+            answer,
+        )
+        quality.source_traceability = False
+        quality.completeness = False
+        evidence_gaps.append(
+            "One or more citations did not resolve in the final evidence registry."
+        )
     citations = sorted(
         set(_CITATION_PATTERN.findall(answer)),
         key=lambda item: int(item[1:]),
@@ -676,6 +722,11 @@ def generate_answer(
     if coverage_gaps:
         quality.completeness = False
         evidence_gaps.extend(coverage_gaps)
+        if any(
+            "unfinished" in gap or "unclosed parenthetical" in gap
+            for gap in coverage_gaps
+        ):
+            quality.output_quality = False
     if not citations:
         quality.source_traceability = False
         evidence_gaps.append(
@@ -762,6 +813,50 @@ def generate_answer(
         quality=quality,
         external_verification_status="not_independently_verified",
     )
+
+
+def _query_with_transient_retry(
+    query_engine: RetrieverQueryEngine,
+    query: str,
+    *,
+    stage: str,
+) -> Any:
+    """Retry one transient provider failure when the request budget allows."""
+    try:
+        return query_engine.query(query)
+    except Exception as error:
+        response = getattr(error, "response", None)
+        status_code = getattr(error, "status_code", None) or getattr(
+            response, "status_code", None
+        )
+        error_name = type(error).__name__
+        transient = (
+            status_code == 429
+            or isinstance(status_code, int) and 500 <= status_code < 600
+            or error_name
+            in {
+                "ServerError",
+                "ServiceUnavailable",
+                "ResourceExhausted",
+                "TooManyRequests",
+            }
+        )
+        remaining = remaining_seconds()
+        if not transient or (
+            remaining is not None
+            and remaining < _TRANSIENT_RETRY_MINIMUM_REMAINING_SECONDS
+        ):
+            raise
+        logger.warning(
+            "Transient LLM provider failure; retrying once stage=%s "
+            "error_type=%s status_code=%s remaining_query_seconds=%s.",
+            stage,
+            error_name,
+            status_code,
+            remaining,
+        )
+        sleep(0.5)
+        return query_engine.query(query)
 
 
 def _sanitize_citations(
@@ -1221,7 +1316,17 @@ def _preserve_source_disclaimers(
         source_key = (item.document_id or item.source).casefold()
         if source_key not in selected_sources:
             continue
-        for disclaimer in _extract_source_disclaimers(item.text):
+        source_limitations = _extract_source_disclaimers(item.text)
+        quality_flags = item.metadata.get("data_quality_flags") or []
+        if isinstance(quality_flags, str):
+            quality_flags = [quality_flags]
+        if isinstance(quality_flags, (list, tuple, set)):
+            source_limitations.extend(
+                f"Data quality limitation: {flag}"
+                for flag in quality_flags
+                if str(flag).strip()
+            )
+        for disclaimer in source_limitations:
             normalized = re.sub(
                 r"\bpage\s+\d+\s+of\s+\d+\b",
                 "page",
@@ -1413,10 +1518,15 @@ def _market_entry_coverage_plan(
             competitors,
             evidence,
         ),
+        "competitor_profile_records": _market_competitor_profile_records(
+            competitors,
+            evidence,
+        ),
         "competitor_market_shares": _market_competitor_market_shares(
             competitors,
             evidence,
         ),
+        "requested_dimensions": _requested_answer_dimensions(query),
         "expected_segment_count": (
             _requested_market_entity_count(query, "segment")
             if segments_requested
@@ -1590,6 +1700,40 @@ def _market_competitor_market_shares(
     return records
 
 
+def _market_competitor_profile_records(
+    competitors: list[str],
+    evidence: list[RetrievedEvidence],
+) -> dict[str, list[dict[str, str]]]:
+    records: dict[str, list[dict[str, str]]] = {}
+    unavailable_values = {"unavailable", "unknown", "none", "null", "n a"}
+    for competitor in competitors:
+        competitor_records = []
+        seen: set[tuple[str, str]] = set()
+        for index, item in enumerate(evidence, start=1):
+            if not _evidence_mentions_entity(competitor, item):
+                continue
+            for field, pattern in _MARKET_PROFILE_FIELD_PATTERNS.items():
+                for match in pattern.finditer(item.text):
+                    value = match.group(1).strip()
+                    if _normalize_coverage_name(value) in (
+                        unavailable_values | {"not reported", "not provided"}
+                    ):
+                        continue
+                    key = (field, _normalize_coverage_name(value))
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    competitor_records.append(
+                        {
+                            "evidence_id": f"S{index}",
+                            "field": field,
+                            "value": value,
+                        }
+                    )
+        records[competitor] = competitor_records
+    return records
+
+
 def _requested_market_entity_count(
     query: str,
     entity_kind: str,
@@ -1616,6 +1760,11 @@ def _format_market_entry_coverage_plan(plan: dict[str, Any]) -> str:
         "Incorporate every material, non-duplicate fact from the listed "
         "evidence; preserve source disagreements and qualifiers. Do not treat "
         "an unlisted field as absent until checking the full evidence context.",
+        "When comparable sources report different values, show the values "
+        "with their source IDs and context (entity, metric, period, segment, "
+        "unit, and methodology when available). Call the difference an "
+        "unresolved discrepancy only when those contexts match; do not "
+        "silently select, average, or merge values.",
     ]
     if plan["segments_requested"]:
         segments = plan["segments"]
@@ -1686,6 +1835,24 @@ def _format_market_entry_coverage_plan(plan: dict[str, Any]) -> str:
             )
             + "."
         )
+        profile_records = plan["competitor_profile_records"]
+        instructions.append(
+            "Retrieved competitor profile values (keep market segment and "
+            "funding stage distinct; cite the listed source ID): "
+            + "; ".join(
+                f"{competitor}: "
+                + (
+                    ", ".join(
+                        f"{record['field']}={record['value']} "
+                        f"[{record['evidence_id']}]"
+                        for record in profile_records.get(competitor, [])
+                    )
+                    or "no profile value found in retrieved evidence"
+                )
+                for competitor in competitors
+            )
+            + "."
+        )
         pricing_records = plan["competitor_pricing_records"]
         instructions.append(
             "Pricing records by competitor (use every distinct retrieved "
@@ -1752,6 +1919,19 @@ def _format_market_entry_coverage_plan(plan: dict[str, Any]) -> str:
             "beside the individual claim it supports; do not combine multiple "
             "fields into one sentence with shared citations."
         )
+        requested_dimensions = set(plan["requested_dimensions"])
+        if "market segment" in requested_dimensions:
+            instructions.append(
+                "Market segment is a distinct field from target-customer "
+                "segment and market position. Report each competitor's own "
+                "market-segment value or state that it is not reported."
+            )
+        if "funding stage" in requested_dimensions:
+            instructions.append(
+                "Funding stage is a distinct reported field. Report each "
+                "competitor's stage or state that it is not reported; do not "
+                "infer runway, revenue, or financial strength from it."
+            )
         expected = plan["expected_competitor_count"]
         if expected is not None and expected != len(competitors):
             instructions.append(
@@ -1946,19 +2126,19 @@ def _market_entry_coverage_gaps(
             ("weaknesses", r"\bweaknesses"),
             ("go-to-market", r"\bgo[- ]to[- ]market"),
         )
+        if "market segment" in plan["requested_dimensions"]:
+            required_fields += (("market segment", r"\bmarket segment\b"),)
+        if "funding stage" in plan["requested_dimensions"]:
+            required_fields += (("funding stage", r"\bfunding stage\b"),)
         for competitor in plan["competitors"]:
-            competitor_lines = _entity_answer_lines(answer, competitor)
+            competitor_lines = _competitor_answer_lines(answer, competitor)
             if not competitor_lines:
                 continue
             competitor_text = "\n".join(competitor_lines)
             missing_fields = [
                 label
                 for label, pattern in required_fields
-                if not _answer_field_values(competitor_text, pattern)
-                or not any(
-                    value.strip()
-                    for value in _answer_field_values(competitor_text, pattern)
-                )
+                if not _answer_field_present(competitor_text, pattern)
             ]
             if missing_fields:
                 gaps.append(
@@ -1978,6 +2158,55 @@ def _market_entry_coverage_gaps(
                     "fields on one line; separate fields so their evidence "
                     "citations can be validated independently."
                 )
+            requested_profile_fields = {
+                "market segment": ("market_segment", r"\bmarket segment\b"),
+                "funding stage": ("funding_stage", r"\bfunding stage\b"),
+            }
+            for label, (source_field, answer_pattern) in (
+                requested_profile_fields.items()
+            ):
+                if label not in plan["requested_dimensions"]:
+                    continue
+                profile_records = [
+                    record
+                    for record in plan["competitor_profile_records"].get(
+                        competitor, []
+                    )
+                    if record["field"] == source_field
+                ]
+                answer_values = _answer_field_values(
+                    competitor_text,
+                    answer_pattern,
+                )
+                if profile_records:
+                    missing_values = [
+                        record["value"]
+                        for record in profile_records
+                        if not any(
+                            _pricing_value_is_present(
+                                record["value"],
+                                answer_value,
+                                numeric=False,
+                            )
+                            for answer_value in answer_values
+                        )
+                    ]
+                    if missing_values:
+                        gaps.append(
+                            f"Competitor '{competitor}' omits retrieved "
+                            f"{label} value(s): "
+                            + ", ".join(missing_values)
+                            + "."
+                        )
+                elif not any(
+                    re.search(r"\bnot reported\b", value, re.I)
+                    for value in answer_values
+                ):
+                    gaps.append(
+                        f"Competitor '{competitor}' must state that {label} "
+                        "is not reported when no value appears in the "
+                        "retrieved evidence."
+                    )
             pricing_records = plan["competitor_pricing_records"].get(
                 competitor,
                 [],
@@ -2093,6 +2322,14 @@ def _answer_field_values(
     ]
 
 
+def _answer_field_present(text: str, label_pattern: str) -> bool:
+    """Recognize labeled values and compact prose without accepting empty labels."""
+    values = _answer_field_values(text, label_pattern)
+    if values:
+        return any(value.strip() for value in values)
+    return bool(re.search(label_pattern, text, re.I))
+
+
 def _pricing_value_is_present(
     source_value: str,
     answer_value: str,
@@ -2124,13 +2361,29 @@ def _normalized_numbers(value: str) -> set[Decimal]:
 
 def _unfinished_answer_gaps(answer: str) -> list[str]:
     answer_without_citations = _CITATION_PATTERN.sub("", answer).strip()
-    if not answer_without_citations or re.search(
-        r"(?:[:;,\-]|\b(?:and|or|because|including|such as|based on|"
+    if not answer_without_citations:
+        return ["The answer is empty after citation cleanup."]
+    dangling_ending = re.compile(
+        r"(?:[,;\-]|\b(?:and|or|because|including|such as|based on|"
         r"with|for|to|is|are|was|were|which|that))\s*$",
-        answer_without_citations,
         re.I,
-    ):
-        return ["The answer ends with an unfinished section or conclusion."]
+    )
+    unfinished_lines = []
+    for line in answer_without_citations.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("|"):
+            continue
+        if _ANSWER_HEADING_PATTERN.fullmatch(stripped):
+            continue
+        if dangling_ending.search(stripped):
+            unfinished_lines.append(stripped)
+    if unfinished_lines:
+        return [
+            "The answer contains an unfinished sentence or section: "
+            + unfinished_lines[-1][:160]
+        ]
+    if answer_without_citations.count("(") != answer_without_citations.count(")"):
+        return ["The answer contains an unclosed parenthetical section."]
     return []
 
 
@@ -2142,6 +2395,75 @@ def _entity_answer_lines(answer: str, entity: str) -> list[str]:
         if f" {normalized_entity} "
         in f" {_normalize_coverage_name(line)} "
     ]
+
+
+def _competitor_answer_lines(answer: str, competitor: str) -> list[str]:
+    """Return competitor-specific prose and markdown-table fields."""
+    lines = _entity_answer_lines(answer, competitor)
+    normalized_competitor = _normalize_coverage_name(competitor)
+    table_rows = [
+        [cell.strip().strip("`*") for cell in line.strip().strip("|").split("|")]
+        for line in answer.splitlines()
+        if "|" in line
+    ]
+    for row_index in range(1, len(table_rows)):
+        headers = table_rows[row_index - 1]
+        values = table_rows[row_index]
+        is_separator = all(
+            re.fullmatch(r":?-{3,}:?", cell.replace(" ", ""))
+            for cell in values
+        )
+        if is_separator:
+            continue
+        if all(
+            re.fullmatch(r":?-{3,}:?", cell.replace(" ", ""))
+            for cell in headers
+        ) and row_index >= 2:
+            headers = table_rows[row_index - 2]
+        if len(headers) != len(values):
+            continue
+        normalized_headers = [_normalize_coverage_name(value) for value in headers]
+        company_column = next(
+            (
+                index
+                for index, header in enumerate(normalized_headers)
+                if header in {"competitor", "company", "company name", "vendor"}
+            ),
+            None,
+        )
+        if company_column is not None:
+            if (
+                company_column < len(values)
+                and normalized_competitor
+                == _normalize_coverage_name(values[company_column])
+            ):
+                for header, value in zip(headers, values, strict=True):
+                    if _normalize_coverage_name(header) not in {
+                        "competitor",
+                        "company",
+                        "company name",
+                        "vendor",
+                    }:
+                        lines.append(f"{competitor} {header}: {value}")
+            continue
+        competitor_column = next(
+            (
+                index
+                for index, header in enumerate(normalized_headers)
+                if normalized_competitor == header
+            ),
+            None,
+        )
+        if competitor_column is not None:
+            for header, value in zip(headers, values, strict=True):
+                if _normalize_coverage_name(header) not in {
+                    "competitor",
+                    "company",
+                    "company name",
+                    "vendor",
+                }:
+                    lines.append(f"{competitor} {header}: {value}")
+    return list(dict.fromkeys(lines))
 
 
 def _normalize_coverage_name(value: str) -> str:

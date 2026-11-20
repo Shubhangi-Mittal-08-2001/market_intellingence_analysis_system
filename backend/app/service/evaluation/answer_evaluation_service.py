@@ -17,9 +17,17 @@ from app.schema.evaluation import (
 from app.schema.retrieval import RetrievedEvidence
 
 logger = logging.getLogger(__name__)
-_EVALUATOR_VERSION = "llm_judge_hybrid_v3"
+_EVALUATOR_VERSION = "llm_judge_hybrid_v4"
 _MAX_CONTEXT_CHARACTERS = 30_000
 _ANSWER_CITATION_PATTERN = re.compile(r"\[(S\d+)\]")
+_FACTUAL_CLAUSE_CUE = re.compile(
+    r"\b(?:is|are|was|were|has|have|had|shows?|reports?|states?|lists?|"
+    r"provides?|uses?|offers?|includes?|costs?|prices?|funded|launched|"
+    r"increased|decreased|grew|declined|ranked|targets?|claims?|features?|"
+    r"serves?|records?|announced|acquired|partners?)\b|"
+    r"\b\d+(?:[.,]\d+)?%?\b|[$€£]\s*\d",
+    re.I,
+)
 
 
 class _JudgeOutput(BaseModel):
@@ -101,6 +109,7 @@ def evaluate_final_answer(
             included_ids,
             set(_ANSWER_CITATION_PATTERN.findall(answer)),
         )
+        claims = _include_unjudged_factual_clauses(answer, claims)
         chunks, chunk_set_complete = _validate_chunk_judgments(
             judged.chunk_judgments,
             included_ids,
@@ -302,6 +311,51 @@ def _validate_claim_judgments(
             )
         )
     return validated
+
+
+def _include_unjudged_factual_clauses(
+    answer: str,
+    claims: list[ClaimSupportJudgment],
+) -> list[ClaimSupportJudgment]:
+    """Count factual answer clauses omitted by the LLM judge as unsupported."""
+    known_text = [
+        _normalized_claim_text(claim.claim)
+        for claim in claims
+        if claim.claim.strip()
+    ]
+    known_citations = [set(claim.answer_citation_ids) for claim in claims]
+    additions: list[ClaimSupportJudgment] = []
+    for raw_clause in re.split(r"(?<=[.!?])\s+|\n+|\s*;\s*", answer):
+        clause = raw_clause.strip(" \t-*#")
+        clause_citations = set(_ANSWER_CITATION_PATTERN.findall(clause))
+        claim_text = _ANSWER_CITATION_PATTERN.sub("", clause).strip()
+        tokens = set(_normalized_claim_text(claim_text).split())
+        if not tokens or not _FACTUAL_CLAUSE_CUE.search(claim_text):
+            continue
+        already_judged = any(
+            len(tokens.intersection(known.split())) / max(1, len(tokens)) >= 0.6
+            and (not clause_citations or clause_citations.intersection(citations))
+            for known, citations in zip(known_text, known_citations, strict=True)
+        )
+        if already_judged:
+            continue
+        additions.append(
+            ClaimSupportJudgment(
+                claim=claim_text,
+                evidence_ids=[],
+                answer_citation_ids=list(clause_citations),
+                supported=False,
+                reason=(
+                    "The evaluator did not return a support judgment for this "
+                    "factual answer clause."
+                ),
+            )
+        )
+    return [*claims, *additions]
+
+
+def _normalized_claim_text(value: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", value.casefold()))
 
 
 def _validate_chunk_judgments(

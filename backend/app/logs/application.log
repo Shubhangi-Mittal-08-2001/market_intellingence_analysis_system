@@ -36630,3 +36630,767 @@ QuantEdge (US), founded in 2012, is the market leader with a 12.4% share and is 
 2026-11-20 16:00:19 | INFO | app.observability.tracing | request_id=f2e3243f-c332-465c-b13b-f941ff57a0cd | HTTP request completed method=POST route=/query status_code=200 elapsed_ms=51595.2.
 2026-11-20 16:00:19 | DEBUG | urllib3.connectionpool | request_id=f2e3243f-c332-465c-b13b-f941ff57a0cd | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
 2026-11-20 16:00:19 | DEBUG | app.observability.tracing | request_id=f2e3243f-c332-465c-b13b-f941ff57a0cd | Flushed Langfuse observations.
+2026-11-20 16:06:38 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-20 16:06:38 | INFO | main | request_id=- | Application shutdown
+2026-11-20 16:06:50 | INFO | main | request_id=- | Application startup
+2026-11-20 16:07:02 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-20 16:07:02 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=gemini model=gemini-3.5-flash-lite
+2026-11-20 16:07:03 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-20 16:07:03 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x000001D0024E1550>
+2026-11-20 16:07:03 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x000001D001CA7890> server_hostname='generativelanguage.googleapis.com' timeout=60.0
+2026-11-20 16:07:03 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x000001D001C03890>
+2026-11-20 16:07:03 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'GET']>
+2026-11-20 16:07:03 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-20 16:07:03 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'GET']>
+2026-11-20 16:07:03 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-20 16:07:03 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'GET']>
+2026-11-20 16:07:03 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:37:04 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=450'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:07:03 | INFO | httpx | request_id=- | HTTP Request: GET https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite "HTTP/1.1 200 OK"
+2026-11-20 16:07:03 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'GET']>
+2026-11-20 16:07:03 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-20 16:07:03 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-20 16:07:03 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-20 16:07:03 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=5318.9.
+2026-11-20 16:07:04 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-20 16:07:04 | INFO | main | request_id=- | Application shutdown
+2026-11-20 16:07:15 | INFO | main | request_id=- | Application startup
+2026-11-20 16:07:28 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-20 16:07:28 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=gemini model=gemini-3.5-flash-lite
+2026-11-20 16:07:28 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-20 16:07:28 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x000001A2E5D51550>
+2026-11-20 16:07:28 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x000001A2E5517890> server_hostname='generativelanguage.googleapis.com' timeout=60.0
+2026-11-20 16:07:28 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x000001A2E546F890>
+2026-11-20 16:07:28 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'GET']>
+2026-11-20 16:07:28 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-20 16:07:28 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'GET']>
+2026-11-20 16:07:28 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-20 16:07:28 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'GET']>
+2026-11-20 16:07:28 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:37:30 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=126'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:07:28 | INFO | httpx | request_id=- | HTTP Request: GET https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite "HTTP/1.1 200 OK"
+2026-11-20 16:07:28 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'GET']>
+2026-11-20 16:07:28 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-20 16:07:28 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-20 16:07:28 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-20 16:07:28 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=4890.4.
+2026-11-20 16:07:29 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-20 16:07:29 | INFO | main | request_id=- | Application shutdown
+2026-11-20 16:07:40 | INFO | main | request_id=- | Application startup
+2026-11-20 16:07:53 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-20 16:07:54 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=gemini model=gemini-3.5-flash-lite
+2026-11-20 16:07:54 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-20 16:07:54 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000020A7AC51550>
+2026-11-20 16:07:54 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x0000020A7A417890> server_hostname='generativelanguage.googleapis.com' timeout=60.0
+2026-11-20 16:07:54 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000020A7A36F890>
+2026-11-20 16:07:54 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'GET']>
+2026-11-20 16:07:54 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-20 16:07:54 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'GET']>
+2026-11-20 16:07:54 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-20 16:07:54 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'GET']>
+2026-11-20 16:07:54 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:37:55 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=132'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:07:54 | INFO | httpx | request_id=- | HTTP Request: GET https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite "HTTP/1.1 200 OK"
+2026-11-20 16:07:54 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'GET']>
+2026-11-20 16:07:54 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-20 16:07:54 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-20 16:07:54 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-20 16:07:54 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=6540.9.
+2026-11-20 16:11:27 | INFO | app.observability.tracing | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | HTTP request started method=POST.
+2026-11-20 16:11:27 | INFO | app.routes.query | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | RAG request accepted session_id=00910180-2469-442b-83f2-3f8e5ac25130 top_k=8.
+2026-11-20 16:11:27 | DEBUG | app.routes.query | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | RAG query received query_length=186.
+2026-11-20 16:11:27 | INFO | app.service.retrieval.query_service | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | RAG processing started query_id=037b1789-d5b7-4dd5-91cb-79987ce4d865 session_id=00910180-2469-442b-83f2-3f8e5ac25130 top_k=8 query_deadline_seconds=140.0.
+2026-11-20 16:11:29 | INFO | app.service.query_management.repository | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Created query history record query_id=037b1789-d5b7-4dd5-91cb-79987ce4d865 session_id=00910180-2469-442b-83f2-3f8e5ac25130 table=market_query_logs.
+2026-11-20 16:11:29 | INFO | app.service.orchestration.query_orchestrator | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Starting query orchestration top_k=8.
+2026-11-20 16:11:29 | INFO | app.service.retrieval.retrieval_service | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Query planned type=hybrid methods=semantic,bm25,sql sql=True semantic=True keyword=True structured_target=market_data exact_match=False.
+2026-11-20 16:11:29 | DEBUG | app.service.retrieval.retrieval_service | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Query processing completed elapsed_ms=5.4.
+2026-11-20 16:11:29 | INFO | app.service.retrieval.retrieval_service | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Retrieval execution started methods=semantic,bm25,sql top_k=8 rrf=True.
+2026-11-20 16:11:29 | DEBUG | app.config.llm.provider_factory | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=137.8447156995535.
+2026-11-20 16:11:29 | INFO | app.config.llm.provider_factory | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Selected LlamaIndex LLM provider=gemini model=gemini-3.5-flash-lite
+2026-11-20 16:11:29 | DEBUG | httpcore.connection | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-20 16:11:29 | DEBUG | httpcore.connection | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000020A7C0AAAD0>
+2026-11-20 16:11:29 | DEBUG | httpcore.connection | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | start_tls.started ssl_context=<ssl.SSLContext object at 0x0000020A7C08AE90> server_hostname='generativelanguage.googleapis.com' timeout=60.0
+2026-11-20 16:11:29 | DEBUG | httpcore.connection | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000020A7C02E2C0>
+2026-11-20 16:11:29 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_headers.started request=<Request [b'GET']>
+2026-11-20 16:11:29 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_headers.complete
+2026-11-20 16:11:29 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_body.started request=<Request [b'GET']>
+2026-11-20 16:11:29 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_body.complete
+2026-11-20 16:11:29 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_headers.started request=<Request [b'GET']>
+2026-11-20 16:11:30 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:41:31 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=158'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:11:30 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_body.started request=<Request [b'GET']>
+2026-11-20 16:11:30 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_body.complete
+2026-11-20 16:11:30 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | response_closed.started
+2026-11-20 16:11:30 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | response_closed.complete
+2026-11-20 16:11:30 | DEBUG | asyncio | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Using proactor: IocpProactor
+2026-11-20 16:11:30 | DEBUG | app.service.retrieval.query_engines | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | LlamaIndex retriever started method=semantic query_length=186.
+2026-11-20 16:11:30 | DEBUG | app.service.retrieval.query_engines | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | LlamaIndex retriever started method=bm25 query_length=186.
+2026-11-20 16:11:30 | DEBUG | app.service.retrieval.query_engines | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | LlamaIndex retriever started method=sql query_length=186.
+2026-11-20 16:11:30 | DEBUG | openai._base_client | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Building HTTP request: method=POST retries_taken=0
+2026-11-20 16:11:30 | DEBUG | openai._base_client | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Sending HTTP Request: POST
+2026-11-20 16:11:30 | DEBUG | httpcore.connection | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=12.0 socket_options=None
+2026-11-20 16:11:30 | DEBUG | httpcore.connection | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000020A7C0E5CD0>
+2026-11-20 16:11:30 | DEBUG | httpcore.connection | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | start_tls.started ssl_context=<ssl.SSLContext object at 0x0000020A7A52AD50> server_hostname='shubhangichatassistant.openai.azure.com' timeout=12.0
+2026-11-20 16:11:31 | DEBUG | httpcore.connection | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000020A7CDCC4D0>
+2026-11-20 16:11:31 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_headers.started request=<Request [b'POST']>
+2026-11-20 16:11:31 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_headers.complete
+2026-11-20 16:11:31 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_body.started request=<Request [b'POST']>
+2026-11-20 16:11:31 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_body.complete
+2026-11-20 16:11:31 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-20 16:11:31 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'8346'), (b'Content-Type', b'application/json'), (b'Date', b'Fri, 20 Nov 2026 10:41:32 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'apim-request-id', b'32e244e4-5dcf-4bf9-997d-16e6e90d250d'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2'), (b'x-ratelimit-remaining-tokens', b'149953'), (b'x-ratelimit-limit-tokens', b'150000'), (b'azureml-model-session', b'd20261112031331-76d6dda0'), (b'x-ms-served-model', b'text-embedding-3-small-1'), (b'x-request-id', b'f8ed1f5a-6a37-4109-beea-617322d7018b'), (b'x-http2-stream-id', b'287'), (b'x-ms-deployment-name', b'text-embedding-3-small')])
+2026-11-20 16:11:31 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_body.started request=<Request [b'POST']>
+2026-11-20 16:11:31 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_body.complete
+2026-11-20 16:11:31 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | response_closed.started
+2026-11-20 16:11:31 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | response_closed.complete
+2026-11-20 16:11:31 | DEBUG | openai._base_client | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | HTTP Response: POST 200
+2026-11-20 16:11:31 | DEBUG | openai._base_client | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | request_id: f8ed1f5a-6a37-4109-beea-617322d7018b
+2026-11-20 16:11:31 | DEBUG | bm25s | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Building index from IDs objects
+2026-11-20 16:11:31 | INFO | app.service.retrieval.query_engines | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | LlamaIndex retriever completed method=bm25 result_count=16 elapsed_ms=1482.7.
+2026-11-20 16:11:32 | DEBUG | urllib3.connectionpool | request_id=- | Starting new HTTPS connection (1): cloud.langfuse.com:443
+2026-11-20 16:11:33 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-20 16:11:35 | INFO | app.service.retrieval.market_sql_retriever | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Market SQL used bounded raw rows for comparative coverage evidence_count=16.
+2026-11-20 16:11:35 | INFO | app.service.retrieval.query_engines | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | LlamaIndex retriever completed method=sql result_count=16 elapsed_ms=4586.6.
+2026-11-20 16:11:37 | DEBUG | llama_index.core.indices.utils | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | > Top 16 nodes:
+> [Node 014f8fc5-852d-4ccb-933c-a5d84cc3857d] [Similarity score:                 0.712631] **Competitor Product Strategy Overview** > **1. Overview**
+
+This document profiles the product st...
+> [Node f7cd38fb-88aa-4056-b2a2-92f3d5c22160] [Similarity score:                 0.612736] Table Summary:
+Follow three recommended practices—quarterly mapping of competitor positioning aga...
+> [Node 6a6c4e93-ffaf-411f-9c80-13395de52371] [Similarity score:                 0.56518] **Competitor Product Strategy Overview**
+
+Doc Ref: MCIS-DOC-002 | v1.0 | 2025
+
+Market & Competiti...
+> [Node 763eee27-f68c-4973-ad49-779e1d0a1070] [Similarity score:                 0.560799] **Competitor Product Strategy Overview** | MCIS-DOC-002 | v1.0 | 2025
+
+* Key Differentiators: No-...
+> [Node c41f1b78-687b-4e7e-91b5-cb5fef00c9ea] [Similarity score:                 0.543825] **Competitor Product Strategy Overview** | MCIS-DOC-002 | v1.0 | 2025
+> [Node bdb03c96-d938-496f-b571-30a9032fefec] [Similarity score:                 0.527132] **5. Strategic Product Roadmap Signals** > **Product Strategy Evolution Flow**
+
+```mermaid
+graph ...
+> [Node 24642c62-d8b8-4015-81bc-d3172dad4234] [Similarity score:                 0.510052] **Industry Market Landscape Report** > **4. Major Competitors & Emerging Players**
+
+The competiti...
+> [Node 66884f8a-da3a-40d1-a3f8-278851dde3f3] [Similarity score:                 0.479036] Table Summary:
+Adopt three recommended practices—quarterly monitoring of emerging APAC and EU ent...
+> [Node b47cf272-32a0-472a-bc9d-d0eb33e22321] [Similarity score:                 0.477786] **Competitor Product Strategy Overview** > **3. Product Positioning Strategies** > **3.1 DataNova...
+> [Node 6b88a925-9eb4-4f9b-98b5-4e49b7448fd4] [Similarity score:                 0.477598] **Competitor Product Strategy Overview** > **3. Product Positioning Strategies** > **3.3 MetricSp...
+> [Node 51ed16fb-1121-4c17-ac99-bb008f484ce4] [Similarity score:                 0.472951] **Competitor Product Strategy Overview** > **3. Product Positioning Strategies** > **3.2 InsightG...
+> [Node c2f2108c-2d26-4a13-944c-38f3428720ac] [Similarity score:                 0.457976] Table Summary:
+DataNova: Moderate AI and Ease of Use, Very High Enterprise Grade and Ecosystem In...
+> [Node ab3093c8-d71f-4459-9786-2bfe57bbbee1] [Similarity score:                 0.45008] **3.4 QuantEdge — QuantVision**
+
+QuantEdge leads on predictive analytics and AI-driven forecastin...
+> [Node 4cf977d6-194a-46e2-9320-e7165fd9aaa9] [Similarity score:                 0.42912] **5. Strategic Product Roadmap Signals**
+
+**■ Intelligence Signal: InsightGrid's Q1 2025 roadmap ...
+> [Node bfb31e16-a2cf-4dc6-99e5-28ff15422d48] [Similarity score:                 0.408076] Table Summary:
+Four active companies—DataNova Analytics (2019) with NovalInsights (Analytics Plat...
+> [Node 5301c901-506f-4d3f-9f98-d86a81f4c0fb] [Similarity score:                 0.403031] Table Summary:
+QuantEdge (US), founded in 2012, is the market leader with a 12.4% share and is pu...
+2026-11-20 16:11:37 | INFO | app.service.retrieval.query_engines | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | LlamaIndex retriever completed method=semantic result_count=16 elapsed_ms=6600.0.
+2026-11-20 16:11:37 | INFO | app.service.retrieval.retrieval_service | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | QueryFusionRetriever RRF completed method_counts=semantic:16,bm25:16,sql:16 fused_count=35.
+2026-11-20 16:11:37 | INFO | app.service.retrieval.retrieval_service | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | LlamaIndex retrieval completed methods=semantic,bm25,sql result_count=35 elapsed_ms=7202.7.
+2026-11-20 16:11:37 | INFO | app.service.orchestration.query_orchestrator | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Query delegation selected pattern=hierarchical agents=['competitor_intelligence'] capabilities=[].
+2026-11-20 16:11:37 | INFO | app.service.agents.competitor_intelligence_agent | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Starting competitor intelligence workflow.
+2026-11-20 16:11:37 | INFO | app.service.agents.specialist_workflow | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Specialist plan agent=competitor_intelligence attempt=1 shared_evidence_count=35 prior_finding_count=0 targeted_retrieval=False probable_reason=no evidence-searchable gap identified evidence_gap_count=0.
+2026-11-20 16:11:37 | DEBUG | app.service.agents.specialist_workflow | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Specialist target query agent=competitor_intelligence attempt=1 query='Compare the four competitors based on their market positioning, key product features, pricing, target customers, and go-to-market strategies. Identify their key strengths and weaknesses.\nSpecialist objective: Analyze the competitor-specific evidence relevant to the user query, including products, features, funding, customer segments, roadmaps, and GTM only when present. Support any recommendation with cited source evidence.'.
+2026-11-20 16:11:37 | INFO | app.service.agents.specialist_workflow | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Specialist action agent=competitor_intelligence attempt=1 targeted_retrieval=False probable_reason=refinement gaps are not searchable by retrieval starting_evidence_count=35.
+2026-11-20 16:11:37 | INFO | app.service.agents.specialist_workflow | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Specialist analysis prompt prepared agent=competitor_intelligence evidence_count=35 prompt_characters=45333.
+2026-11-20 16:11:37 | DEBUG | app.config.llm.provider_factory | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=130.61618069931865.
+2026-11-20 16:11:37 | DEBUG | asyncio | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Using proactor: IocpProactor
+2026-11-20 16:11:37 | INFO | google_genai.chats | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | AFC is enabled with max remote calls: 10.
+2026-11-20 16:11:37 | DEBUG | httpcore.connection | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | close.started
+2026-11-20 16:11:37 | DEBUG | httpcore.connection | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | close.complete
+2026-11-20 16:11:37 | DEBUG | httpcore.connection | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-20 16:11:37 | DEBUG | httpcore.connection | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000020A7C0AEE00>
+2026-11-20 16:11:37 | DEBUG | httpcore.connection | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | start_tls.started ssl_context=<ssl.SSLContext object at 0x0000020A7C08AE90> server_hostname='generativelanguage.googleapis.com' timeout=60.0
+2026-11-20 16:11:37 | DEBUG | httpcore.connection | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000020A7C0AC9E0>
+2026-11-20 16:11:37 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_headers.started request=<Request [b'POST']>
+2026-11-20 16:11:37 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_headers.complete
+2026-11-20 16:11:37 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_body.started request=<Request [b'POST']>
+2026-11-20 16:11:37 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_body.complete
+2026-11-20 16:11:37 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-20 16:11:38 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-20 16:11:42 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'X-Gemini-Service-Tier', b'standard'), (b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:41:43 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=4924'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:11:42 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_body.started request=<Request [b'POST']>
+2026-11-20 16:11:42 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_body.complete
+2026-11-20 16:11:42 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | response_closed.started
+2026-11-20 16:11:42 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | response_closed.complete
+2026-11-20 16:11:42 | INFO | app.service.agents.specialist_workflow | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Specialist quality check agent=competitor_intelligence passed=False attempt=1 checks={'relevance': True, 'completeness': True, 'evidence_sufficiency': True, 'source_traceability': False, 'output_quality': True} evidence_gap_count=2 retrieval_retry=False unavailable_gap_count=0.
+2026-11-20 16:11:42 | DEBUG | app.service.agents.specialist_workflow | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Specialist quality gaps agent=competitor_intelligence attempt=1 gaps=['The finding cited evidence IDs not present in its context.', 'No traceable source references support the finding.'].
+2026-11-20 16:11:42 | INFO | app.service.agents.specialist_workflow | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Specialist finalized agent=competitor_intelligence status=partial attempts=1 quality_status=failed evidence_gap_count=2 source_reference_count=0.
+2026-11-20 16:11:42 | INFO | app.service.agents.competitor_intelligence_agent | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Competitor intelligence workflow completed status=partial.
+2026-11-20 16:11:42 | DEBUG | app.service.retrieval.answer_service | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Answer synthesis started evidence_count=35 query_length=6700 prompt_evidence_characters=38529 remaining_query_seconds=125.33425049949437.
+2026-11-20 16:11:42 | DEBUG | app.config.llm.provider_factory | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=125.33249709941447.
+2026-11-20 16:11:42 | DEBUG | asyncio | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Using proactor: IocpProactor
+2026-11-20 16:11:42 | INFO | google_genai.chats | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | AFC is enabled with max remote calls: 10.
+2026-11-20 16:11:42 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_headers.started request=<Request [b'POST']>
+2026-11-20 16:11:42 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_headers.complete
+2026-11-20 16:11:42 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_body.started request=<Request [b'POST']>
+2026-11-20 16:11:42 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_body.complete
+2026-11-20 16:11:42 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-20 16:11:53 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'X-Gemini-Service-Tier', b'standard'), (b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:41:54 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=10580'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:11:53 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_body.started request=<Request [b'POST']>
+2026-11-20 16:11:53 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_body.complete
+2026-11-20 16:11:53 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | response_closed.started
+2026-11-20 16:11:53 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | response_closed.complete
+2026-11-20 16:11:53 | DEBUG | asyncio | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Using proactor: IocpProactor
+2026-11-20 16:11:53 | INFO | google_genai.chats | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | AFC is enabled with max remote calls: 10.
+2026-11-20 16:11:53 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_headers.started request=<Request [b'POST']>
+2026-11-20 16:11:53 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_headers.complete
+2026-11-20 16:11:53 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_body.started request=<Request [b'POST']>
+2026-11-20 16:11:53 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_body.complete
+2026-11-20 16:11:53 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-20 16:11:56 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'X-Gemini-Service-Tier', b'standard'), (b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:41:57 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=3678'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:11:56 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_body.started request=<Request [b'POST']>
+2026-11-20 16:11:56 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_body.complete
+2026-11-20 16:11:56 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | response_closed.started
+2026-11-20 16:11:56 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | response_closed.complete
+2026-11-20 16:11:56 | INFO | app.service.retrieval.answer_service | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Coverage repair was not accepted; preserving the original answer remaining_gap_count=20 repair_gap_count=20 invalid_citation_count=0.
+2026-11-20 16:11:56 | DEBUG | app.config.llm.provider_factory | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=110.69267439935356.
+2026-11-20 16:11:56 | DEBUG | asyncio | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Using proactor: IocpProactor
+2026-11-20 16:11:56 | INFO | google_genai.chats | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | AFC is enabled with max remote calls: 10.
+2026-11-20 16:11:56 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_headers.started request=<Request [b'POST']>
+2026-11-20 16:11:56 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_headers.complete
+2026-11-20 16:11:56 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_body.started request=<Request [b'POST']>
+2026-11-20 16:11:56 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_body.complete
+2026-11-20 16:11:56 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-20 16:11:58 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-20 16:12:02 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'X-Gemini-Service-Tier', b'standard'), (b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:42:03 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=5752'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:12:02 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_body.started request=<Request [b'POST']>
+2026-11-20 16:12:02 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_body.complete
+2026-11-20 16:12:02 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | response_closed.started
+2026-11-20 16:12:02 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | response_closed.complete
+2026-11-20 16:12:02 | INFO | app.service.retrieval.answer_service | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Answer synthesized evidence_count=35 cited_source_count=23 evidence_sufficient=False answer_length=7853 elapsed_ms=20767.5.
+2026-11-20 16:12:02 | INFO | app.service.orchestration.query_orchestrator | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Query orchestration completed pattern=hierarchical agent_count=1.
+2026-11-20 16:12:02 | DEBUG | app.config.llm.provider_factory | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=104.75940389931202.
+2026-11-20 16:12:02 | DEBUG | asyncio | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Using proactor: IocpProactor
+2026-11-20 16:12:02 | INFO | google_genai.chats | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | AFC is enabled with max remote calls: 10.
+2026-11-20 16:12:02 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_headers.started request=<Request [b'POST']>
+2026-11-20 16:12:02 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_headers.complete
+2026-11-20 16:12:02 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_body.started request=<Request [b'POST']>
+2026-11-20 16:12:02 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | send_request_body.complete
+2026-11-20 16:12:02 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-20 16:12:03 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-20 16:12:14 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'X-Gemini-Service-Tier', b'standard'), (b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:42:16 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=11933'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:12:14 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_body.started request=<Request [b'POST']>
+2026-11-20 16:12:14 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | receive_response_body.complete
+2026-11-20 16:12:14 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | response_closed.started
+2026-11-20 16:12:14 | DEBUG | httpcore.http11 | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | response_closed.complete
+2026-11-20 16:12:14 | INFO | app.service.evaluation.answer_evaluation_service | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Final answer evaluated faithfulness=1.0 relevance=1.000 context_precision=0.6857142857142857 judge_confidence=0.950 factual_claims=48 judged_chunks=35 evidence_count=35 context_complete=True.
+2026-11-20 16:12:15 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='cloud.langfuse.com' port=443 local_address=None timeout=5 socket_options=None
+2026-11-20 16:12:15 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000020A7C0E0A50>
+2026-11-20 16:12:15 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x0000020A7AC4E350> server_hostname='cloud.langfuse.com' timeout=5
+2026-11-20 16:12:15 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000020A7C0E0550>
+2026-11-20 16:12:15 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'POST']>
+2026-11-20 16:12:15 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-20 16:12:15 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'POST']>
+2026-11-20 16:12:15 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-20 16:12:15 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'POST']>
+2026-11-20 16:12:15 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 202, b'Accepted', [(b'Date', b'Fri, 20 Nov 2026 10:42:16 GMT'), (b'Content-Type', b'application/json; charset=utf-8'), (b'Content-Length', b'22'), (b'Connection', b'keep-alive'), (b'X-Robots-Tag', b'noindex'), (b'X-Content-Type-Options', b'nosniff'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Document-Policy', b'js-profiling'), (b'Permissions-Policy', b'autoplay=*, fullscreen=*, microphone=*'), (b'x-frame-options', b'SAMEORIGIN'), (b'Vary', b'Origin, Accept-Encoding'), (b'ETag', b'"95thb8hqb3m"')])
+2026-11-20 16:12:15 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'POST']>
+2026-11-20 16:12:15 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-20 16:12:15 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-20 16:12:15 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-20 16:12:15 | INFO | app.service.evaluation.answer_evaluation_service | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Flushed final answer evaluation to Langfuse trace=ffd6294697a48518001faed29f1f240c score_count=4.
+2026-11-20 16:12:17 | INFO | app.service.query_management.repository | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Persisted query execution context query_id=037b1789-d5b7-4dd5-91cb-79987ce4d865 session_id=00910180-2469-442b-83f2-3f8e5ac25130 table=market_query_execution_details retrieved_evidence_count=35 specialist_evidence_count=0 agent_count=1.
+2026-11-20 16:12:17 | INFO | app.service.query_management.repository | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Updated query history record query_id=037b1789-d5b7-4dd5-91cb-79987ce4d865 session_id=00910180-2469-442b-83f2-3f8e5ac25130 table=market_query_logs.
+2026-11-20 16:12:17 | INFO | app.service.retrieval.query_service | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | RAG request completed query_id=037b1789-d5b7-4dd5-91cb-79987ce4d865 session_id=00910180-2469-442b-83f2-3f8e5ac25130 retrieved_evidence_count=35 cited_evidence_count=23 source_reference_count=27 evidence_sufficient=False elapsed_ms=50280.9.
+2026-11-20 16:12:17 | INFO | app.observability.tracing | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | HTTP request completed method=POST route=/query status_code=200 elapsed_ms=50933.6.
+2026-11-20 16:12:18 | DEBUG | urllib3.connectionpool | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-20 16:12:18 | DEBUG | app.observability.tracing | request_id=996d0401-b06b-4568-9a2a-8a245b9c8a30 | Flushed Langfuse observations.
+2026-11-20 16:15:51 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-20 16:15:51 | INFO | main | request_id=- | Application shutdown
+2026-11-20 16:16:05 | INFO | main | request_id=- | Application startup
+2026-11-20 16:16:18 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-20 16:16:19 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=gemini model=gemini-3.5-flash-lite
+2026-11-20 16:16:19 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-20 16:16:19 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x000001E9F8F39550>
+2026-11-20 16:16:19 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x000001E9F87440F0> server_hostname='generativelanguage.googleapis.com' timeout=60.0
+2026-11-20 16:16:19 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x000001E9F86539D0>
+2026-11-20 16:16:19 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'GET']>
+2026-11-20 16:16:19 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-20 16:16:19 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'GET']>
+2026-11-20 16:16:19 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-20 16:16:19 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'GET']>
+2026-11-20 16:16:19 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:46:20 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=116'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:16:19 | INFO | httpx | request_id=- | HTTP Request: GET https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite "HTTP/1.1 200 OK"
+2026-11-20 16:16:19 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'GET']>
+2026-11-20 16:16:19 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-20 16:16:19 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-20 16:16:19 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-20 16:16:19 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=6100.6.
+2026-11-20 16:16:20 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-20 16:16:20 | INFO | main | request_id=- | Application shutdown
+2026-11-20 16:16:33 | INFO | main | request_id=- | Application startup
+2026-11-20 16:16:44 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-20 16:16:45 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=gemini model=gemini-3.5-flash-lite
+2026-11-20 16:16:45 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-20 16:16:45 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000235DA901550>
+2026-11-20 16:16:45 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x00000235DA07B9D0> server_hostname='generativelanguage.googleapis.com' timeout=60.0
+2026-11-20 16:16:45 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000235DA01F9D0>
+2026-11-20 16:16:45 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'GET']>
+2026-11-20 16:16:45 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-20 16:16:45 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'GET']>
+2026-11-20 16:16:45 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-20 16:16:45 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'GET']>
+2026-11-20 16:16:45 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:46:47 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=136'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:16:45 | INFO | httpx | request_id=- | HTTP Request: GET https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite "HTTP/1.1 200 OK"
+2026-11-20 16:16:45 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'GET']>
+2026-11-20 16:16:45 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-20 16:16:45 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-20 16:16:45 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-20 16:16:46 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=5594.5.
+2026-11-20 16:16:46 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-20 16:16:46 | INFO | main | request_id=- | Application shutdown
+2026-11-20 16:17:01 | INFO | main | request_id=- | Application startup
+2026-11-20 16:17:13 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-20 16:17:13 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=gemini model=gemini-3.5-flash-lite
+2026-11-20 16:17:14 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-20 16:17:14 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x000001D3B2281550>
+2026-11-20 16:17:14 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x000001D3B19FB9D0> server_hostname='generativelanguage.googleapis.com' timeout=60.0
+2026-11-20 16:17:14 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x000001D3B199F9D0>
+2026-11-20 16:17:14 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'GET']>
+2026-11-20 16:17:14 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-20 16:17:14 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'GET']>
+2026-11-20 16:17:14 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-20 16:17:14 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'GET']>
+2026-11-20 16:17:14 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:47:15 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=474'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:17:14 | INFO | httpx | request_id=- | HTTP Request: GET https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite "HTTP/1.1 200 OK"
+2026-11-20 16:17:14 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'GET']>
+2026-11-20 16:17:14 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-20 16:17:14 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-20 16:17:14 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-20 16:17:14 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=6776.5.
+2026-11-20 16:17:26 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-20 16:17:26 | INFO | main | request_id=- | Application shutdown
+2026-11-20 16:17:39 | INFO | main | request_id=- | Application startup
+2026-11-20 16:17:56 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-20 16:17:57 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=gemini model=gemini-3.5-flash-lite
+2026-11-20 16:17:57 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-20 16:17:57 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000120B9BA1550>
+2026-11-20 16:17:57 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x00000120B9317A70> server_hostname='generativelanguage.googleapis.com' timeout=60.0
+2026-11-20 16:17:57 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000120B92BB9D0>
+2026-11-20 16:17:57 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'GET']>
+2026-11-20 16:17:57 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-20 16:17:57 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'GET']>
+2026-11-20 16:17:57 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-20 16:17:57 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'GET']>
+2026-11-20 16:17:57 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:47:59 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=254'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:17:57 | INFO | httpx | request_id=- | HTTP Request: GET https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite "HTTP/1.1 200 OK"
+2026-11-20 16:17:57 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'GET']>
+2026-11-20 16:17:57 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-20 16:17:57 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-20 16:17:57 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-20 16:17:58 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=11743.3.
+2026-11-20 16:17:59 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-20 16:17:59 | INFO | main | request_id=- | Application shutdown
+2026-11-20 16:18:12 | INFO | main | request_id=- | Application startup
+2026-11-20 16:18:25 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-20 16:18:26 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=gemini model=gemini-3.5-flash-lite
+2026-11-20 16:18:26 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-20 16:18:26 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x000002043BD31400>
+2026-11-20 16:18:26 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x000002043B4A7A70> server_hostname='generativelanguage.googleapis.com' timeout=60.0
+2026-11-20 16:18:26 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x000002043B447B10>
+2026-11-20 16:18:26 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'GET']>
+2026-11-20 16:18:26 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-20 16:18:26 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'GET']>
+2026-11-20 16:18:26 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-20 16:18:26 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'GET']>
+2026-11-20 16:18:26 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:48:27 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=143'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:18:26 | INFO | httpx | request_id=- | HTTP Request: GET https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite "HTTP/1.1 200 OK"
+2026-11-20 16:18:26 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'GET']>
+2026-11-20 16:18:26 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-20 16:18:26 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-20 16:18:26 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-20 16:18:26 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=6245.1.
+2026-11-20 16:18:27 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-20 16:18:27 | INFO | main | request_id=- | Application shutdown
+2026-11-20 16:18:41 | INFO | main | request_id=- | Application startup
+2026-11-20 16:18:51 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-20 16:18:52 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=gemini model=gemini-3.5-flash-lite
+2026-11-20 16:18:52 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-20 16:18:52 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x000002588BFD5400>
+2026-11-20 16:18:52 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x000002588B753B10> server_hostname='generativelanguage.googleapis.com' timeout=60.0
+2026-11-20 16:18:52 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x000002588B6F3C50>
+2026-11-20 16:18:52 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'GET']>
+2026-11-20 16:18:52 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-20 16:18:52 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'GET']>
+2026-11-20 16:18:52 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-20 16:18:52 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'GET']>
+2026-11-20 16:18:53 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:48:54 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=122'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:18:53 | INFO | httpx | request_id=- | HTTP Request: GET https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite "HTTP/1.1 200 OK"
+2026-11-20 16:18:53 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'GET']>
+2026-11-20 16:18:53 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-20 16:18:53 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-20 16:18:53 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-20 16:18:53 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=5682.0.
+2026-11-20 16:18:53 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-20 16:18:53 | INFO | main | request_id=- | Application shutdown
+2026-11-20 16:19:07 | INFO | main | request_id=- | Application startup
+2026-11-20 16:19:18 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-20 16:19:19 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=gemini model=gemini-3.5-flash-lite
+2026-11-20 16:19:19 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-20 16:19:19 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x000001E869265400>
+2026-11-20 16:19:19 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x000001E8689E3BB0> server_hostname='generativelanguage.googleapis.com' timeout=60.0
+2026-11-20 16:19:19 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x000001E868983C50>
+2026-11-20 16:19:19 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'GET']>
+2026-11-20 16:19:19 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-20 16:19:19 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'GET']>
+2026-11-20 16:19:19 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-20 16:19:19 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'GET']>
+2026-11-20 16:19:19 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:49:20 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=130'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:19:19 | INFO | httpx | request_id=- | HTTP Request: GET https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite "HTTP/1.1 200 OK"
+2026-11-20 16:19:19 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'GET']>
+2026-11-20 16:19:19 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-20 16:19:19 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-20 16:19:19 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-20 16:19:19 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=4962.0.
+2026-11-20 16:19:23 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-20 16:19:23 | INFO | main | request_id=- | Application shutdown
+2026-11-20 16:19:36 | INFO | main | request_id=- | Application startup
+2026-11-20 16:19:47 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-20 16:19:48 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=gemini model=gemini-3.5-flash-lite
+2026-11-20 16:19:48 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-20 16:19:48 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x000001B1C7AD5400>
+2026-11-20 16:19:48 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x000001B1C7253BB0> server_hostname='generativelanguage.googleapis.com' timeout=60.0
+2026-11-20 16:19:48 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x000001B1C71E7D90>
+2026-11-20 16:19:48 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'GET']>
+2026-11-20 16:19:48 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-20 16:19:48 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'GET']>
+2026-11-20 16:19:48 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-20 16:19:48 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'GET']>
+2026-11-20 16:19:48 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:49:49 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=131'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:19:48 | INFO | httpx | request_id=- | HTTP Request: GET https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite "HTTP/1.1 200 OK"
+2026-11-20 16:19:48 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'GET']>
+2026-11-20 16:19:48 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-20 16:19:48 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-20 16:19:48 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-20 16:19:48 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=5593.7.
+2026-11-20 16:19:49 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-20 16:19:49 | INFO | main | request_id=- | Application shutdown
+2026-11-20 16:20:02 | INFO | main | request_id=- | Application startup
+2026-11-20 16:20:15 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-20 16:20:15 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=gemini model=gemini-3.5-flash-lite
+2026-11-20 16:20:15 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-20 16:20:15 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000020C3B425400>
+2026-11-20 16:20:15 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x0000020C3ABA3B10> server_hostname='generativelanguage.googleapis.com' timeout=60.0
+2026-11-20 16:20:15 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000020C3AB37D90>
+2026-11-20 16:20:15 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'GET']>
+2026-11-20 16:20:15 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-20 16:20:15 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'GET']>
+2026-11-20 16:20:15 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-20 16:20:15 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'GET']>
+2026-11-20 16:20:16 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:50:17 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=156'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:20:16 | INFO | httpx | request_id=- | HTTP Request: GET https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite "HTTP/1.1 200 OK"
+2026-11-20 16:20:16 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'GET']>
+2026-11-20 16:20:16 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-20 16:20:16 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-20 16:20:16 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-20 16:20:16 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=6309.9.
+2026-11-20 16:20:26 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-20 16:20:26 | INFO | main | request_id=- | Application shutdown
+2026-11-20 16:20:40 | INFO | main | request_id=- | Application startup
+2026-11-20 16:20:51 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-20 16:20:51 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=gemini model=gemini-3.5-flash-lite
+2026-11-20 16:20:52 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-20 16:20:52 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000212D10A5400>
+2026-11-20 16:20:52 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x00000212D0823BB0> server_hostname='generativelanguage.googleapis.com' timeout=60.0
+2026-11-20 16:20:52 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000212D07B7D90>
+2026-11-20 16:20:52 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'GET']>
+2026-11-20 16:20:52 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-20 16:20:52 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'GET']>
+2026-11-20 16:20:52 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-20 16:20:52 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'GET']>
+2026-11-20 16:20:52 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:50:53 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=134'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:20:52 | INFO | httpx | request_id=- | HTTP Request: GET https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite "HTTP/1.1 200 OK"
+2026-11-20 16:20:52 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'GET']>
+2026-11-20 16:20:52 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-20 16:20:52 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-20 16:20:52 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-20 16:20:52 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=5117.3.
+2026-11-20 16:20:53 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-20 16:20:53 | INFO | main | request_id=- | Application shutdown
+2026-11-20 16:21:06 | INFO | main | request_id=- | Application startup
+2026-11-20 16:21:18 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-20 16:21:18 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=gemini model=gemini-3.5-flash-lite
+2026-11-20 16:21:19 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-20 16:21:19 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x000001AC107CD550>
+2026-11-20 16:21:19 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x000001AC0FF97890> server_hostname='generativelanguage.googleapis.com' timeout=60.0
+2026-11-20 16:21:19 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x000001AC0FED3D90>
+2026-11-20 16:21:19 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'GET']>
+2026-11-20 16:21:19 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-20 16:21:19 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'GET']>
+2026-11-20 16:21:19 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-20 16:21:19 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'GET']>
+2026-11-20 16:21:19 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:51:20 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=135'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:21:19 | INFO | httpx | request_id=- | HTTP Request: GET https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite "HTTP/1.1 200 OK"
+2026-11-20 16:21:19 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'GET']>
+2026-11-20 16:21:19 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-20 16:21:19 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-20 16:21:19 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-20 16:21:19 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=5831.2.
+2026-11-20 16:21:28 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-20 16:21:28 | INFO | main | request_id=- | Application shutdown
+2026-11-20 16:21:41 | INFO | main | request_id=- | Application startup
+2026-11-20 16:21:54 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-20 16:21:54 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=gemini model=gemini-3.5-flash-lite
+2026-11-20 16:21:54 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-20 16:21:54 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x000002440F5E5400>
+2026-11-20 16:21:54 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x000002440ED63CF0> server_hostname='generativelanguage.googleapis.com' timeout=60.0
+2026-11-20 16:21:54 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x000002440ECF3ED0>
+2026-11-20 16:21:54 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'GET']>
+2026-11-20 16:21:54 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-20 16:21:54 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'GET']>
+2026-11-20 16:21:54 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-20 16:21:54 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'GET']>
+2026-11-20 16:21:54 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:51:56 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=121'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:21:54 | INFO | httpx | request_id=- | HTTP Request: GET https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite "HTTP/1.1 200 OK"
+2026-11-20 16:21:54 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'GET']>
+2026-11-20 16:21:54 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-20 16:21:54 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-20 16:21:54 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-20 16:21:55 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=6010.2.
+2026-11-20 16:21:55 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-20 16:21:55 | INFO | main | request_id=- | Application shutdown
+2026-11-20 16:22:09 | INFO | main | request_id=- | Application startup
+2026-11-20 16:22:21 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-20 16:22:21 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=gemini model=gemini-3.5-flash-lite
+2026-11-20 16:22:21 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-20 16:22:21 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000029326865400>
+2026-11-20 16:22:21 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x0000029325FE7ED0> server_hostname='generativelanguage.googleapis.com' timeout=60.0
+2026-11-20 16:22:21 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000029326868050>
+2026-11-20 16:22:21 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'GET']>
+2026-11-20 16:22:21 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-20 16:22:21 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'GET']>
+2026-11-20 16:22:21 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-20 16:22:21 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'GET']>
+2026-11-20 16:22:22 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:52:23 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=131'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:22:22 | INFO | httpx | request_id=- | HTTP Request: GET https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite "HTTP/1.1 200 OK"
+2026-11-20 16:22:22 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'GET']>
+2026-11-20 16:22:22 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-20 16:22:22 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-20 16:22:22 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-20 16:22:22 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=5101.5.
+2026-11-20 16:22:22 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-20 16:22:22 | INFO | main | request_id=- | Application shutdown
+2026-11-20 16:22:37 | INFO | main | request_id=- | Application startup
+2026-11-20 16:22:49 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-20 16:22:49 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=gemini model=gemini-3.5-flash-lite
+2026-11-20 16:22:49 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-20 16:22:49 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000253BDE61550>
+2026-11-20 16:22:49 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x00000253BD5D79D0> server_hostname='generativelanguage.googleapis.com' timeout=60.0
+2026-11-20 16:22:49 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000253BDE64050>
+2026-11-20 16:22:49 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'GET']>
+2026-11-20 16:22:49 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-20 16:22:49 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'GET']>
+2026-11-20 16:22:49 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-20 16:22:49 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'GET']>
+2026-11-20 16:22:50 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:52:51 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=441'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:22:50 | INFO | httpx | request_id=- | HTTP Request: GET https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite "HTTP/1.1 200 OK"
+2026-11-20 16:22:50 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'GET']>
+2026-11-20 16:22:50 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-20 16:22:50 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-20 16:22:50 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-20 16:22:50 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=6144.5.
+2026-11-20 16:23:22 | INFO | app.observability.tracing | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | HTTP request started method=POST.
+2026-11-20 16:23:23 | INFO | app.routes.query | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | RAG request accepted session_id=00910180-2469-442b-83f2-3f8e5ac25130 top_k=8.
+2026-11-20 16:23:23 | DEBUG | app.routes.query | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | RAG query received query_length=186.
+2026-11-20 16:23:23 | INFO | app.service.retrieval.query_service | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | RAG processing started query_id=158a85c4-0ed1-4acb-95ee-2e5f37f17547 session_id=00910180-2469-442b-83f2-3f8e5ac25130 top_k=8 query_deadline_seconds=140.0.
+2026-11-20 16:23:25 | INFO | app.service.query_management.repository | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Created query history record query_id=158a85c4-0ed1-4acb-95ee-2e5f37f17547 session_id=00910180-2469-442b-83f2-3f8e5ac25130 table=market_query_logs.
+2026-11-20 16:23:25 | INFO | app.service.orchestration.query_orchestrator | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Starting query orchestration top_k=8.
+2026-11-20 16:23:25 | INFO | app.service.retrieval.retrieval_service | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Query planned type=hybrid methods=semantic,bm25,sql sql=True semantic=True keyword=True structured_target=market_data exact_match=False.
+2026-11-20 16:23:25 | DEBUG | app.service.retrieval.retrieval_service | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Query processing completed elapsed_ms=6.9.
+2026-11-20 16:23:25 | INFO | app.service.retrieval.retrieval_service | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Retrieval execution started methods=semantic,bm25,sql top_k=8 rrf=True.
+2026-11-20 16:23:25 | DEBUG | app.config.llm.provider_factory | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=137.60900900047272.
+2026-11-20 16:23:25 | INFO | app.config.llm.provider_factory | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Selected LlamaIndex LLM provider=gemini model=gemini-3.5-flash-lite
+2026-11-20 16:23:26 | DEBUG | httpcore.connection | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-20 16:23:26 | DEBUG | httpcore.connection | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000253BF2B7250>
+2026-11-20 16:23:26 | DEBUG | httpcore.connection | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | start_tls.started ssl_context=<ssl.SSLContext object at 0x00000253BF2A2FD0> server_hostname='generativelanguage.googleapis.com' timeout=60.0
+2026-11-20 16:23:26 | DEBUG | httpcore.connection | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000253BF23E2C0>
+2026-11-20 16:23:26 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | send_request_headers.started request=<Request [b'GET']>
+2026-11-20 16:23:26 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | send_request_headers.complete
+2026-11-20 16:23:26 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | send_request_body.started request=<Request [b'GET']>
+2026-11-20 16:23:26 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | send_request_body.complete
+2026-11-20 16:23:26 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | receive_response_headers.started request=<Request [b'GET']>
+2026-11-20 16:23:26 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:53:27 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=447'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:23:26 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | receive_response_body.started request=<Request [b'GET']>
+2026-11-20 16:23:26 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | receive_response_body.complete
+2026-11-20 16:23:26 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | response_closed.started
+2026-11-20 16:23:26 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | response_closed.complete
+2026-11-20 16:23:27 | DEBUG | asyncio | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Using proactor: IocpProactor
+2026-11-20 16:23:27 | DEBUG | app.service.retrieval.query_engines | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | LlamaIndex retriever started method=semantic query_length=186.
+2026-11-20 16:23:27 | DEBUG | app.service.retrieval.query_engines | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | LlamaIndex retriever started method=bm25 query_length=186.
+2026-11-20 16:23:27 | DEBUG | app.service.retrieval.query_engines | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | LlamaIndex retriever started method=sql query_length=186.
+2026-11-20 16:23:27 | DEBUG | openai._base_client | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Building HTTP request: method=POST retries_taken=0
+2026-11-20 16:23:27 | DEBUG | openai._base_client | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Sending HTTP Request: POST
+2026-11-20 16:23:27 | DEBUG | httpcore.connection | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=12.0 socket_options=None
+2026-11-20 16:23:27 | DEBUG | httpcore.connection | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000253BF2F9CD0>
+2026-11-20 16:23:27 | DEBUG | httpcore.connection | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | start_tls.started ssl_context=<ssl.SSLContext object at 0x00000253BD73EE90> server_hostname='shubhangichatassistant.openai.azure.com' timeout=12.0
+2026-11-20 16:23:28 | DEBUG | httpcore.connection | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000253BF314830>
+2026-11-20 16:23:28 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | send_request_headers.started request=<Request [b'POST']>
+2026-11-20 16:23:28 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | send_request_headers.complete
+2026-11-20 16:23:28 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | send_request_body.started request=<Request [b'POST']>
+2026-11-20 16:23:28 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | send_request_body.complete
+2026-11-20 16:23:28 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-20 16:23:28 | DEBUG | bm25s | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Building index from IDs objects
+2026-11-20 16:23:28 | INFO | app.service.retrieval.query_engines | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | LlamaIndex retriever completed method=bm25 result_count=16 elapsed_ms=1460.2.
+2026-11-20 16:23:28 | DEBUG | urllib3.connectionpool | request_id=- | Starting new HTTPS connection (1): cloud.langfuse.com:443
+2026-11-20 16:23:28 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'8346'), (b'Content-Type', b'application/json'), (b'Date', b'Fri, 20 Nov 2026 10:53:28 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'apim-request-id', b'8209e50a-ae73-45fa-8c43-ea9e2384a163'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2'), (b'x-ratelimit-remaining-tokens', b'149953'), (b'x-ratelimit-limit-tokens', b'150000'), (b'azureml-model-session', b'd20261115043032-5867d964'), (b'x-ms-served-model', b'text-embedding-3-small-1'), (b'x-request-id', b'2a2714f0-c638-4ad3-ae7f-b73a506fe7cb'), (b'x-http2-stream-id', b'695'), (b'x-ms-deployment-name', b'text-embedding-3-small')])
+2026-11-20 16:23:28 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | receive_response_body.started request=<Request [b'POST']>
+2026-11-20 16:23:28 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | receive_response_body.complete
+2026-11-20 16:23:28 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | response_closed.started
+2026-11-20 16:23:28 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | response_closed.complete
+2026-11-20 16:23:28 | DEBUG | openai._base_client | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | HTTP Response: POST 200
+2026-11-20 16:23:28 | DEBUG | openai._base_client | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | request_id: 2a2714f0-c638-4ad3-ae7f-b73a506fe7cb
+2026-11-20 16:23:29 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-20 16:23:31 | INFO | app.service.retrieval.market_sql_retriever | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Market SQL used bounded raw rows for comparative coverage evidence_count=16.
+2026-11-20 16:23:31 | INFO | app.service.retrieval.query_engines | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | LlamaIndex retriever completed method=sql result_count=16 elapsed_ms=4504.4.
+2026-11-20 16:23:33 | DEBUG | llama_index.core.indices.utils | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | > Top 16 nodes:
+> [Node 014f8fc5-852d-4ccb-933c-a5d84cc3857d] [Similarity score:                 0.712631] **Competitor Product Strategy Overview** > **1. Overview**
+
+This document profiles the product st...
+> [Node f7cd38fb-88aa-4056-b2a2-92f3d5c22160] [Similarity score:                 0.612736] Table Summary:
+Follow three recommended practices—quarterly mapping of competitor positioning aga...
+> [Node 6a6c4e93-ffaf-411f-9c80-13395de52371] [Similarity score:                 0.56518] **Competitor Product Strategy Overview**
+
+Doc Ref: MCIS-DOC-002 | v1.0 | 2025
+
+Market & Competiti...
+> [Node 763eee27-f68c-4973-ad49-779e1d0a1070] [Similarity score:                 0.560799] **Competitor Product Strategy Overview** | MCIS-DOC-002 | v1.0 | 2025
+
+* Key Differentiators: No-...
+> [Node c41f1b78-687b-4e7e-91b5-cb5fef00c9ea] [Similarity score:                 0.543825] **Competitor Product Strategy Overview** | MCIS-DOC-002 | v1.0 | 2025
+> [Node bdb03c96-d938-496f-b571-30a9032fefec] [Similarity score:                 0.527132] **5. Strategic Product Roadmap Signals** > **Product Strategy Evolution Flow**
+
+```mermaid
+graph ...
+> [Node 24642c62-d8b8-4015-81bc-d3172dad4234] [Similarity score:                 0.510052] **Industry Market Landscape Report** > **4. Major Competitors & Emerging Players**
+
+The competiti...
+> [Node 66884f8a-da3a-40d1-a3f8-278851dde3f3] [Similarity score:                 0.479036] Table Summary:
+Adopt three recommended practices—quarterly monitoring of emerging APAC and EU ent...
+> [Node b47cf272-32a0-472a-bc9d-d0eb33e22321] [Similarity score:                 0.477786] **Competitor Product Strategy Overview** > **3. Product Positioning Strategies** > **3.1 DataNova...
+> [Node 6b88a925-9eb4-4f9b-98b5-4e49b7448fd4] [Similarity score:                 0.477598] **Competitor Product Strategy Overview** > **3. Product Positioning Strategies** > **3.3 MetricSp...
+> [Node 51ed16fb-1121-4c17-ac99-bb008f484ce4] [Similarity score:                 0.472951] **Competitor Product Strategy Overview** > **3. Product Positioning Strategies** > **3.2 InsightG...
+> [Node c2f2108c-2d26-4a13-944c-38f3428720ac] [Similarity score:                 0.457976] Table Summary:
+DataNova: Moderate AI and Ease of Use, Very High Enterprise Grade and Ecosystem In...
+> [Node ab3093c8-d71f-4459-9786-2bfe57bbbee1] [Similarity score:                 0.45008] **3.4 QuantEdge — QuantVision**
+
+QuantEdge leads on predictive analytics and AI-driven forecastin...
+> [Node 4cf977d6-194a-46e2-9320-e7165fd9aaa9] [Similarity score:                 0.42912] **5. Strategic Product Roadmap Signals**
+
+**■ Intelligence Signal: InsightGrid's Q1 2025 roadmap ...
+> [Node bfb31e16-a2cf-4dc6-99e5-28ff15422d48] [Similarity score:                 0.408076] Table Summary:
+Four active companies—DataNova Analytics (2019) with NovalInsights (Analytics Plat...
+> [Node 5301c901-506f-4d3f-9f98-d86a81f4c0fb] [Similarity score:                 0.403031] Table Summary:
+QuantEdge (US), founded in 2012, is the market leader with a 12.4% share and is pu...
+2026-11-20 16:23:33 | INFO | app.service.retrieval.query_engines | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | LlamaIndex retriever completed method=semantic result_count=16 elapsed_ms=6596.2.
+2026-11-20 16:23:33 | INFO | app.service.retrieval.retrieval_service | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | QueryFusionRetriever RRF completed method_counts=semantic:16,bm25:16,sql:16 fused_count=35.
+2026-11-20 16:23:33 | INFO | app.service.retrieval.retrieval_service | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | LlamaIndex retrieval completed methods=semantic,bm25,sql result_count=35 elapsed_ms=7691.2.
+2026-11-20 16:23:33 | INFO | app.service.orchestration.query_orchestrator | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Query delegation selected pattern=hierarchical agents=['competitor_intelligence'] capabilities=[].
+2026-11-20 16:23:33 | INFO | app.service.agents.competitor_intelligence_agent | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Starting competitor intelligence workflow.
+2026-11-20 16:23:33 | INFO | app.service.agents.specialist_workflow | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Specialist plan agent=competitor_intelligence attempt=1 shared_evidence_count=35 prior_finding_count=0 targeted_retrieval=False probable_reason=no evidence-searchable gap identified evidence_gap_count=0.
+2026-11-20 16:23:33 | DEBUG | app.service.agents.specialist_workflow | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Specialist target query agent=competitor_intelligence attempt=1 query='Compare the four competitors based on their market positioning, key product features, pricing, target customers, and go-to-market strategies. Identify their key strengths and weaknesses.\nSpecialist objective: Analyze the competitor-specific evidence relevant to the user query, including products, features, funding, customer segments, roadmaps, and GTM only when present. Support any recommendation with cited source evidence.'.
+2026-11-20 16:23:33 | INFO | app.service.agents.specialist_workflow | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Specialist action agent=competitor_intelligence attempt=1 targeted_retrieval=False probable_reason=refinement gaps are not searchable by retrieval starting_evidence_count=35.
+2026-11-20 16:23:33 | INFO | app.service.agents.specialist_workflow | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Specialist analysis prompt prepared agent=competitor_intelligence evidence_count=35 prompt_characters=45333.
+2026-11-20 16:23:33 | DEBUG | app.config.llm.provider_factory | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=129.89852919988334.
+2026-11-20 16:23:33 | DEBUG | asyncio | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Using proactor: IocpProactor
+2026-11-20 16:23:33 | INFO | google_genai.chats | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | AFC is enabled with max remote calls: 10.
+2026-11-20 16:23:33 | DEBUG | httpcore.connection | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | close.started
+2026-11-20 16:23:33 | DEBUG | httpcore.connection | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | close.complete
+2026-11-20 16:23:33 | DEBUG | httpcore.connection | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-20 16:23:33 | DEBUG | httpcore.connection | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000253BF2BF020>
+2026-11-20 16:23:33 | DEBUG | httpcore.connection | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | start_tls.started ssl_context=<ssl.SSLContext object at 0x00000253BF2A2FD0> server_hostname='generativelanguage.googleapis.com' timeout=60.0
+2026-11-20 16:23:33 | DEBUG | httpcore.connection | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000253BF2BCC00>
+2026-11-20 16:23:33 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | send_request_headers.started request=<Request [b'POST']>
+2026-11-20 16:23:33 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | send_request_headers.complete
+2026-11-20 16:23:33 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | send_request_body.started request=<Request [b'POST']>
+2026-11-20 16:23:33 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | send_request_body.complete
+2026-11-20 16:23:33 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-20 16:23:34 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-20 16:23:44 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'X-Gemini-Service-Tier', b'standard'), (b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:53:45 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=10393'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:23:44 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | receive_response_body.started request=<Request [b'POST']>
+2026-11-20 16:23:44 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | receive_response_body.complete
+2026-11-20 16:23:44 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | response_closed.started
+2026-11-20 16:23:44 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | response_closed.complete
+2026-11-20 16:23:44 | INFO | app.service.agents.specialist_workflow | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Specialist quality check agent=competitor_intelligence passed=False attempt=1 checks={'relevance': True, 'completeness': True, 'evidence_sufficiency': True, 'source_traceability': False, 'output_quality': True} evidence_gap_count=2 retrieval_retry=False unavailable_gap_count=0.
+2026-11-20 16:23:44 | DEBUG | app.service.agents.specialist_workflow | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Specialist quality gaps agent=competitor_intelligence attempt=1 gaps=['The finding cited evidence IDs not present in its context.', 'No traceable source references support the finding.'].
+2026-11-20 16:23:44 | INFO | app.service.agents.specialist_workflow | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Specialist finalized agent=competitor_intelligence status=partial attempts=1 quality_status=failed evidence_gap_count=2 source_reference_count=0.
+2026-11-20 16:23:44 | INFO | app.service.agents.competitor_intelligence_agent | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Competitor intelligence workflow completed status=partial.
+2026-11-20 16:23:44 | DEBUG | app.service.retrieval.answer_service | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Answer synthesis started evidence_count=35 query_length=9589 prompt_evidence_characters=38529 remaining_query_seconds=119.1676273997873.
+2026-11-20 16:23:44 | DEBUG | app.config.llm.provider_factory | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=119.16598440054804.
+2026-11-20 16:23:44 | DEBUG | asyncio | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Using proactor: IocpProactor
+2026-11-20 16:23:44 | INFO | google_genai.chats | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | AFC is enabled with max remote calls: 10.
+2026-11-20 16:23:44 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | send_request_headers.started request=<Request [b'POST']>
+2026-11-20 16:23:44 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | send_request_headers.complete
+2026-11-20 16:23:44 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | send_request_body.started request=<Request [b'POST']>
+2026-11-20 16:23:44 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | send_request_body.complete
+2026-11-20 16:23:44 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-20 16:23:48 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | receive_response_headers.complete return_value=(b'HTTP/1.1', 503, b'Service Unavailable', [(b'X-Gemini-Service-Tier', b'standard'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Type', b'application/json; charset=UTF-8'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:53:49 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=3922'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:23:48 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | receive_response_body.started request=<Request [b'POST']>
+2026-11-20 16:23:48 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | receive_response_body.complete
+2026-11-20 16:23:48 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | response_closed.started
+2026-11-20 16:23:48 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | response_closed.complete
+2026-11-20 16:23:48 | WARNING | app.service.retrieval.answer_service | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | LlamaIndex answer synthesis failed; returning registry-backed source excerpts stage=answer_generation error_type=ServerError evidence_count=35 prompt_evidence_characters=38529 remaining_query_seconds=114.99108400009573 elapsed_ms=4403.2.
+2026-11-20 16:23:48 | INFO | app.service.orchestration.query_orchestrator | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Query orchestration completed pattern=hierarchical agent_count=1.
+2026-11-20 16:23:48 | DEBUG | app.config.llm.provider_factory | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=114.98481549974531.
+2026-11-20 16:23:48 | DEBUG | asyncio | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Using proactor: IocpProactor
+2026-11-20 16:23:48 | INFO | google_genai.chats | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | AFC is enabled with max remote calls: 10.
+2026-11-20 16:23:48 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | send_request_headers.started request=<Request [b'POST']>
+2026-11-20 16:23:48 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | send_request_headers.complete
+2026-11-20 16:23:48 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | send_request_body.started request=<Request [b'POST']>
+2026-11-20 16:23:48 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | send_request_body.complete
+2026-11-20 16:23:48 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-20 16:23:49 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-20 16:23:58 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'X-Gemini-Service-Tier', b'standard'), (b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:53:59 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=9512'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:23:58 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | receive_response_body.started request=<Request [b'POST']>
+2026-11-20 16:23:58 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | receive_response_body.complete
+2026-11-20 16:23:58 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | response_closed.started
+2026-11-20 16:23:58 | DEBUG | httpcore.http11 | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | response_closed.complete
+2026-11-20 16:23:58 | INFO | app.service.evaluation.answer_evaluation_service | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Final answer evaluated faithfulness=0.0 relevance=0.000 context_precision=0.7142857142857143 judge_confidence=1.000 factual_claims=98 judged_chunks=35 evidence_count=35 context_complete=True.
+2026-11-20 16:23:58 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='cloud.langfuse.com' port=443 local_address=None timeout=5 socket_options=None
+2026-11-20 16:23:58 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000253BF0DB550>
+2026-11-20 16:23:58 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x00000253BDE5A490> server_hostname='cloud.langfuse.com' timeout=5
+2026-11-20 16:23:58 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000253BF9C4850>
+2026-11-20 16:23:58 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'POST']>
+2026-11-20 16:23:58 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-20 16:23:58 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'POST']>
+2026-11-20 16:23:58 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-20 16:23:58 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'POST']>
+2026-11-20 16:23:58 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 202, b'Accepted', [(b'Date', b'Fri, 20 Nov 2026 10:53:59 GMT'), (b'Content-Type', b'application/json; charset=utf-8'), (b'Content-Length', b'22'), (b'Connection', b'keep-alive'), (b'X-Robots-Tag', b'noindex'), (b'X-Content-Type-Options', b'nosniff'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Document-Policy', b'js-profiling'), (b'Permissions-Policy', b'autoplay=*, fullscreen=*, microphone=*'), (b'x-frame-options', b'SAMEORIGIN'), (b'Vary', b'Origin, Accept-Encoding'), (b'ETag', b'"95thb8hqb3m"')])
+2026-11-20 16:23:58 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'POST']>
+2026-11-20 16:23:58 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-20 16:23:58 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-20 16:23:58 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-20 16:23:58 | INFO | app.service.evaluation.answer_evaluation_service | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Flushed final answer evaluation to Langfuse trace=6ea9b56140faf3678ebd0d5c8c63453f score_count=4.
+2026-11-20 16:23:58 | WARNING | app.service.retrieval.query_service | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Human handoff triggered query_id=158a85c4-0ed1-4acb-95ee-2e5f37f17547 reason=faithfulness below threshold faithfulness=0.0 relevance=0.0 judge_confidence=1.0.
+2026-11-20 16:24:03 | INFO | app.human_handoff.handoff_service | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Human handoff email sent successfully.
+2026-11-20 16:24:04 | INFO | app.service.query_management.repository | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Persisted query execution context query_id=158a85c4-0ed1-4acb-95ee-2e5f37f17547 session_id=00910180-2469-442b-83f2-3f8e5ac25130 table=market_query_execution_details retrieved_evidence_count=35 specialist_evidence_count=0 agent_count=1.
+2026-11-20 16:24:04 | INFO | app.service.query_management.repository | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Updated query history record query_id=158a85c4-0ed1-4acb-95ee-2e5f37f17547 session_id=00910180-2469-442b-83f2-3f8e5ac25130 table=market_query_logs.
+2026-11-20 16:24:04 | INFO | app.service.retrieval.query_service | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | RAG request completed query_id=158a85c4-0ed1-4acb-95ee-2e5f37f17547 session_id=00910180-2469-442b-83f2-3f8e5ac25130 retrieved_evidence_count=35 cited_evidence_count=35 source_reference_count=27 evidence_sufficient=False elapsed_ms=41171.0.
+2026-11-20 16:24:04 | INFO | app.observability.tracing | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | HTTP request completed method=POST route=/query status_code=202 elapsed_ms=41784.9.
+2026-11-20 16:24:04 | DEBUG | urllib3.connectionpool | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-20 16:24:04 | DEBUG | app.observability.tracing | request_id=c6e362ff-9cdf-4d7b-8d06-33a636561e16 | Flushed Langfuse observations.
+2026-11-20 16:25:25 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-20 16:25:25 | INFO | main | request_id=- | Application shutdown
+2026-11-20 16:25:39 | INFO | main | request_id=- | Application startup
+2026-11-20 16:25:52 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-20 16:25:52 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=gemini model=gemini-3.5-flash-lite
+2026-11-20 16:25:52 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='generativelanguage.googleapis.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-20 16:25:52 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x000001CB93AC5400>
+2026-11-20 16:25:52 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x000001CB93243ED0> server_hostname='generativelanguage.googleapis.com' timeout=60.0
+2026-11-20 16:25:52 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x000001CB93AC8050>
+2026-11-20 16:25:52 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'GET']>
+2026-11-20 16:25:52 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-20 16:25:52 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'GET']>
+2026-11-20 16:25:52 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-20 16:25:52 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'GET']>
+2026-11-20 16:25:53 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'application/json; charset=UTF-8'), (b'Vary', b'Origin'), (b'Vary', b'X-Origin'), (b'Vary', b'Referer'), (b'Content-Encoding', b'gzip'), (b'Date', b'Fri, 20 Nov 2026 10:55:54 GMT'), (b'Server', b'scaffolding on HTTPServer2'), (b'X-XSS-Protection', b'0'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'X-Content-Type-Options', b'nosniff'), (b'Server-Timing', b'gfet4t7; dur=130'), (b'Alt-Svc', b'h3=":443"; ma=2592000,h3-29=":443"; ma=2592000'), (b'Transfer-Encoding', b'chunked')])
+2026-11-20 16:25:53 | INFO | httpx | request_id=- | HTTP Request: GET https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite "HTTP/1.1 200 OK"
+2026-11-20 16:25:53 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'GET']>
+2026-11-20 16:25:53 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-20 16:25:53 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-20 16:25:53 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-20 16:25:53 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=6523.1.
+2026-11-20 16:25:53 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-20 16:25:53 | INFO | main | request_id=- | Application shutdown
+2026-11-20 16:26:07 | INFO | main | request_id=- | Application startup
