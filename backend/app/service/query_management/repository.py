@@ -3,6 +3,7 @@
 import hashlib
 import json
 import logging
+from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Any
 from uuid import UUID
@@ -164,6 +165,17 @@ def complete_query_log(
                 "answer_citation_ids": [
                     citation.citation_id for citation in response.citations
                 ],
+                "answer_evaluation": (
+                    response.evaluation.model_dump(mode="json")
+                    if response.evaluation is not None
+                    else None
+                ),
+                "generated_answer_for_review": (
+                    orchestration.generated_answer.answer
+                    if response.evaluation is not None
+                    and response.evaluation.handoff_triggered
+                    else None
+                ),
             },
             default=str,
         ),
@@ -298,6 +310,133 @@ def fail_query_log(
         query_id=query_id,
         session_id=session_id,
     )
+
+
+def save_human_evaluation_review(
+    *,
+    query_id: UUID,
+    reviewer_id: str,
+    review: dict[str, Any],
+) -> bool:
+    """Persist reviewer labels against one completed query evaluation."""
+    engine, quoted_table = _query_table()
+    _ensure_query_log_table(engine, quoted_table)
+    quoted_execution_table = engine.dialect.identifier_preparer.quote(
+        query_execution_table_name
+    )
+    statement = text(
+        f"""
+        UPDATE {quoted_execution_table}
+        SET human_evaluation = CAST(:human_evaluation AS JSONB)
+        WHERE query_id = :query_id
+          AND orchestration ? 'answer_evaluation'
+        """
+    )
+    try:
+        with engine.begin() as connection:
+            set_local_statement_timeout(connection)
+            result = connection.execute(
+                statement,
+                {
+                    "query_id": query_id,
+                    "human_evaluation": json.dumps(
+                        {
+                            **review,
+                            "reviewer_id": reviewer_id,
+                            "reviewed_at": datetime.now(timezone.utc).isoformat(),
+                        }
+                    ),
+                },
+            )
+        return result.rowcount == 1
+    except SQLAlchemyError as error:
+        logger.error(
+            "Could not save human evaluation review query_id=%s "
+            "error_type=%s.",
+            query_id,
+            type(error).__name__,
+        )
+        raise QueryLogPersistenceError() from error
+
+
+def list_human_evaluation_samples() -> list[dict[str, Any]]:
+    """Load automated evaluations paired with reviewer labels for calibration."""
+    engine, quoted_table = _query_table()
+    _ensure_query_log_table(engine, quoted_table)
+    quoted_execution_table = engine.dialect.identifier_preparer.quote(
+        query_execution_table_name
+    )
+    statement = text(
+        f"""
+        SELECT orchestration -> 'answer_evaluation' AS automated,
+               human_evaluation AS human
+        FROM {quoted_execution_table}
+        WHERE human_evaluation IS NOT NULL
+          AND orchestration ? 'answer_evaluation'
+        ORDER BY created_at
+        """
+    )
+    try:
+        with engine.connect() as connection:
+            rows = [
+                dict(row)
+                for row in connection.execute(statement).mappings()
+            ]
+    except SQLAlchemyError as error:
+        logger.error(
+            "Could not load human evaluation samples error_type=%s.",
+            type(error).__name__,
+        )
+        raise QueryLogPersistenceError() from error
+    for row in rows:
+        for key in ("automated", "human"):
+            if isinstance(row.get(key), str):
+                row[key] = json.loads(row[key])
+    return rows
+
+
+def get_evaluation_review_context(query_id: UUID) -> dict[str, Any] | None:
+    """Return the full stored draft/evidence bundle for an authorized reviewer."""
+    engine, quoted_table = _query_table()
+    _ensure_query_log_table(engine, quoted_table)
+    quoted_execution_table = engine.dialect.identifier_preparer.quote(
+        query_execution_table_name
+    )
+    statement = text(
+        f"""
+        SELECT q.query_id, q.query_text,
+               COALESCE(x.orchestration ->> 'generated_answer_for_review', q.answer)
+                   AS generated_answer,
+               x.retrieved_evidence,
+               x.orchestration -> 'answer_evaluation' AS evaluation
+        FROM {quoted_table} AS q
+        JOIN {quoted_execution_table} AS x USING (query_id)
+        WHERE q.query_id = :query_id
+          AND x.orchestration ? 'answer_evaluation'
+        """
+    )
+    try:
+        with engine.connect() as connection:
+            row = connection.execute(
+                statement,
+                {"query_id": query_id},
+            ).mappings().first()
+    except SQLAlchemyError as error:
+        logger.error(
+            "Could not load evaluation review context query_id=%s "
+            "error_type=%s.",
+            query_id,
+            type(error).__name__,
+        )
+        raise QueryLogPersistenceError() from error
+    if row is None:
+        return None
+    result = dict(row)
+    result["query"] = result.pop("query_text")
+    for field in ("retrieved_evidence", "evaluation"):
+        if isinstance(result.get(field), str):
+            result[field] = json.loads(result[field])
+    return result
 
 
 def list_query_logs(
@@ -561,9 +700,14 @@ def _ensure_query_log_table(engine: Engine, quoted_table: str) -> None:
             orchestration JSONB NOT NULL,
             answer_quality JSONB,
             external_verification_status TEXT NOT NULL,
+            human_evaluation JSONB,
             created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
         )
     """
+    add_human_evaluation_column = (
+        f"ALTER TABLE {quoted_execution_table} "
+        "ADD COLUMN IF NOT EXISTS human_evaluation JSONB"
+    )
     create_execution_index = (
         f"CREATE INDEX IF NOT EXISTS {execution_index_name} "
         f"ON {quoted_execution_table} "
@@ -575,6 +719,7 @@ def _ensure_query_log_table(engine: Engine, quoted_table: str) -> None:
             connection.exec_driver_sql(statement)
             connection.exec_driver_sql(create_index)
             connection.exec_driver_sql(execution_table_statement)
+            connection.exec_driver_sql(add_human_evaluation_column)
             connection.exec_driver_sql(create_execution_index)
     except SQLAlchemyError as error:
         logger.error(

@@ -1,11 +1,13 @@
 """Orchestrate retrieval and grounded answer generation for query endpoints."""
 
 import logging
+from datetime import datetime, timezone
 from time import perf_counter
 from typing import Any
 from uuid import uuid4
 
 from app.observability.tracing import observation
+from app.observability.tracing import request_id_context, update_current_observation
 from app.schema.retrieval import (
     RAGQueryRequest,
     RAGQueryResponse,
@@ -22,20 +24,31 @@ from app.service.query_management.repository import (
 from app.service.query_budget import QUERY_DEADLINE_SECONDS, query_budget
 from app.service.retrieval.query_engines import evidence_trace_details
 from app.service.orchestration.query_orchestrator import run_orchestration
+from app.service.evaluation.answer_evaluation_service import evaluate_final_answer
+from app.human_handoff.handoff_service import (
+    evaluate_score,
+    generate_handoff_reference_id,
+    send_handoff_email,
+)
 
 logger = logging.getLogger(__name__)
 _MAX_SOURCE_EXCERPT_CHARACTERS = 1200
 
 
-def execute_query(request: RAGQueryRequest, user_id: str) -> RAGQueryResponse:
+def execute_query(
+    request: RAGQueryRequest,
+    user_id: str,
+    user_email: str | None = None,
+) -> RAGQueryResponse:
     """Run retrieval and answer services and shape the API response."""
     with query_budget(QUERY_DEADLINE_SECONDS):
-        return _execute_query(request, user_id)
+        return _execute_query(request, user_id, user_email)
 
 
 def _execute_query(
     request: RAGQueryRequest,
     user_id: str,
+    user_email: str | None = None,
 ) -> RAGQueryResponse:
     started_at = perf_counter()
     query_id = uuid4()
@@ -135,6 +148,95 @@ def _execute_query(
                         },
                     }
                 )
+        # Judge only after existing answer repair and citation validation finish.
+        evaluation = evaluate_final_answer(
+            request.query,
+            generated.answer,
+            evidence,
+        )
+        handoff = evaluate_score(
+            faithfulness=evaluation.faithfulness,
+            relevance=evaluation.relevance,
+            confidence=evaluation.confidence,
+            no_chunks=not evidence,
+            faithfulness_status=evaluation.faithfulness_status,
+            relevance_status=evaluation.relevance_status,
+            confidence_status=evaluation.confidence_status,
+            context_precision_status=evaluation.context_precision_status,
+            context_precision=evaluation.context_precision,
+        )
+        evaluation = evaluation.model_copy(
+            update={
+                "handoff_triggered": handoff["trigger"],
+                "handoff_reason": handoff["reason"] if handoff["trigger"] else None,
+            }
+        )
+        if handoff["trigger"]:
+            logger.warning(
+                "Human handoff triggered query_id=%s reason=%s faithfulness=%s "
+                "relevance=%s judge_confidence=%s.",
+                query_id,
+                handoff["reason"],
+                evaluation.faithfulness,
+                evaluation.relevance,
+                evaluation.confidence,
+            )
+            notification_sent = send_handoff_email(
+                {
+                    "reference_id": generate_handoff_reference_id(),
+                    "query_id": str(query_id),
+                    "langfuse_trace_id": evaluation.langfuse_trace_id,
+                    "request_id": request_id_context.get(),
+                    "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+                    "priority": "high",
+                    "trigger_reason": handoff["reason"],
+                    "user_metadata": {
+                        "user_id": user_id,
+                        "email": user_email,
+                    },
+                    "session_id": str(session_id),
+                    "query": request.query,
+                    "generated_answer": generated.answer,
+                    "evaluation_scores": {
+                        "faithfulness": evaluation.faithfulness,
+                        "relevance": evaluation.relevance,
+                        "confidence": evaluation.confidence,
+                        "confidence_calibration_status": (
+                            evaluation.confidence_calibration_status
+                        ),
+                    },
+                    "evaluation_statuses": {
+                        "faithfulness": evaluation.faithfulness_status,
+                        "relevance": evaluation.relevance_status,
+                        "confidence": evaluation.confidence_status,
+                    },
+                    "evaluation_rationales": {
+                        "faithfulness": evaluation.faithfulness_rationale,
+                        "relevance": evaluation.relevance_rationale,
+                        "context_precision": evaluation.context_precision_rationale,
+                        "confidence": evaluation.confidence_rationale,
+                    },
+                    "retrieved_chunks": "\n\n".join(
+                        item.text[:2000] for item in evidence[:10]
+                    ),
+                    "retrieved_chunk_count": len(evidence),
+                    "included_chunk_count": min(len(evidence), 10),
+                    "retrieval_methods": plan.retrieval_methods,
+                }
+            )
+            evaluation = evaluation.model_copy(
+                update={
+                    "handoff_notification_status": (
+                        "sent" if notification_sent else "failed"
+                    )
+                }
+            )
+        update_current_observation(
+            output={
+                "final_evaluation": evaluation.model_dump(mode="json"),
+                "human_handoff": handoff,
+            }
+        )
         cited_ids = set(generated.citations)
         citations = [
             _source_citation(index, item)
@@ -155,7 +257,14 @@ def _execute_query(
             query_id=query_id,
             session_id=session_id,
             query=request.query,
-            answer=generated.answer,
+            answer=(None if handoff["trigger"] else generated.answer),
+            answer_status=(
+                "ready"
+                if not handoff["trigger"]
+                else "pending_human_review"
+                if evaluation.handoff_notification_status == "sent"
+                else "handoff_notification_failed"
+            ),
             evidence_status=(
                 "sufficient"
                 if generated.evidence_sufficient
@@ -183,6 +292,7 @@ def _execute_query(
                 retrieved_evidence_count=len(evidence),
                 cited_evidence_count=len(citations),
             ),
+            evaluation=evaluation,
         )
         with observation(
             "query.history.complete",

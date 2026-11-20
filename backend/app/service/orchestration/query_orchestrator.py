@@ -7,6 +7,7 @@ from typing import Any
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
+from app.observability.tracing import observation
 from app.schema.agent_orchestration import (
     OrchestrationResult,
     OrchestratorState,
@@ -519,15 +520,52 @@ def _build_orchestrator_graph():
     graph = StateGraph(OrchestratorState)
 
     def retrieve_evidence(state: OrchestratorState) -> dict[str, Any]:
-        plan, evidence = retrieve(
-            query=state["query"],
-            user_id=state["user_id"],
-            top_k=state["top_k"],
-        )
-        return {"plan": plan, "evidence": evidence}
+        with observation(
+            "orchestration.retrieve_evidence",
+            as_type="chain",
+            input={"query": state["query"]},
+            metadata={"top_k": state["top_k"]},
+        ) as span:
+            plan, evidence = retrieve(
+                query=state["query"],
+                user_id=state["user_id"],
+                top_k=state["top_k"],
+            )
+            if span is not None:
+                span.update(
+                    output={
+                        "query_type": plan.query_type,
+                        "retrieval_methods": plan.retrieval_methods,
+                        "evidence_count": len(evidence),
+                    }
+                )
+            return {"plan": plan, "evidence": evidence}
 
     def decide(state: OrchestratorState) -> dict[str, Any]:
-        return _build_routing_decision(state["query"], state["plan"])
+        with observation(
+            "orchestration.retrieval_routing",
+            as_type="chain",
+            input={
+                "query": state["query"],
+                "query_type": state["plan"].query_type,
+                "retrieval_methods": state["plan"].retrieval_methods,
+            },
+        ) as span:
+            decision = _build_routing_decision(state["query"], state["plan"])
+            if span is not None:
+                span.update(
+                    output={
+                        "routing_pattern": decision["routing_pattern"],
+                        "specialist_agents": [
+                            task["agent"]
+                            for task in decision["specialist_tasks"]
+                        ],
+                        "external_research_requested": decision.get(
+                            "external_research_requested", False
+                        ),
+                    }
+                )
+            return decision
 
     graph.add_node("retrieve", retrieve_evidence)
     graph.add_node("decide", decide)

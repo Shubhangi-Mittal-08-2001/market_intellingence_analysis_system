@@ -17,11 +17,17 @@ from pydantic import (
 )
 
 from app.config.settings import default_top_k
+from app.schema.evaluation import AnswerEvaluation
 
 RetrievalMethod = Literal["semantic", "bm25", "sql", "mcp"]
 QueryType = Literal["semantic", "keyword", "structured", "hybrid"]
 DocumentStatus = Literal["processing", "processed", "failed"]
 EvidenceStatus = Literal["sufficient", "insufficient"]
+AnswerStatus = Literal[
+    "ready",
+    "pending_human_review",
+    "handoff_notification_failed",
+]
 ExternalVerificationStatus = Literal[
     "not_independently_verified",
     "independently_verified",
@@ -323,7 +329,10 @@ class RAGQueryResponse(BaseModel):
     query_id: UUID
     session_id: UUID
     query: str
-    answer: str
+    answer: str | None = Field(
+        description="Withheld as null while the answer is pending human review."
+    )
+    answer_status: AnswerStatus = "ready"
     evidence_status: EvidenceStatus = Field(
         description="Whether supplied evidence supports the answer."
     )
@@ -336,3 +345,21 @@ class RAGQueryResponse(BaseModel):
     )
     citations: list[SourceCitation]
     retrieval_summary: RetrievalSummary
+    evaluation: AnswerEvaluation | None = None
+
+
+class RAGHandoffResponse(BaseModel):
+    """Compact API response returned when an answer is withheld for review."""
+
+    query_id: UUID
+    session_id: UUID
+    query: str
+    answer: None = Field(
+        default=None,
+        description="Answer text is withheld until human review is complete.",
+    )
+    answer_status: Literal[
+        "pending_human_review", "handoff_notification_failed"
+    ]
+    handoff_reason: str
+    handoff_notification_status: Literal["sent", "failed"]

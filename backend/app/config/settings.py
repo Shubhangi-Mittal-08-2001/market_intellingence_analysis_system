@@ -75,8 +75,26 @@ if not all([langfuse_secret_key, langfuse_public_key]):
 
 #extract the thresholds for human handoff from the environment variables
 faithfulness_threshold = float(os.environ.get("FAITHFULNESS_THRESHOLD", 0.8))
-relevance_threshold = float(os.environ.get("RELEVANCE_THRESHOLD", 0.7))
-confidence_threshold = float(os.environ.get("CONFIDENCE_THRESHOLD", 0.7))
+relevance_threshold = float(os.environ.get("RELEVANCE_THRESHOLD", 0.75))
+confidence_threshold = float(os.environ.get("CONFIDENCE_THRESHOLD", 0.8))
+context_precision_threshold = float(
+    os.environ.get("CONTEXT_PRECISION_THRESHOLD", 0.7)
+)
+if any(
+    not 0 <= threshold <= 1
+    for threshold in (
+        faithfulness_threshold,
+        relevance_threshold,
+        confidence_threshold,
+        context_precision_threshold,
+    )
+):
+    raise ValueError("Evaluation thresholds must be between 0.0 and 1.0.")
+
+# Number of additional specialist review/refinement attempts after the first pass.
+max_review_iterations = int(os.environ.get("MAX_REVIEW_ITERATIONS", 1))
+if max_review_iterations < 0:
+    raise ValueError("MAX_REVIEW_ITERATIONS must be zero or greater.")
 
 #extract the SMTP configuration for human handoff from the environment variables
 smtp_host = os.environ.get("SMTP_HOST")

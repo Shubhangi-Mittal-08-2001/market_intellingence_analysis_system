@@ -7,6 +7,7 @@ from typing import Any
 from langgraph.graph import END, START, StateGraph
 
 from app.config.llm import get_llama_index_llm
+from app.config.settings import max_review_iterations
 from app.schema.agent_orchestration import (
     ExecutionStatus,
     SpecialistDraft,
@@ -58,12 +59,8 @@ _RETRIEVAL_GAP_MARKERS = (
 def _probable_retrieval_retry_reason(
     gaps: list[str],
     evidence: list[RetrievedEvidence],
-    *,
-    retrieval_attempted: bool,
 ) -> str | None:
     """Return why another search may help, or None when gaps are analytical."""
-    if retrieval_attempted:
-        return None
     if not evidence:
         return "the specialist has no source evidence to analyze"
     documents_checked = _documents_checked(evidence)
@@ -741,7 +738,6 @@ def _check_specialist(state: SpecialistState) -> dict[str, Any]:
     retrieval_retry_reason = _probable_retrieval_retry_reason(
         gaps,
         state.get("working_evidence", []),
-        retrieval_attempted=state.get("retrieval_attempted", False),
     )
     core_checks = (
         "relevance",
@@ -831,7 +827,7 @@ def _should_refine(state: SpecialistState) -> str:
     quality_result = state.get("quality_result", {})
     if quality_result.get("passed"):
         return "finalize"
-    if state.get("refinement_count", 0) == 0 and (
+    if state.get("refinement_count", 0) < max_review_iterations and (
         state.get("retrieval_retry_reason")
     ):
         return "refine"
@@ -856,12 +852,12 @@ def _prepare_refinement(state: SpecialistState) -> dict[str, Any]:
         quality_result.get("evidence_gaps", []),
     )
     return {
-        "refinement_count": 1,
+        "refinement_count": state.get("refinement_count", 0) + 1,
         "status": "refining",
         "status_history": ["refining"],
         "actions": [
-            "Scheduled the single permitted refinement attempt; further retries "
-            "are disabled."
+            "Scheduled a permitted refinement attempt based on a "
+            "retrieval-fixable gap."
         ],
     }
 

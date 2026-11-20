@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import text
 
 from app.config.settings import document_table_name
+from app.observability.tracing import observation
 from app.schema.retrieval import RetrievedEvidence, StructuredQuerySpec
 from app.service.document_management.repository import get_document_engine
 from app.service.query_budget import set_local_statement_timeout
@@ -17,6 +18,32 @@ _LIST_LIMIT = 100
 
 
 def retrieve_structured(
+    user_id: str,
+    query: StructuredQuerySpec,
+    top_k: int,
+) -> list[RetrievedEvidence]:
+    """Trace a structured metadata lookup and report its result count."""
+    with observation(
+        "retrieval.sql.structured",
+        as_type="retriever",
+        input={"operation": query.operation},
+        metadata={
+            "top_k": top_k,
+            "filters": query.model_dump(mode="json", exclude_none=True),
+        },
+    ) as span:
+        evidence = _retrieve_structured(user_id, query, top_k)
+        if span is not None:
+            span.update(
+                output={
+                    "result_count": len(evidence),
+                    "operation": query.operation,
+                }
+            )
+        return evidence
+
+
+def _retrieve_structured(
     user_id: str,
     query: StructuredQuerySpec,
     top_k: int,

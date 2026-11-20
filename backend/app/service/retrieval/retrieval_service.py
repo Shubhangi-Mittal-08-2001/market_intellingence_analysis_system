@@ -42,6 +42,53 @@ def retrieve(
     *,
     excluded_methods: set[RetrievalMethod] | None = None,
 ) -> tuple[RetrievalPlan, list[RetrievedEvidence]]:
+    """Trace and run retrieval planning, source searches, and result fusion."""
+    with observation(
+        "retrieval.pipeline",
+        as_type="chain",
+        input={"query": query},
+        metadata={
+            "top_k": top_k,
+            "excluded_methods": sorted(excluded_methods or set()),
+        },
+    ) as pipeline_span:
+        plan, evidence = _retrieve(
+            query,
+            user_id,
+            top_k,
+            excluded_methods=excluded_methods,
+        )
+        if pipeline_span is not None:
+            pipeline_span.update(
+                output={
+                    "normalized_query": plan.normalized_query,
+                    "query_type": plan.query_type,
+                    "planned_methods": plan.retrieval_methods,
+                    "structured_target": (
+                        plan.structured_query.target
+                        if plan.structured_query is not None
+                        else None
+                    ),
+                    "evidence_count": len(evidence),
+                    "retrieval_methods": list(
+                        dict.fromkeys(
+                            method
+                            for item in evidence
+                            for method in item.retrieval_methods
+                        )
+                    ),
+                }
+            )
+        return plan, evidence
+
+
+def _retrieve(
+    query: str,
+    user_id: str,
+    top_k: int,
+    *,
+    excluded_methods: set[RetrievalMethod] | None = None,
+) -> tuple[RetrievalPlan, list[RetrievedEvidence]]:
     """Run the selected LlamaIndex retrievers and return their RRF fusion."""
     planning_started_at = perf_counter()
     with observation(

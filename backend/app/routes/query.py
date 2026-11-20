@@ -4,17 +4,36 @@ import logging
 from typing import Any, Dict, NoReturn
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.concurrency import run_in_threadpool
 
 from app.schema.query_history import QueryHistoryDetail, QueryHistorySummary
-from app.schema.retrieval import RAGQueryRequest, RAGQueryResponse
+from app.schema.evaluation import (
+    EvaluationReviewContext,
+    EvaluationCalibrationReport,
+    HumanEvaluationReview,
+    HumanEvaluationReviewResponse,
+)
+from app.schema.retrieval import (
+    RAGHandoffResponse,
+    RAGQueryRequest,
+    RAGQueryResponse,
+)
 from app.security.security import get_authenticated_user
 from app.service.query_management.errors import (
     QueryManagementPersistenceError,
     QuerySessionNotFoundError,
 )
-from app.service.query_management.repository import get_query_log, list_query_logs
+from app.service.query_management.repository import (
+    get_evaluation_review_context,
+    get_query_log,
+    list_human_evaluation_samples,
+    list_query_logs,
+    save_human_evaluation_review,
+)
+from app.service.evaluation.calibration_service import (
+    build_evaluation_calibration_report,
+)
 from app.service.retrieval.errors import InvalidQueryError, RetrievalPipelineError
 from app.service.retrieval.query_service import execute_query
 from app.observability.tracing import (
@@ -27,17 +46,112 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
+def _require_evaluation_reviewer(current_user: Dict[str, Any]) -> None:
+    """Limit human labels and calibration data to authenticated admins."""
+    if current_user.get("role") != "admin":
+        raise HTTPException(
+            status_code=403,
+            detail="Only an admin reviewer can submit or view evaluation calibration data.",
+        )
+
+
+@router.get(
+    "/queries/{query_id}/evaluation-review",
+    response_model=EvaluationReviewContext,
+    tags=["Evaluation"],
+)
+async def get_query_evaluation_review_context(
+    query_id: UUID,
+    current_user: Dict[str, Any] = Depends(get_authenticated_user),
+) -> EvaluationReviewContext:
+    """Return the full answer/evidence bundle needed for human evaluation."""
+    _require_evaluation_reviewer(current_user)
+    try:
+        row = await run_in_threadpool(
+            get_evaluation_review_context,
+            query_id=query_id,
+        )
+    except QueryManagementPersistenceError as error:
+        _raise_query_management_error(error)
+    if row is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Completed evaluation not found for this query.",
+        )
+    return EvaluationReviewContext.model_validate(row)
+
+
+@router.post(
+    "/queries/{query_id}/evaluation-review",
+    response_model=HumanEvaluationReviewResponse,
+    tags=["Evaluation"],
+)
+async def review_query_evaluation(
+    query_id: UUID,
+    review: HumanEvaluationReview,
+    current_user: Dict[str, Any] = Depends(get_authenticated_user),
+) -> HumanEvaluationReviewResponse:
+    """Save human score labels for a completed automated evaluation."""
+    _require_evaluation_reviewer(current_user)
+    try:
+        saved = await run_in_threadpool(
+            save_human_evaluation_review,
+            query_id=query_id,
+            reviewer_id=str(current_user.get("user_id", "unknown")),
+            review=review.model_dump(mode="json", exclude_none=True),
+        )
+    except QueryManagementPersistenceError as error:
+        _raise_query_management_error(error)
+    if not saved:
+        raise HTTPException(
+            status_code=404,
+            detail="Completed evaluation not found for this query.",
+        )
+    return HumanEvaluationReviewResponse(
+        query_id=query_id,
+        saved=True,
+        review=review,
+    )
+
+
+@router.get(
+    "/evaluation/calibration",
+    response_model=EvaluationCalibrationReport,
+    tags=["Evaluation"],
+)
+async def evaluation_calibration_report(
+    current_user: Dict[str, Any] = Depends(get_authenticated_user),
+) -> EvaluationCalibrationReport:
+    """Compare automated evaluator scores against submitted human labels."""
+    _require_evaluation_reviewer(current_user)
+    try:
+        samples = await run_in_threadpool(list_human_evaluation_samples)
+    except QueryManagementPersistenceError as error:
+        _raise_query_management_error(error)
+    return build_evaluation_calibration_report(samples)
+
+
 @router.post(
     "/query",
-    response_model=RAGQueryResponse,
-    response_model_exclude_none=True,
+    response_model=RAGQueryResponse | RAGHandoffResponse,
+    responses={
+        202: {
+            "model": RAGHandoffResponse,
+            "description": "Answer withheld pending human review.",
+        },
+        503: {
+            "model": RAGHandoffResponse,
+            "description": "Answer withheld because human handoff notification failed.",
+        },
+    },
     tags=["Retrieval"],
 )
 async def query_documents(
     request: RAGQueryRequest,
+    http_response: Response,
     current_user: Dict[str, Any] = Depends(get_authenticated_user),
-) -> RAGQueryResponse:
-    """Return a grounded answer with citations from the user's documents."""
+) -> RAGQueryResponse | RAGHandoffResponse:
+    """Return a grounded answer or a pending-review response without answer text."""
     trace_input = {
         "method": "POST",
         "route": "/query",
@@ -59,17 +173,39 @@ async def query_documents(
         )
         logger.debug("RAG query received query_length=%d.", len(request.query))
         try:
-            response = await run_in_threadpool(
+            user_email = current_user.get("email")
+            if not isinstance(user_email, str) or user_email.casefold() in {
+                "",
+                "anonymous",
+                "unknown",
+                "none",
+            }:
+                user_email = None
+            result = await run_in_threadpool(
                 execute_query,
                 request,
                 str(current_user.get("user_id", "anonymous")),
+                user_email,
+            )
+            http_response.status_code = (
+                200
+                if result.answer_status == "ready"
+                else 202
+                if result.answer_status == "pending_human_review"
+                else 503
             )
             if span is not None:
                 span.update(
                     output={
-                        "query_id": str(response.query_id),
-                        "query": response.query,
-                        "answer": response.answer,
+                        "query_id": str(result.query_id),
+                        "query": result.query,
+                        "answer": result.answer,
+                        "answer_status": result.answer_status,
+                        "evaluation": (
+                            result.evaluation.model_dump(mode="json")
+                            if result.evaluation is not None
+                            else None
+                        ),
                         "citations": [
                             {
                                 "citation_id": citation.citation_id,
@@ -78,19 +214,37 @@ async def query_documents(
                                 "source_name": citation.source_name,
                                 "original_url": citation.original_url,
                             }
-                            for citation in response.citations
+                            for citation in result.citations
                         ],
-                        "citation_count": len(response.citations),
-                        "evidence_status": response.evidence_status,
+                        "citation_count": len(result.citations),
+                        "evidence_status": result.evidence_status,
                         "external_verification_status": (
-                            response.external_verification_status
+                            result.external_verification_status
                         ),
-                        "retrieval_summary": response.retrieval_summary.model_dump(
+                        "retrieval_summary": result.retrieval_summary.model_dump(
                             mode="json"
                         ),
                     }
                 )
-            return response
+            if result.answer_status != "ready":
+                evaluation = result.evaluation
+                return RAGHandoffResponse(
+                    query_id=result.query_id,
+                    session_id=result.session_id,
+                    query=result.query,
+                    answer_status=result.answer_status,
+                    handoff_reason=(
+                        evaluation.handoff_reason
+                        if evaluation and evaluation.handoff_reason
+                        else "Answer requires human review."
+                    ),
+                    handoff_notification_status=(
+                        evaluation.handoff_notification_status
+                        if evaluation and evaluation.handoff_notification_status
+                        else "failed"
+                    ),
+                )
+            return result
         except InvalidQueryError as error:
             raise HTTPException(
                 status_code=422,

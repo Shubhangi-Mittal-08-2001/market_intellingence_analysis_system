@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 
 from app.config.llm import get_llama_index_llm
 from app.config.settings import tavily_api_key, tavily_mcp_url
+from app.observability.tracing import observation
 from app.schema.retrieval import RetrievedEvidence
 from app.service.query_budget import request_timeout
 
@@ -153,33 +154,52 @@ def research_with_tavily(
     internal_context: list[dict[str, Any]],
 ) -> tuple[list[RetrievedEvidence], str]:
     """Search and extract source pages, returning MCP evidence or an explicit status."""
-    if not tavily_api_key:
-        logger.info("Tavily MCP research skipped because TAVILY_API_KEY is unset.")
-        return [], "unavailable"
-    try:
-        timeout = request_timeout(
-            _RESEARCH_TIMEOUT_SECONDS,
-            stage="tavily_mcp_research",
-        )
-        return asyncio.run(
-            asyncio.wait_for(
-                _research_with_tavily(
-                    query=query,
-                    industry_query=industry_query,
-                    entities=entities,
-                    user_query=user_query,
-                    internal_context=internal_context,
-                ),
-                timeout=timeout,
+    with observation(
+        "retrieval.tavily.pipeline",
+        as_type="chain",
+        input={"query": query, "entities": entities},
+        metadata={"internal_context_count": len(internal_context)},
+    ) as span:
+        if not tavily_api_key:
+            logger.info("Tavily MCP research skipped because TAVILY_API_KEY is unset.")
+            if span is not None:
+                span.update(output={"status": "unavailable", "reason": "api_key_unset"})
+            return [], "unavailable"
+        try:
+            timeout = request_timeout(
+                _RESEARCH_TIMEOUT_SECONDS,
+                stage="tavily_mcp_research",
             )
-        )
-    except Exception as error:
-        logger.warning(
-            "Tavily MCP research failed error_type=%s.",
-            type(error).__name__,
-            exc_info=True,
-        )
-        return [], "unavailable"
+            evidence, status = asyncio.run(
+                asyncio.wait_for(
+                    _research_with_tavily(
+                        query=query,
+                        industry_query=industry_query,
+                        entities=entities,
+                        user_query=user_query,
+                        internal_context=internal_context,
+                    ),
+                    timeout=timeout,
+                )
+            )
+            if span is not None:
+                span.update(
+                    output={"status": status, "evidence_count": len(evidence)}
+                )
+            return evidence, status
+        except Exception as error:
+            logger.warning(
+                "Tavily MCP research failed error_type=%s.",
+                type(error).__name__,
+                exc_info=True,
+            )
+            if span is not None:
+                span.update(
+                    level="ERROR",
+                    status_message=type(error).__name__,
+                    output={"status": "unavailable", "evidence_count": 0},
+                )
+            return [], "unavailable"
 
 
 async def _research_with_tavily(
@@ -199,28 +219,53 @@ async def _research_with_tavily(
             http_client=http_client,
         )
         async with Client(transport) as client:
-            tools = await asyncio.wait_for(
-                client.list_tools(),
-                timeout=_TOOL_TIMEOUT_SECONDS,
-            )
-            tool_schemas = {tool.name: tool.input_schema for tool in tools.tools}
-            _validate_tool_schema(
-                tool_schemas,
-                tool_name="tavily_search",
-                required_argument="query",
-            )
-            _validate_tool_schema(
-                tool_schemas,
-                tool_name="tavily_extract",
-                required_argument="urls",
-            )
+            with observation(
+                "retrieval.tavily.tool_discovery",
+                as_type="tool",
+                input={"required_tools": ["tavily_search", "tavily_extract"]},
+            ) as tool_span:
+                tools = await asyncio.wait_for(
+                    client.list_tools(),
+                    timeout=_TOOL_TIMEOUT_SECONDS,
+                )
+                tool_schemas = {
+                    tool.name: tool.input_schema for tool in tools.tools
+                }
+                _validate_tool_schema(
+                    tool_schemas,
+                    tool_name="tavily_search",
+                    required_argument="query",
+                )
+                _validate_tool_schema(
+                    tool_schemas,
+                    tool_name="tavily_extract",
+                    required_argument="urls",
+                )
+                if tool_span is not None:
+                    tool_span.update(
+                        output={"available_tools": sorted(tool_schemas)}
+                    )
 
-            search_requests = _build_research_searches(
-                query=query,
-                user_query=user_query,
-                entities=entities,
-                internal_context=internal_context,
-            )
+            with observation(
+                "retrieval.tavily.search_plan",
+                as_type="chain",
+                input={"query": query, "entities": entities},
+            ) as plan_span:
+                search_requests = _build_research_searches(
+                    query=query,
+                    user_query=user_query,
+                    entities=entities,
+                    internal_context=internal_context,
+                )
+                if plan_span is not None:
+                    plan_span.update(
+                        output={
+                            "search_count": len(search_requests),
+                            "research_dimensions": [
+                                dimension for _, dimension in search_requests
+                            ],
+                        }
+                    )
             search_items = []
             search_results = await asyncio.gather(
                 *(
@@ -287,20 +332,45 @@ async def _research_with_tavily(
                     if identity_unverified
                     else "completed",
                 )
-            prioritized = _prioritize_sources(search_items)
-            selected = _select_sources_for_dimensions(
-                prioritized,
-                [dimension for _, dimension in search_requests],
-            )
-            extracted = await _extract(client, selected, user_query)
-            evidence = []
-            for item in selected:
-                evidence_item = _evidence_from_result(
-                    item,
-                    extracted.get(item["url"]),
+            with observation(
+                "retrieval.tavily.source_selection",
+                as_type="chain",
+                input={"candidate_count": len(search_items)},
+            ) as selection_span:
+                prioritized = _prioritize_sources(search_items)
+                selected = _select_sources_for_dimensions(
+                    prioritized,
+                    [dimension for _, dimension in search_requests],
                 )
-                if evidence_item is not None:
-                    evidence.append(evidence_item)
+                if selection_span is not None:
+                    selection_span.update(
+                        output={
+                            "prioritized_source_count": len(prioritized),
+                            "selected_source_count": len(selected),
+                            "selected_dimensions": [
+                                item.get("research_dimension")
+                                for item in selected
+                            ],
+                        }
+                    )
+            extracted = await _extract(client, selected, user_query)
+            with observation(
+                "retrieval.tavily.evidence_mapping",
+                as_type="chain",
+                input={"selected_source_count": len(selected)},
+            ) as mapping_span:
+                evidence = []
+                for item in selected:
+                    evidence_item = _evidence_from_result(
+                        item,
+                        extracted.get(item["url"]),
+                    )
+                    if evidence_item is not None:
+                        evidence.append(evidence_item)
+                if mapping_span is not None:
+                    mapping_span.update(
+                        output={"evidence_count": len(evidence)}
+                    )
             return (
                 evidence,
                 "identity_unverified"
@@ -405,43 +475,66 @@ async def _search(
     industry_only: bool = False,
     research_dimension: str,
 ) -> list[dict[str, Any]]:
-    result = await asyncio.wait_for(
-        client.call_tool(
-            "tavily_search",
-            {
-                "query": query,
-                "search_depth": "advanced",
-                "topic": "general",
-                "max_results": _MAX_SEARCH_RESULTS,
-                "include_raw_content": False,
-            },
-        ),
-        timeout=_TOOL_TIMEOUT_SECONDS,
-    )
-    if result.is_error:
-        raise RuntimeError("Tavily search tool returned an error.")
-    candidates = _parse_tool_results(result)
+    with observation(
+        "retrieval.tavily.search",
+        as_type="tool",
+        input={"query": query, "research_dimension": research_dimension},
+        metadata={"industry_only": industry_only},
+    ) as search_span:
+        result = await asyncio.wait_for(
+            client.call_tool(
+                "tavily_search",
+                {
+                    "query": query,
+                    "search_depth": "advanced",
+                    "topic": "general",
+                    "max_results": _MAX_SEARCH_RESULTS,
+                    "include_raw_content": False,
+                },
+            ),
+            timeout=_TOOL_TIMEOUT_SECONDS,
+        )
+        if result.is_error:
+            raise RuntimeError("Tavily search tool returned an error.")
+        candidates = _parse_tool_results(result)
+        if search_span is not None:
+            search_span.update(
+                output={"candidate_count": len(candidates)}
+            )
     if not candidates:
         return []
 
-    assessments = (
-        await _assess_candidates(
-            query=query,
-            user_query=user_query,
-            entities=entities,
-            internal_context=internal_context,
-            candidates=candidates,
-            industry_only=industry_only,
-            research_dimension=research_dimension,
+    with observation(
+        "retrieval.tavily.candidate_assessment",
+        as_type="chain",
+        input={
+            "candidate_count": len(candidates),
+            "research_dimension": research_dimension,
+        },
+        metadata={"assessment_method": "llm" if entities else "rules"},
+    ) as assessment_span:
+        assessments = (
+            await _assess_candidates(
+                query=query,
+                user_query=user_query,
+                entities=entities,
+                internal_context=internal_context,
+                candidates=candidates,
+                industry_only=industry_only,
+                research_dimension=research_dimension,
+            )
+            if entities
+            else _assess_industry_candidates(
+                query,
+                candidates,
+                user_query=user_query,
+                research_dimension=research_dimension,
+            )
         )
-        if entities
-        else _assess_industry_candidates(
-            query,
-            candidates,
-            user_query=user_query,
-            research_dimension=research_dimension,
-        )
-    )
+        if assessment_span is not None:
+            assessment_span.update(
+                output={"accepted_assessment_count": len(assessments)}
+            )
     accepted = []
     for candidate in candidates:
         assessment = assessments.get(candidate["candidate_index"])
@@ -503,6 +596,13 @@ async def _search(
         )
         candidate["research_dimensions"] = candidate_dimensions
         accepted.append(candidate)
+    if search_span is not None:
+        search_span.update(
+            output={
+                "candidate_count": len(candidates),
+                "accepted_source_count": len(accepted),
+            }
+        )
     return accepted
 
 
@@ -565,8 +665,17 @@ async def _assess_candidates(
         "Search candidates:\n"
         f"{json.dumps(candidates, ensure_ascii=True, default=str)}"
     )
-    response = await get_llama_index_llm().acomplete(prompt)
-    parsed = _AssessmentResult.model_validate_json(response.text)
+    with observation(
+        "retrieval.tavily.candidate_judge",
+        as_type="generation",
+        input={"candidate_count": len(candidates), "query": query},
+    ) as judge_span:
+        response = await get_llama_index_llm().acomplete(prompt)
+        parsed = _AssessmentResult.model_validate_json(response.text)
+        if judge_span is not None:
+            judge_span.update(
+                output={"assessment_count": len(parsed.assessments)}
+            )
     indexes = [item.candidate_index for item in parsed.assessments]
     if sorted(indexes) != list(range(len(candidates))):
         raise ValueError(
@@ -691,34 +800,56 @@ async def _extract(
     query: str,
 ) -> dict[str, dict[str, str]]:
     urls = [item["url"] for item in selected]
-    try:
-        result = await asyncio.wait_for(
-            client.call_tool(
-                "tavily_extract",
-                {
-                    "urls": urls,
-                    "query": query,
-                    "extract_depth": "basic",
-                    "format": "markdown",
-                },
-            ),
-            timeout=_TOOL_TIMEOUT_SECONDS,
-        )
-    except Exception as error:
-        logger.warning(
-            "Tavily extraction failed; search excerpts will be retained "
-            "where available error_type=%s.",
-            type(error).__name__,
-        )
-        return {}
-    if result.is_error:
-        logger.warning("Tavily extraction tool returned an error.")
-        return {}
-    return {
-        item["url"]: item
-        for item in _parse_tool_results(result)
-        if item.get("url")
-    }
+    with observation(
+        "retrieval.tavily.extract",
+        as_type="tool",
+        input={"source_count": len(urls), "query": query},
+    ) as extract_span:
+        try:
+            result = await asyncio.wait_for(
+                client.call_tool(
+                    "tavily_extract",
+                    {
+                        "urls": urls,
+                        "query": query,
+                        "extract_depth": "basic",
+                        "format": "markdown",
+                    },
+                ),
+                timeout=_TOOL_TIMEOUT_SECONDS,
+            )
+        except Exception as error:
+            logger.warning(
+                "Tavily extraction failed; search excerpts will be retained "
+                "where available error_type=%s.",
+                type(error).__name__,
+            )
+            if extract_span is not None:
+                extract_span.update(
+                    level="WARNING",
+                    status_message=type(error).__name__,
+                    output={"extracted_source_count": 0},
+                )
+            return {}
+        if result.is_error:
+            logger.warning("Tavily extraction tool returned an error.")
+            if extract_span is not None:
+                extract_span.update(
+                    level="WARNING",
+                    status_message="tavily_extract_returned_error",
+                    output={"extracted_source_count": 0},
+                )
+            return {}
+        extracted = {
+            item["url"]: item
+            for item in _parse_tool_results(result)
+            if item.get("url")
+        }
+        if extract_span is not None:
+            extract_span.update(
+                output={"extracted_source_count": len(extracted)}
+            )
+        return extracted
 
 
 def _parse_tool_results(result: Any) -> list[dict[str, Any]]:
