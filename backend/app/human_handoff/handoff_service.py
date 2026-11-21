@@ -10,6 +10,8 @@ from app.config.settings import (
     faithfulness_threshold as FAITHFULNESS_THRESHOLD,
     relevance_threshold as RELEVANCE_THRESHOLD,
     confidence_threshold as CONFIDENCE_THRESHOLD,
+    context_precision_threshold as CONTEXT_PRECISION_THRESHOLD,
+    evaluation_threshold_tolerance as EVALUATION_THRESHOLD_TOLERANCE,
     smtp_host as SMTP_HOST,
     smtp_port as SMTP_PORT,
     smtp_username as SMTP_USERNAME,
@@ -58,12 +60,33 @@ def evaluate_score(
                 "trigger": True,
                 "reason": f"{metric} evaluation unavailable",
             }
-    if faithfulness is not None and faithfulness < FAITHFULNESS_THRESHOLD:
+    if (
+        faithfulness is not None
+        and faithfulness
+        < max(0.0, FAITHFULNESS_THRESHOLD - EVALUATION_THRESHOLD_TOLERANCE)
+    ):
         return {"trigger": True, "reason": "faithfulness below threshold"}
-    if relevance is not None and relevance < RELEVANCE_THRESHOLD:
+    if (
+        relevance is not None
+        and relevance
+        < max(0.0, RELEVANCE_THRESHOLD - EVALUATION_THRESHOLD_TOLERANCE)
+    ):
         return {"trigger": True, "reason": "answer relevance below threshold"}
-    if confidence is not None and confidence < CONFIDENCE_THRESHOLD:
+    if (
+        confidence is not None
+        and confidence
+        < max(0.0, CONFIDENCE_THRESHOLD - EVALUATION_THRESHOLD_TOLERANCE)
+    ):
         return {"trigger": True, "reason": "LLM judge confidence below threshold"}
+    if (
+        context_precision is not None
+        and context_precision
+        < max(
+            0.0,
+            CONTEXT_PRECISION_THRESHOLD - EVALUATION_THRESHOLD_TOLERANCE,
+        )
+    ):
+        return {"trigger": True, "reason": "context precision below threshold"}
     return {"trigger": False, "reason": "no escalation needed"}
 
 

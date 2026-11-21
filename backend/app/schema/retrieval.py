@@ -30,7 +30,6 @@ AnswerStatus = Literal[
 ]
 ExternalVerificationStatus = Literal[
     "not_independently_verified",
-    "independently_verified",
 ]
 
 
@@ -63,7 +62,6 @@ class RetrievedEvidence:
         if evidence_type not in {
             "structured_fact",
             "source_reported_claim",
-            "independently_verified_fact",
             "derived_interpretation",
         }:
             evidence_type = (
@@ -298,7 +296,6 @@ class SourceCitation(BaseModel):
     evidence_type: Literal[
         "structured_fact",
         "source_reported_claim",
-        "independently_verified_fact",
         "derived_interpretation",
     ]
     entity_identity_match_status: str | None = None

@@ -76,6 +76,19 @@ if not all([langfuse_secret_key, langfuse_public_key]):
 
 #extract the thresholds for human handoff from the environment variables
 faithfulness_threshold = float(os.environ.get("FAITHFULNESS_THRESHOLD", 0.8))
+_legacy_faithfulness_tolerance = os.environ.get(
+    "FAITHFULNESS_THRESHOLD_TOLERANCE"
+)
+evaluation_threshold_tolerance = float(
+    os.environ.get(
+        "EVALUATION_THRESHOLD_TOLERANCE",
+        (
+            _legacy_faithfulness_tolerance
+            if _legacy_faithfulness_tolerance is not None
+            else 0.01
+        ),
+    )
+)
 relevance_threshold = float(os.environ.get("RELEVANCE_THRESHOLD", 0.75))
 confidence_threshold = float(os.environ.get("CONFIDENCE_THRESHOLD", 0.8))
 context_precision_threshold = float(
@@ -91,11 +104,36 @@ if any(
     )
 ):
     raise ValueError("Evaluation thresholds must be between 0.0 and 1.0.")
+if not 0 <= evaluation_threshold_tolerance <= 1:
+    raise ValueError(
+        "EVALUATION_THRESHOLD_TOLERANCE must be between 0.0 and 1.0."
+    )
+if (
+    _legacy_faithfulness_tolerance is not None
+    and "EVALUATION_THRESHOLD_TOLERANCE" not in os.environ
+):
+    logger.warning(
+        "FAITHFULNESS_THRESHOLD_TOLERANCE is deprecated; use "
+        "EVALUATION_THRESHOLD_TOLERANCE."
+    )
 
-# Number of additional specialist review/refinement attempts after the first pass.
-max_review_iterations = int(os.environ.get("MAX_REVIEW_ITERATIONS", 1))
-if max_review_iterations < 0:
-    raise ValueError("MAX_REVIEW_ITERATIONS must be zero or greater.")
+# Number of additional specialist refinement attempts after the first pass.
+_legacy_review_attempts = os.environ.get("MAX_REVIEW_ITERATIONS")
+max_refinement_attempts = int(
+    os.environ.get(
+        "MAX_REFINEMENT_ATTEMPTS",
+        _legacy_review_attempts if _legacy_review_attempts is not None else 1,
+    )
+)
+if (
+    _legacy_review_attempts is not None
+    and "MAX_REFINEMENT_ATTEMPTS" not in os.environ
+):
+    logger.warning(
+        "MAX_REVIEW_ITERATIONS is deprecated; use MAX_REFINEMENT_ATTEMPTS."
+    )
+if max_refinement_attempts < 0:
+    raise ValueError("MAX_REFINEMENT_ATTEMPTS must be zero or greater.")
 
 #extract the SMTP configuration for human handoff from the environment variables
 smtp_host = os.environ.get("SMTP_HOST")

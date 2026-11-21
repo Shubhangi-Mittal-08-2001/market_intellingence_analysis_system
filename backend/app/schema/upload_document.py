@@ -18,7 +18,14 @@ class DocumentUploadResponse(BaseModel):
         default=False,
         description="Whether this upload matched an existing document and skipped ingestion.",
     )
-    chunks_created: int = Field(..., ge=0, description="Number of searchable chunks created.")
+    chunks_created: int = Field(
+        ...,
+        ge=0,
+        description=(
+            "Number of indexed searchable nodes, including text chunks, "
+            "table content, and image captions."
+        ),
+    )
     content_types: dict[str, int] = Field(..., description="Number of chunks created for each content type.")
     image_captions_generated: int = Field(
         ..., ge=0, description="Number of image captions generated."

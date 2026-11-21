@@ -270,6 +270,18 @@ async def query_documents(
                 status_code=502,
                 detail=error.public_message,
             ) from error
+        except Exception as error:
+            logger.exception(
+                "RAG request failed unexpectedly request_id=%s.",
+                request_id_context.get(),
+            )
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "We couldn't complete your answer right now. "
+                    "Please try again."
+                ),
+            ) from error
 
 
 @router.get(

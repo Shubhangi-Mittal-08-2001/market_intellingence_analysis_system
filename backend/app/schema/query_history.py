@@ -1,7 +1,7 @@
 """Response schemas for listing and viewing persisted query history."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -26,6 +26,9 @@ class QueryHistorySummary(BaseModel):
     query: str
     normalized_query: str | None
     query_type: QueryType | None
+    llm_provider: str | None
+    llm_model: str | None
+    human_handoff: dict[str, Any] | None
     answer: str | None
     evidence_sufficient: bool | None
     status: QueryStatus

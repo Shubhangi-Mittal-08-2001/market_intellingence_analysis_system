@@ -147,10 +147,18 @@ def classify_query(normalized_query: str) -> QueryClassification:
             exact_match=bool(_QUOTED_TEXT.search(normalized_query)),
         )
     if is_document_summary_query(normalized_query):
+        methods: list[RetrievalMethod] = ["semantic"]
+        exact_match = bool(_QUOTED_TEXT.search(normalized_query))
+        if exact_match or _KEYWORD_CUES.search(normalized_query):
+            methods.append("bm25")
+        reason = (
+            "Document summaries use semantic retrieval; lexical retrieval is "
+            "added only when the query explicitly requests exact or keyword matching."
+        )
         return _classification_from_methods(
-            ["semantic", "bm25"],
-            "Document summaries use dense and lexical retrieval for coverage.",
-            exact_match=bool(_QUOTED_TEXT.search(normalized_query)),
+            methods,
+            reason,
+            exact_match=exact_match,
         )
     industry_signal_requested = bool(
         _INDUSTRY_SIGNAL_CUES.search(normalized_query)

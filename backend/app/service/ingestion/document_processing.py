@@ -253,6 +253,11 @@ def process_document(
         if span is not None:
             span.update(output={"images": image_captions_generated})
 
+    if not all_nodes:
+        raise ValueError(
+            f"No indexable text, tables, or image captions found in {source_name}."
+        )
+
     _link_nodes_to_document(all_nodes, source_document_id, source_user_id)
 
     content_types: Dict[str, int] = {}

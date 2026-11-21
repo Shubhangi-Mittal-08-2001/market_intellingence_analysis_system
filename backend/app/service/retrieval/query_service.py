@@ -360,8 +360,11 @@ def _execute_query(
                     span.update(
                         level="ERROR",
                         status_message="query_history_persistence_failed",
-                        output={"status": "answer_returned_history_incomplete"},
+                        output={"status": "failed_history_incomplete"},
                     )
+                # Do not report a completed answer when its durable history,
+                # evidence, and evaluation record could not be committed.
+                raise persistence_error
             else:
                 if span is not None:
                     span.update(output={"status": "completed"})

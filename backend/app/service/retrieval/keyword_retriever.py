@@ -97,6 +97,7 @@ def _build_bm25_retriever(
             "user_id": user_id,
             "candidate_limit": _CANDIDATE_LIMIT,
         }
+        conditions: list[str] = []
         if document_id:
             conditions.append("metadata_ ->> 'document_id' = :document_id")
             parameters["document_id"] = document_id
@@ -106,7 +107,6 @@ def _build_bm25_retriever(
             )
             parameters["exact_phrase"] = phrase
         else:
-            conditions = []
             for index, term in enumerate(terms):
                 parameter = f"term_{index}"
                 conditions.append(

@@ -42993,3 +42993,1116 @@ For Market Intelligence (example: What trends drive AI analytics?), the Retrieva
 2026-11-21 13:15:13 | DEBUG | app.observability.tracing | request_id=b7cadcfd-67e6-44fe-a75c-875e27b6683c | Flushed Langfuse observations.
 2026-11-21 13:15:50 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
 2026-11-21 13:15:50 | INFO | main | request_id=- | Application shutdown
+2026-11-21 13:41:29 | INFO | main | request_id=- | Application startup
+2026-11-21 13:41:45 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-21 13:41:45 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=azure model=gpt-5-mini
+2026-11-21 13:41:45 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=6196.6.
+2026-11-21 13:42:00 | INFO | app.observability.tracing | request_id=2b7ae175-2200-4bb0-bc6a-1db139cdc3e8 | HTTP request started method=GET.
+2026-11-21 13:42:01 | INFO | app.observability.tracing | request_id=2b7ae175-2200-4bb0-bc6a-1db139cdc3e8 | HTTP request completed method=GET route=/health status_code=200 elapsed_ms=519.2.
+2026-11-21 13:42:01 | INFO | app.observability.tracing | request_id=fe19663f-7c34-488c-b839-685be69d455b | HTTP request started method=GET.
+2026-11-21 13:42:01 | DEBUG | urllib3.connectionpool | request_id=2b7ae175-2200-4bb0-bc6a-1db139cdc3e8 | Starting new HTTPS connection (1): cloud.langfuse.com:443
+2026-11-21 13:42:01 | INFO | app.observability.tracing | request_id=fe19663f-7c34-488c-b839-685be69d455b | HTTP request completed method=GET route=/health status_code=200 elapsed_ms=18.9.
+2026-11-21 13:42:02 | DEBUG | urllib3.connectionpool | request_id=2b7ae175-2200-4bb0-bc6a-1db139cdc3e8 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:42:02 | DEBUG | urllib3.connectionpool | request_id=2b7ae175-2200-4bb0-bc6a-1db139cdc3e8 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:42:02 | DEBUG | app.observability.tracing | request_id=2b7ae175-2200-4bb0-bc6a-1db139cdc3e8 | Flushed Langfuse observations.
+2026-11-21 13:42:02 | DEBUG | app.observability.tracing | request_id=fe19663f-7c34-488c-b839-685be69d455b | Flushed Langfuse observations.
+2026-11-21 13:42:07 | INFO | app.observability.tracing | request_id=931e4901-5085-4400-86f6-83e55a84323e | HTTP request started method=GET.
+2026-11-21 13:42:07 | INFO | app.observability.tracing | request_id=931e4901-5085-4400-86f6-83e55a84323e | HTTP request completed method=GET route=/health status_code=200 elapsed_ms=3.9.
+2026-11-21 13:42:07 | INFO | app.observability.tracing | request_id=bc08d595-b523-4421-a613-9b31908262b6 | HTTP request started method=GET.
+2026-11-21 13:42:07 | INFO | app.observability.tracing | request_id=bc08d595-b523-4421-a613-9b31908262b6 | HTTP request completed method=GET route=/health status_code=200 elapsed_ms=6.6.
+2026-11-21 13:42:07 | DEBUG | urllib3.connectionpool | request_id=931e4901-5085-4400-86f6-83e55a84323e | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:42:07 | DEBUG | urllib3.connectionpool | request_id=931e4901-5085-4400-86f6-83e55a84323e | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:42:07 | DEBUG | app.observability.tracing | request_id=931e4901-5085-4400-86f6-83e55a84323e | Flushed Langfuse observations.
+2026-11-21 13:42:07 | DEBUG | app.observability.tracing | request_id=bc08d595-b523-4421-a613-9b31908262b6 | Flushed Langfuse observations.
+2026-11-21 13:42:08 | INFO | app.observability.tracing | request_id=9cb9ac55-9ba1-4707-ba68-739ce50a384e | HTTP request started method=OPTIONS.
+2026-11-21 13:42:08 | INFO | app.observability.tracing | request_id=9cb9ac55-9ba1-4707-ba68-739ce50a384e | HTTP request completed method=OPTIONS route=<unmatched> status_code=200 elapsed_ms=2.4.
+2026-11-21 13:42:08 | INFO | app.observability.tracing | request_id=d7224b62-c0f4-4ed2-952a-fd0222764aa6 | HTTP request started method=GET.
+2026-11-21 13:42:08 | INFO | app.observability.tracing | request_id=12508ac5-fe2e-4025-bc27-093097f6cf2c | HTTP request started method=OPTIONS.
+2026-11-21 13:42:08 | DEBUG | urllib3.connectionpool | request_id=d7224b62-c0f4-4ed2-952a-fd0222764aa6 | Starting new HTTPS connection (1): dev-fgmah1y7g080hor5.us.auth0.com:443
+2026-11-21 13:42:08 | INFO | app.observability.tracing | request_id=12508ac5-fe2e-4025-bc27-093097f6cf2c | HTTP request completed method=OPTIONS route=<unmatched> status_code=200 elapsed_ms=4.6.
+2026-11-21 13:42:08 | INFO | app.observability.tracing | request_id=ec3adbd2-e385-4344-8e02-830e22ae10b0 | HTTP request started method=OPTIONS.
+2026-11-21 13:42:08 | INFO | app.observability.tracing | request_id=ec3adbd2-e385-4344-8e02-830e22ae10b0 | HTTP request completed method=OPTIONS route=<unmatched> status_code=200 elapsed_ms=2.9.
+2026-11-21 13:42:08 | INFO | app.observability.tracing | request_id=25bbf181-191a-43cd-85af-8cbf5a3a7059 | HTTP request started method=GET.
+2026-11-21 13:42:08 | INFO | app.observability.tracing | request_id=725f1088-8116-4db8-a2bd-35ddaefe345b | HTTP request started method=GET.
+2026-11-21 13:42:08 | DEBUG | urllib3.connectionpool | request_id=25bbf181-191a-43cd-85af-8cbf5a3a7059 | Starting new HTTPS connection (1): dev-fgmah1y7g080hor5.us.auth0.com:443
+2026-11-21 13:42:08 | DEBUG | urllib3.connectionpool | request_id=725f1088-8116-4db8-a2bd-35ddaefe345b | Starting new HTTPS connection (1): dev-fgmah1y7g080hor5.us.auth0.com:443
+2026-11-21 13:42:08 | DEBUG | urllib3.connectionpool | request_id=9cb9ac55-9ba1-4707-ba68-739ce50a384e | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:42:08 | DEBUG | urllib3.connectionpool | request_id=9cb9ac55-9ba1-4707-ba68-739ce50a384e | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:42:08 | DEBUG | app.observability.tracing | request_id=9cb9ac55-9ba1-4707-ba68-739ce50a384e | Flushed Langfuse observations.
+2026-11-21 13:42:08 | DEBUG | app.observability.tracing | request_id=12508ac5-fe2e-4025-bc27-093097f6cf2c | Flushed Langfuse observations.
+2026-11-21 13:42:08 | DEBUG | app.observability.tracing | request_id=ec3adbd2-e385-4344-8e02-830e22ae10b0 | Flushed Langfuse observations.
+2026-11-21 13:42:09 | DEBUG | urllib3.connectionpool | request_id=725f1088-8116-4db8-a2bd-35ddaefe345b | https://dev-fgmah1y7g080hor5.us.auth0.com:443 "GET /.well-known/jwks.json HTTP/1.1" 200 None
+2026-11-21 13:42:09 | DEBUG | urllib3.connectionpool | request_id=25bbf181-191a-43cd-85af-8cbf5a3a7059 | https://dev-fgmah1y7g080hor5.us.auth0.com:443 "GET /.well-known/jwks.json HTTP/1.1" 200 None
+2026-11-21 13:42:09 | DEBUG | urllib3.connectionpool | request_id=d7224b62-c0f4-4ed2-952a-fd0222764aa6 | https://dev-fgmah1y7g080hor5.us.auth0.com:443 "GET /.well-known/jwks.json HTTP/1.1" 200 None
+2026-11-21 13:42:10 | INFO | app.observability.tracing | request_id=725f1088-8116-4db8-a2bd-35ddaefe345b | HTTP request completed method=GET route=/queries status_code=200 elapsed_ms=2557.2.
+2026-11-21 13:42:10 | DEBUG | urllib3.connectionpool | request_id=725f1088-8116-4db8-a2bd-35ddaefe345b | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:42:10 | DEBUG | app.observability.tracing | request_id=725f1088-8116-4db8-a2bd-35ddaefe345b | Flushed Langfuse observations.
+2026-11-21 13:42:11 | INFO | app.observability.tracing | request_id=25bbf181-191a-43cd-85af-8cbf5a3a7059 | HTTP request completed method=GET route=/sessions status_code=200 elapsed_ms=3463.8.
+2026-11-21 13:42:11 | DEBUG | urllib3.connectionpool | request_id=25bbf181-191a-43cd-85af-8cbf5a3a7059 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:42:11 | DEBUG | app.observability.tracing | request_id=25bbf181-191a-43cd-85af-8cbf5a3a7059 | Flushed Langfuse observations.
+2026-11-21 13:42:13 | INFO | app.observability.tracing | request_id=d7224b62-c0f4-4ed2-952a-fd0222764aa6 | HTTP request completed method=GET route=/documents status_code=200 elapsed_ms=5799.4.
+2026-11-21 13:42:13 | INFO | app.observability.tracing | request_id=4b5c43b0-f94a-441e-8f33-b2e876187301 | HTTP request started method=GET.
+2026-11-21 13:42:13 | INFO | app.observability.tracing | request_id=d4fd8c95-1d6f-4930-a509-0bed6cd1714d | HTTP request started method=GET.
+2026-11-21 13:42:13 | INFO | app.observability.tracing | request_id=a0b8d8cf-b94b-4c4c-911c-23f4e5008199 | HTTP request started method=GET.
+2026-11-21 13:42:14 | DEBUG | urllib3.connectionpool | request_id=d7224b62-c0f4-4ed2-952a-fd0222764aa6 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:42:14 | DEBUG | urllib3.connectionpool | request_id=d7224b62-c0f4-4ed2-952a-fd0222764aa6 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:42:14 | DEBUG | app.observability.tracing | request_id=d7224b62-c0f4-4ed2-952a-fd0222764aa6 | Flushed Langfuse observations.
+2026-11-21 13:42:15 | INFO | app.observability.tracing | request_id=d4fd8c95-1d6f-4930-a509-0bed6cd1714d | HTTP request completed method=GET route=/sessions status_code=200 elapsed_ms=1198.3.
+2026-11-21 13:42:15 | DEBUG | urllib3.connectionpool | request_id=d4fd8c95-1d6f-4930-a509-0bed6cd1714d | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:42:15 | DEBUG | app.observability.tracing | request_id=d4fd8c95-1d6f-4930-a509-0bed6cd1714d | Flushed Langfuse observations.
+2026-11-21 13:42:15 | INFO | app.observability.tracing | request_id=a0b8d8cf-b94b-4c4c-911c-23f4e5008199 | HTTP request completed method=GET route=/queries status_code=200 elapsed_ms=1428.8.
+2026-11-21 13:42:15 | DEBUG | urllib3.connectionpool | request_id=a0b8d8cf-b94b-4c4c-911c-23f4e5008199 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:42:15 | DEBUG | app.observability.tracing | request_id=a0b8d8cf-b94b-4c4c-911c-23f4e5008199 | Flushed Langfuse observations.
+2026-11-21 13:42:17 | INFO | app.observability.tracing | request_id=4b5c43b0-f94a-441e-8f33-b2e876187301 | HTTP request completed method=GET route=/documents status_code=200 elapsed_ms=3412.4.
+2026-11-21 13:42:17 | DEBUG | urllib3.connectionpool | request_id=4b5c43b0-f94a-441e-8f33-b2e876187301 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:42:17 | DEBUG | app.observability.tracing | request_id=4b5c43b0-f94a-441e-8f33-b2e876187301 | Flushed Langfuse observations.
+2026-11-21 13:42:25 | INFO | app.observability.tracing | request_id=56e42343-44ab-412c-873b-21e20d009f4c | HTTP request started method=OPTIONS.
+2026-11-21 13:42:25 | INFO | app.observability.tracing | request_id=56e42343-44ab-412c-873b-21e20d009f4c | HTTP request completed method=OPTIONS route=<unmatched> status_code=200 elapsed_ms=2.2.
+2026-11-21 13:42:25 | INFO | app.observability.tracing | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | HTTP request started method=POST.
+2026-11-21 13:42:25 | DEBUG | urllib3.connectionpool | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Starting new HTTPS connection (1): dev-fgmah1y7g080hor5.us.auth0.com:443
+2026-11-21 13:42:26 | DEBUG | urllib3.connectionpool | request_id=56e42343-44ab-412c-873b-21e20d009f4c | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:42:26 | DEBUG | urllib3.connectionpool | request_id=56e42343-44ab-412c-873b-21e20d009f4c | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:42:26 | DEBUG | app.observability.tracing | request_id=56e42343-44ab-412c-873b-21e20d009f4c | Flushed Langfuse observations.
+2026-11-21 13:42:26 | DEBUG | urllib3.connectionpool | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | https://dev-fgmah1y7g080hor5.us.auth0.com:443 "GET /userinfo HTTP/1.1" 200 377
+2026-11-21 13:42:26 | INFO | app.routes.query | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | RAG request accepted session_id=710e14c3-d515-4de9-ac60-fe2a0e34284a top_k=8.
+2026-11-21 13:42:26 | DEBUG | app.routes.query | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | RAG query received query_length=31.
+2026-11-21 13:42:26 | INFO | app.service.retrieval.query_service | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | RAG processing started query_id=12df53fd-ee68-4f6c-b718-2b56820a4a6d session_id=710e14c3-d515-4de9-ac60-fe2a0e34284a top_k=8 query_deadline_seconds=140.0 llm_provider=azure llm_model=gpt-5-mini.
+2026-11-21 13:42:28 | INFO | app.service.query_management.repository | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Created query history record query_id=12df53fd-ee68-4f6c-b718-2b56820a4a6d session_id=710e14c3-d515-4de9-ac60-fe2a0e34284a table=market_query_logs.
+2026-11-21 13:42:28 | INFO | app.service.orchestration.query_orchestrator | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Starting query orchestration top_k=8.
+2026-11-21 13:42:31 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:42:32 | INFO | app.service.retrieval.retrieval_service | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Document summary retrieval scoped to latest processed upload document_id=3e0f569a-7f0a-404c-9db3-a563f187383c total_chunks=19 requested_top_k=8.
+2026-11-21 13:42:32 | INFO | app.service.retrieval.retrieval_service | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Query planned type=hybrid methods=semantic,bm25 sql=False semantic=True keyword=True structured_target=none exact_match=False.
+2026-11-21 13:42:32 | DEBUG | app.service.retrieval.retrieval_service | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Query processing completed elapsed_ms=1.0.
+2026-11-21 13:42:32 | INFO | app.service.retrieval.retrieval_service | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Retrieval execution started methods=semantic,bm25 top_k=8 rrf=True.
+2026-11-21 13:42:32 | DEBUG | app.config.llm.provider_factory | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=134.06090730056167.
+2026-11-21 13:42:32 | INFO | app.config.llm.provider_factory | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Selected LlamaIndex LLM provider=azure model=gpt-5-mini
+2026-11-21 13:42:32 | DEBUG | asyncio | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Using proactor: IocpProactor
+2026-11-21 13:42:32 | DEBUG | app.service.retrieval.query_engines | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | LlamaIndex retriever started method=semantic query_length=31.
+2026-11-21 13:42:32 | DEBUG | app.service.retrieval.query_engines | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | LlamaIndex retriever started method=bm25 query_length=31.
+2026-11-21 13:42:32 | ERROR | app.service.retrieval.keyword_retriever | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | BM25 retriever creation failed (error_type=UnboundLocalError).
+2026-11-21 13:42:32 | ERROR | app.service.retrieval.query_engines | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | LlamaIndex retriever failed method=bm25 error_type=RetrievalMethodError cause_type=UnboundLocalError sqlstate=unavailable cause_message=cannot access local variable 'conditions' where it is not associated with a value elapsed_ms=3.5.
+2026-11-21 13:42:32 | DEBUG | openai._base_client | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Building HTTP request: method=POST retries_taken=0
+2026-11-21 13:42:32 | DEBUG | openai._base_client | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Sending HTTP Request: POST
+2026-11-21 13:42:32 | DEBUG | httpcore.connection | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=12.0 socket_options=None
+2026-11-21 13:42:33 | DEBUG | httpcore.connection | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000182D6C52A50>
+2026-11-21 13:42:33 | DEBUG | httpcore.connection | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | start_tls.started ssl_context=<ssl.SSLContext object at 0x00000182D66927B0> server_hostname='shubhangichatassistant.openai.azure.com' timeout=12.0
+2026-11-21 13:42:33 | DEBUG | httpcore.connection | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000182D6C44F50>
+2026-11-21 13:42:33 | DEBUG | httpcore.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 13:42:33 | DEBUG | httpcore.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | send_request_headers.complete
+2026-11-21 13:42:33 | DEBUG | httpcore.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | send_request_body.started request=<Request [b'POST']>
+2026-11-21 13:42:33 | DEBUG | httpcore.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | send_request_body.complete
+2026-11-21 13:42:33 | DEBUG | httpcore.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 13:42:34 | DEBUG | httpcore.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'8344'), (b'Content-Type', b'application/json'), (b'Date', b'Sat, 21 Nov 2026 08:12:34 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'apim-request-id', b'92af1999-5c4d-408a-8fe1-173704aa667e'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2'), (b'x-ratelimit-remaining-tokens', b'149992'), (b'x-ratelimit-limit-tokens', b'150000'), (b'azureml-model-session', b'd20261115042825-6f42dc4d'), (b'x-ms-served-model', b'text-embedding-3-small-1'), (b'x-request-id', b'028c0ede-c9ba-4da9-8d76-98515d1a855c'), (b'x-http2-stream-id', b'787'), (b'x-ms-deployment-name', b'text-embedding-3-small')])
+2026-11-21 13:42:34 | DEBUG | httpcore.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 13:42:34 | DEBUG | httpcore.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | receive_response_body.complete
+2026-11-21 13:42:34 | DEBUG | httpcore.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | response_closed.started
+2026-11-21 13:42:34 | DEBUG | httpcore.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | response_closed.complete
+2026-11-21 13:42:34 | DEBUG | openai._base_client | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | HTTP Response: POST 200
+2026-11-21 13:42:34 | DEBUG | openai._base_client | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | request_id: 028c0ede-c9ba-4da9-8d76-98515d1a855c
+2026-11-21 13:42:36 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:42:39 | DEBUG | llama_index.core.indices.utils | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | > Top 8 nodes:
+> [Node 2cb0d8c4-2898-4be6-9733-ce57373d77bf] [Similarity score:                 0.30302] Competitive Intelligence Methodology
+
+Doc Ref: MCIS-DOC-007 | v1.0 | 2025
+
+Market & Competitive I...
+> [Node 18c3507e-710b-41c5-8f34-9bfb93293067] [Similarity score:                 0.293583] **Competitive Intelligence Methodology** | MCIS-DOC-007 | v1.0 | 2025
+> [Node a4ae7b17-546a-449f-91ac-574f7d455402] [Similarity score:                 0.287705] Table Summary:
+The table lists the Weight, DataNova, InsightGrid, MetricSphere, and QuantEdge val...
+> [Node e3545a80-8f00-41f2-8144-191fbc1e4753] [Similarity score:                 0.277074] **6. MCIS Intelligence Workflow**
+
+```mermaid
+graph LR
+    A["Query Intake"] --> B["Agent Routing...
+> [Node a0e2cafc-3b51-457f-9955-48aac97c3896] [Similarity score:                 0.266068] **Competitive Intelligence Methodology** | MCIS-DOC-007 | v1.0 | 2025
+
+**■ Methodology Note: All ...
+> [Node 06b50b81-3a03-4f87-bf3a-6dd854c58489] [Similarity score:                 0.261278] **Human Escalation Decision Flow**
+
+```mermaid
+graph LR
+    A["Signal Detected"] --> B["Risk Scor...
+> [Node ed844cd2-f5b6-44ce-9a0f-bf8ea836bba6] [Similarity score:                 0.2594] Table Summary:
+The table lists three rows comparing ✓ Recommended Practices against ✗ Prohibited ...
+> [Node 0b9120cd-d160-4d25-8a98-6026f282036a] [Similarity score:                 0.256152] Table Summary:
+The table lists Query Types (Strategic Risk, Escalation Scenario), their Examples ...
+2026-11-21 13:42:39 | INFO | app.service.retrieval.query_engines | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | LlamaIndex retriever completed method=semantic result_count=8 elapsed_ms=6900.3.
+2026-11-21 13:42:39 | WARNING | app.service.retrieval.retrieval_service | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Retrieval completed with failed methods=bm25:RetrievalMethodError successful_methods=semantic result_count=8.
+2026-11-21 13:42:39 | INFO | app.service.retrieval.retrieval_service | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | QueryFusionRetriever RRF completed method_counts=semantic:8,bm25:0 fused_count=8.
+2026-11-21 13:42:39 | INFO | app.service.retrieval.retrieval_service | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | LlamaIndex retrieval completed methods=semantic,bm25 result_count=8 elapsed_ms=7198.9.
+2026-11-21 13:42:39 | INFO | app.service.orchestration.query_orchestrator | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Query delegation selected pattern=controlled agents=[] capabilities=[].
+2026-11-21 13:42:39 | DEBUG | app.service.retrieval.answer_service | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Answer synthesis started evidence_count=8 query_length=263 prompt_evidence_characters=8106 remaining_query_seconds=126.85775740072131.
+2026-11-21 13:42:39 | DEBUG | app.config.llm.provider_factory | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=126.85723329987377.
+2026-11-21 13:42:39 | DEBUG | openai._base_client | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Building HTTP request: method=POST retries_taken=0
+2026-11-21 13:42:39 | DEBUG | openai._base_client | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Sending HTTP Request: POST
+2026-11-21 13:42:39 | DEBUG | httpcore2.connection | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-21 13:42:39 | DEBUG | httpcore2.connection | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x00000182D6C53230>
+2026-11-21 13:42:39 | DEBUG | httpcore2.connection | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x00000182D6C58410> server_hostname='shubhangichatassistant.openai.azure.com' timeout=60.0
+2026-11-21 13:42:40 | DEBUG | httpcore2.connection | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x00000182D6C46C10>
+2026-11-21 13:42:40 | DEBUG | httpcore2.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 13:42:40 | DEBUG | httpcore2.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | send_request_headers.complete
+2026-11-21 13:42:40 | DEBUG | httpcore2.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | send_request_body.started request=<Request [b'POST']>
+2026-11-21 13:42:40 | DEBUG | httpcore2.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | send_request_body.complete
+2026-11-21 13:42:40 | DEBUG | httpcore2.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 13:42:42 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:42:56 | DEBUG | httpcore2.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'5608'), (b'Content-Type', b'application/json'), (b'Date', b'Sat, 21 Nov 2026 08:12:40 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261108064603-a07db6e4'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'247752'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'1c2f7559-b9e0-460a-9bcb-8924a196054b'), (b'apim-request-id', b'8357ad6d-4e0c-4bf3-8d54-72fd0b0b6543'), (b'x-http2-stream-id', b'287'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-21 13:42:56 | INFO | httpx2 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-21 13:42:56 | DEBUG | httpcore2.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 13:42:56 | DEBUG | httpcore2.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | receive_response_body.complete
+2026-11-21 13:42:56 | DEBUG | httpcore2.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | response_closed.started
+2026-11-21 13:42:56 | DEBUG | httpcore2.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | response_closed.complete
+2026-11-21 13:42:56 | DEBUG | openai._base_client | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | HTTP Response: POST 200
+2026-11-21 13:42:56 | DEBUG | openai._base_client | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | request_id: 1c2f7559-b9e0-460a-9bcb-8924a196054b
+2026-11-21 13:42:56 | INFO | app.service.retrieval.answer_service | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Answer synthesized evidence_count=8 cited_source_count=7 evidence_sufficient=False answer_length=3361 elapsed_ms=17078.7.
+2026-11-21 13:42:56 | INFO | app.service.orchestration.query_orchestrator | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Query orchestration completed pattern=controlled agent_count=0.
+2026-11-21 13:42:56 | DEBUG | app.config.llm.provider_factory | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=109.77613640017807.
+2026-11-21 13:42:56 | DEBUG | openai._base_client | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Building HTTP request: method=POST retries_taken=0
+2026-11-21 13:42:56 | DEBUG | openai._base_client | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Sending HTTP Request: POST
+2026-11-21 13:42:56 | DEBUG | httpcore2.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 13:42:56 | DEBUG | httpcore2.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | send_request_headers.complete
+2026-11-21 13:42:56 | DEBUG | httpcore2.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | send_request_body.started request=<Request [b'POST']>
+2026-11-21 13:42:56 | DEBUG | httpcore2.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | send_request_body.complete
+2026-11-21 13:42:56 | DEBUG | httpcore2.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 13:42:57 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:43:30 | DEBUG | httpcore2.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'13908'), (b'Content-Type', b'application/json'), (b'Date', b'Sat, 21 Nov 2026 08:12:56 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261109172822-c4a34ab1'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'247750'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'636fb90a-3e29-45be-b690-253c3fac6f7a'), (b'apim-request-id', b'c7d7ba21-af55-4e9c-81a8-56c44abcf8fd'), (b'x-http2-stream-id', b'327'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-21 13:43:30 | INFO | httpx2 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-21 13:43:30 | DEBUG | httpcore2.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 13:43:30 | DEBUG | httpcore2.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | receive_response_body.complete
+2026-11-21 13:43:30 | DEBUG | httpcore2.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | response_closed.started
+2026-11-21 13:43:30 | DEBUG | httpcore2.http11 | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | response_closed.complete
+2026-11-21 13:43:30 | DEBUG | openai._base_client | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | HTTP Response: POST 200
+2026-11-21 13:43:30 | DEBUG | openai._base_client | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | request_id: 636fb90a-3e29-45be-b690-253c3fac6f7a
+2026-11-21 13:43:30 | INFO | app.service.evaluation.answer_evaluation_service | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Final answer evaluated faithfulness=0.7916666666666666 relevance=0.860 context_precision=1.0 judge_confidence=0.780 factual_claims=24 judged_chunks=8 evidence_count=8 context_complete=True.
+2026-11-21 13:43:30 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='cloud.langfuse.com' port=443 local_address=None timeout=5 socket_options=None
+2026-11-21 13:43:30 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000182D82B0190>
+2026-11-21 13:43:30 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x00000182D6776710> server_hostname='cloud.langfuse.com' timeout=5
+2026-11-21 13:43:30 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000182D6AE4050>
+2026-11-21 13:43:30 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 13:43:30 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-21 13:43:30 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'POST']>
+2026-11-21 13:43:30 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-21 13:43:30 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 13:43:31 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 202, b'Accepted', [(b'Date', b'Sat, 21 Nov 2026 08:13:31 GMT'), (b'Content-Type', b'application/json; charset=utf-8'), (b'Content-Length', b'22'), (b'Connection', b'keep-alive'), (b'X-Robots-Tag', b'noindex'), (b'X-Content-Type-Options', b'nosniff'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Document-Policy', b'js-profiling'), (b'Permissions-Policy', b'autoplay=*, fullscreen=*, microphone=*'), (b'x-frame-options', b'SAMEORIGIN'), (b'Vary', b'Origin, Accept-Encoding'), (b'ETag', b'"95thb8hqb3m"')])
+2026-11-21 13:43:31 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 13:43:31 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-21 13:43:31 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-21 13:43:31 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-21 13:43:31 | INFO | app.service.evaluation.answer_evaluation_service | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Flushed final answer evaluation to Langfuse trace=d9eaad948f6f69850b965976ebb18eaa score_count=4.
+2026-11-21 13:43:31 | WARNING | app.service.retrieval.query_service | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Human handoff triggered query_id=12df53fd-ee68-4f6c-b718-2b56820a4a6d reason=faithfulness below threshold faithfulness=0.7916666666666666 relevance=0.86 judge_confidence=0.78.
+2026-11-21 13:43:35 | INFO | app.human_handoff.handoff_service | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Human handoff email sent successfully.
+2026-11-21 13:43:37 | INFO | app.service.query_management.repository | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Persisted query execution context query_id=12df53fd-ee68-4f6c-b718-2b56820a4a6d session_id=710e14c3-d515-4de9-ac60-fe2a0e34284a table=market_query_execution_details retrieved_evidence_count=8 specialist_evidence_count=0 agent_count=0.
+2026-11-21 13:43:37 | INFO | app.service.query_management.repository | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Updated query history record query_id=12df53fd-ee68-4f6c-b718-2b56820a4a6d session_id=710e14c3-d515-4de9-ac60-fe2a0e34284a table=market_query_logs.
+2026-11-21 13:43:37 | INFO | app.service.retrieval.query_service | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | RAG request completed query_id=12df53fd-ee68-4f6c-b718-2b56820a4a6d session_id=710e14c3-d515-4de9-ac60-fe2a0e34284a retrieved_evidence_count=8 cited_evidence_count=7 source_reference_count=2 evidence_sufficient=False llm_provider=azure llm_model=gpt-5-mini elapsed_ms=71501.6.
+2026-11-21 13:43:37 | INFO | app.observability.tracing | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | HTTP request completed method=POST route=/query status_code=202 elapsed_ms=72022.8.
+2026-11-21 13:43:37 | INFO | app.observability.tracing | request_id=e2419fae-bab6-40d3-9fc8-ca081e286cd6 | HTTP request started method=GET.
+2026-11-21 13:43:37 | INFO | app.observability.tracing | request_id=d1504151-391a-450d-b462-63f020176f9e | HTTP request started method=GET.
+2026-11-21 13:43:37 | INFO | app.observability.tracing | request_id=1dffaef9-4946-410e-b43f-b28f54f3d178 | HTTP request started method=GET.
+2026-11-21 13:43:38 | DEBUG | urllib3.connectionpool | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:43:38 | DEBUG | urllib3.connectionpool | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:43:38 | DEBUG | app.observability.tracing | request_id=0a2dc803-49e8-46dc-8ca6-1f048837867d | Flushed Langfuse observations.
+2026-11-21 13:43:39 | INFO | app.observability.tracing | request_id=d1504151-391a-450d-b462-63f020176f9e | HTTP request completed method=GET route=/sessions status_code=200 elapsed_ms=1201.8.
+2026-11-21 13:43:39 | INFO | app.observability.tracing | request_id=1dffaef9-4946-410e-b43f-b28f54f3d178 | HTTP request completed method=GET route=/queries status_code=200 elapsed_ms=1369.3.
+2026-11-21 13:43:39 | DEBUG | urllib3.connectionpool | request_id=d1504151-391a-450d-b462-63f020176f9e | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:43:39 | DEBUG | urllib3.connectionpool | request_id=d1504151-391a-450d-b462-63f020176f9e | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:43:39 | DEBUG | app.observability.tracing | request_id=d1504151-391a-450d-b462-63f020176f9e | Flushed Langfuse observations.
+2026-11-21 13:43:39 | DEBUG | app.observability.tracing | request_id=1dffaef9-4946-410e-b43f-b28f54f3d178 | Flushed Langfuse observations.
+2026-11-21 13:43:41 | INFO | app.observability.tracing | request_id=e2419fae-bab6-40d3-9fc8-ca081e286cd6 | HTTP request completed method=GET route=/documents status_code=200 elapsed_ms=3350.1.
+2026-11-21 13:43:41 | DEBUG | urllib3.connectionpool | request_id=e2419fae-bab6-40d3-9fc8-ca081e286cd6 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:43:41 | DEBUG | app.observability.tracing | request_id=e2419fae-bab6-40d3-9fc8-ca081e286cd6 | Flushed Langfuse observations.
+2026-11-21 13:43:57 | INFO | app.observability.tracing | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | HTTP request started method=POST.
+2026-11-21 13:43:57 | DEBUG | urllib3.connectionpool | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | Starting new HTTPS connection (1): dev-fgmah1y7g080hor5.us.auth0.com:443
+2026-11-21 13:43:57 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:43:58 | DEBUG | urllib3.connectionpool | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | https://dev-fgmah1y7g080hor5.us.auth0.com:443 "GET /userinfo HTTP/1.1" 200 377
+2026-11-21 13:43:58 | INFO | app.routes.query | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | RAG request accepted session_id=710e14c3-d515-4de9-ac60-fe2a0e34284a top_k=8.
+2026-11-21 13:43:58 | DEBUG | app.routes.query | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | RAG query received query_length=31.
+2026-11-21 13:43:58 | INFO | app.service.retrieval.query_service | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | RAG processing started query_id=e2e95987-37e1-42ea-86d6-ea91c4fe25eb session_id=710e14c3-d515-4de9-ac60-fe2a0e34284a top_k=8 query_deadline_seconds=140.0 llm_provider=azure llm_model=gpt-5-mini.
+2026-11-21 13:44:00 | INFO | app.service.query_management.repository | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | Created query history record query_id=e2e95987-37e1-42ea-86d6-ea91c4fe25eb session_id=710e14c3-d515-4de9-ac60-fe2a0e34284a table=market_query_logs.
+2026-11-21 13:44:00 | INFO | app.service.orchestration.query_orchestrator | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | Starting query orchestration top_k=8.
+2026-11-21 13:44:03 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:44:04 | INFO | app.service.retrieval.retrieval_service | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | Document summary retrieval scoped to latest processed upload document_id=3e0f569a-7f0a-404c-9db3-a563f187383c total_chunks=19 requested_top_k=8.
+2026-11-21 13:44:04 | INFO | app.service.retrieval.retrieval_service | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | Query planned type=hybrid methods=semantic,bm25 sql=False semantic=True keyword=True structured_target=none exact_match=False.
+2026-11-21 13:44:04 | DEBUG | app.service.retrieval.retrieval_service | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | Query processing completed elapsed_ms=1.4.
+2026-11-21 13:44:04 | INFO | app.service.retrieval.retrieval_service | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | Retrieval execution started methods=semantic,bm25 top_k=8 rrf=True.
+2026-11-21 13:44:04 | DEBUG | app.config.llm.provider_factory | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=133.63856179919094.
+2026-11-21 13:44:04 | DEBUG | asyncio | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | Using proactor: IocpProactor
+2026-11-21 13:44:04 | DEBUG | app.service.retrieval.query_engines | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | LlamaIndex retriever started method=semantic query_length=31.
+2026-11-21 13:44:04 | DEBUG | openai._base_client | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | Building HTTP request: method=POST retries_taken=0
+2026-11-21 13:44:04 | DEBUG | app.service.retrieval.query_engines | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | LlamaIndex retriever started method=bm25 query_length=31.
+2026-11-21 13:44:04 | DEBUG | openai._base_client | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | Sending HTTP Request: POST
+2026-11-21 13:44:04 | ERROR | app.service.retrieval.keyword_retriever | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | BM25 retriever creation failed (error_type=UnboundLocalError).
+2026-11-21 13:44:04 | DEBUG | httpcore.connection | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | close.started
+2026-11-21 13:44:04 | ERROR | app.service.retrieval.query_engines | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | LlamaIndex retriever failed method=bm25 error_type=RetrievalMethodError cause_type=UnboundLocalError sqlstate=unavailable cause_message=cannot access local variable 'conditions' where it is not associated with a value elapsed_ms=3.8.
+2026-11-21 13:44:04 | DEBUG | httpcore.connection | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | close.complete
+2026-11-21 13:44:04 | DEBUG | httpcore.connection | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=12.0 socket_options=None
+2026-11-21 13:44:05 | DEBUG | httpcore.connection | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000182D6C7C8A0>
+2026-11-21 13:44:05 | DEBUG | httpcore.connection | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | start_tls.started ssl_context=<ssl.SSLContext object at 0x00000182D66927B0> server_hostname='shubhangichatassistant.openai.azure.com' timeout=12.0
+2026-11-21 13:44:05 | DEBUG | httpcore.connection | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000182D82C43B0>
+2026-11-21 13:44:05 | DEBUG | httpcore.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 13:44:05 | DEBUG | httpcore.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | send_request_headers.complete
+2026-11-21 13:44:05 | DEBUG | httpcore.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | send_request_body.started request=<Request [b'POST']>
+2026-11-21 13:44:05 | DEBUG | httpcore.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | send_request_body.complete
+2026-11-21 13:44:05 | DEBUG | httpcore.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 13:44:06 | DEBUG | httpcore.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'8344'), (b'Content-Type', b'application/json'), (b'Date', b'Sat, 21 Nov 2026 08:14:05 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'apim-request-id', b'2b2c6bf5-9f2e-4990-a63b-bf5dedc44972'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2'), (b'x-ratelimit-remaining-tokens', b'149992'), (b'x-ratelimit-limit-tokens', b'150000'), (b'azureml-model-session', b'd20261112031329-2bd52e52'), (b'x-ms-served-model', b'text-embedding-3-small-1'), (b'x-request-id', b'93a0ac05-0ab2-437f-809f-69d410cbf148'), (b'x-http2-stream-id', b'71'), (b'x-ms-deployment-name', b'text-embedding-3-small')])
+2026-11-21 13:44:06 | DEBUG | httpcore.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 13:44:06 | DEBUG | httpcore.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | receive_response_body.complete
+2026-11-21 13:44:06 | DEBUG | httpcore.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | response_closed.started
+2026-11-21 13:44:06 | DEBUG | httpcore.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | response_closed.complete
+2026-11-21 13:44:06 | DEBUG | openai._base_client | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | HTTP Response: POST 200
+2026-11-21 13:44:06 | DEBUG | openai._base_client | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | request_id: 93a0ac05-0ab2-437f-809f-69d410cbf148
+2026-11-21 13:44:07 | DEBUG | llama_index.core.indices.utils | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | > Top 8 nodes:
+> [Node 2cb0d8c4-2898-4be6-9733-ce57373d77bf] [Similarity score:                 0.303118] Competitive Intelligence Methodology
+
+Doc Ref: MCIS-DOC-007 | v1.0 | 2025
+
+Market & Competitive I...
+> [Node a4ae7b17-546a-449f-91ac-574f7d455402] [Similarity score:                 0.295046] Table Summary:
+The table lists the Weight, DataNova, InsightGrid, MetricSphere, and QuantEdge val...
+> [Node 18c3507e-710b-41c5-8f34-9bfb93293067] [Similarity score:                 0.289124] **Competitive Intelligence Methodology** | MCIS-DOC-007 | v1.0 | 2025
+> [Node e3545a80-8f00-41f2-8144-191fbc1e4753] [Similarity score:                 0.269131] **6. MCIS Intelligence Workflow**
+
+```mermaid
+graph LR
+    A["Query Intake"] --> B["Agent Routing...
+> [Node ed844cd2-f5b6-44ce-9a0f-bf8ea836bba6] [Similarity score:                 0.25926] Table Summary:
+The table lists three rows comparing ✓ Recommended Practices against ✗ Prohibited ...
+> [Node 746191ae-8420-4a34-868d-6f3364b9b554] [Similarity score:                 0.259098] Table Summary:
+The table lists Signal Types (Product launch / major update, Pricing change, Fundi...
+> [Node a0e2cafc-3b51-457f-9955-48aac97c3896] [Similarity score:                 0.257926] **Competitive Intelligence Methodology** | MCIS-DOC-007 | v1.0 | 2025
+
+**■ Methodology Note: All ...
+> [Node 06b50b81-3a03-4f87-bf3a-6dd854c58489] [Similarity score:                 0.256656] **Human Escalation Decision Flow**
+
+```mermaid
+graph LR
+    A["Signal Detected"] --> B["Risk Scor...
+2026-11-21 13:44:07 | INFO | app.service.retrieval.query_engines | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | LlamaIndex retriever completed method=semantic result_count=8 elapsed_ms=2886.5.
+2026-11-21 13:44:07 | WARNING | app.service.retrieval.retrieval_service | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | Retrieval completed with failed methods=bm25:RetrievalMethodError successful_methods=semantic result_count=8.
+2026-11-21 13:44:07 | INFO | app.service.retrieval.retrieval_service | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | QueryFusionRetriever RRF completed method_counts=semantic:8,bm25:0 fused_count=8.
+2026-11-21 13:44:07 | INFO | app.service.retrieval.retrieval_service | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | LlamaIndex retrieval completed methods=semantic,bm25 result_count=8 elapsed_ms=2903.5.
+2026-11-21 13:44:07 | INFO | app.service.orchestration.query_orchestrator | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | Query delegation selected pattern=controlled agents=[] capabilities=[].
+2026-11-21 13:44:07 | DEBUG | app.service.retrieval.answer_service | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | Answer synthesis started evidence_count=8 query_length=263 prompt_evidence_characters=8534 remaining_query_seconds=130.72994799911976.
+2026-11-21 13:44:07 | DEBUG | app.config.llm.provider_factory | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=130.7290638992563.
+2026-11-21 13:44:07 | DEBUG | openai._base_client | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | Building HTTP request: method=POST retries_taken=0
+2026-11-21 13:44:07 | DEBUG | openai._base_client | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | Sending HTTP Request: POST
+2026-11-21 13:44:07 | DEBUG | httpcore2.connection | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | close.started
+2026-11-21 13:44:07 | DEBUG | httpcore2.connection | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | close.complete
+2026-11-21 13:44:07 | DEBUG | httpcore2.connection | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-21 13:44:07 | DEBUG | httpcore2.connection | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x00000182D82B2710>
+2026-11-21 13:44:07 | DEBUG | httpcore2.connection | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x00000182D6C58410> server_hostname='shubhangichatassistant.openai.azure.com' timeout=60.0
+2026-11-21 13:44:08 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:44:08 | DEBUG | httpcore2.connection | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x00000182D6C7CE90>
+2026-11-21 13:44:08 | DEBUG | httpcore2.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 13:44:08 | DEBUG | httpcore2.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | send_request_headers.complete
+2026-11-21 13:44:08 | DEBUG | httpcore2.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | send_request_body.started request=<Request [b'POST']>
+2026-11-21 13:44:08 | DEBUG | httpcore2.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | send_request_body.complete
+2026-11-21 13:44:08 | DEBUG | httpcore2.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 13:44:26 | DEBUG | httpcore2.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'6325'), (b'Content-Type', b'application/json'), (b'Date', b'Sat, 21 Nov 2026 08:14:08 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261108064603-a07db6e4'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'247688'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'488c620f-3679-46a7-8381-87a8142b95e8'), (b'apim-request-id', b'f7c1dfc8-a6a7-48a5-bcbe-f38eaf844457'), (b'x-http2-stream-id', b'97'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-21 13:44:26 | INFO | httpx2 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-21 13:44:26 | DEBUG | httpcore2.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 13:44:26 | DEBUG | httpcore2.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | receive_response_body.complete
+2026-11-21 13:44:26 | DEBUG | httpcore2.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | response_closed.started
+2026-11-21 13:44:26 | DEBUG | httpcore2.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | response_closed.complete
+2026-11-21 13:44:26 | DEBUG | openai._base_client | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | HTTP Response: POST 200
+2026-11-21 13:44:26 | DEBUG | openai._base_client | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | request_id: 488c620f-3679-46a7-8381-87a8142b95e8
+2026-11-21 13:44:26 | DEBUG | app.config.llm.provider_factory | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=112.21415249910206.
+2026-11-21 13:44:26 | DEBUG | openai._base_client | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | Building HTTP request: method=POST retries_taken=0
+2026-11-21 13:44:26 | DEBUG | openai._base_client | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | Sending HTTP Request: POST
+2026-11-21 13:44:26 | DEBUG | httpcore2.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 13:44:26 | DEBUG | httpcore2.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | send_request_headers.complete
+2026-11-21 13:44:26 | DEBUG | httpcore2.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | send_request_body.started request=<Request [b'POST']>
+2026-11-21 13:44:26 | DEBUG | httpcore2.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | send_request_body.complete
+2026-11-21 13:44:26 | DEBUG | httpcore2.http11 | request_id=a3c22d92-3df6-4539-99fe-fd78075092d3 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 13:44:29 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:44:58 | INFO | main | request_id=- | Application startup
+2026-11-21 13:45:12 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-21 13:45:12 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=azure model=gpt-5-mini
+2026-11-21 13:45:12 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=6016.3.
+2026-11-21 13:47:30 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-21 13:47:30 | INFO | main | request_id=- | Application shutdown
+2026-11-21 13:47:42 | INFO | main | request_id=- | Application startup
+2026-11-21 13:47:57 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-21 13:47:57 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=azure model=gpt-5-mini
+2026-11-21 13:47:57 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=5335.9.
+2026-11-21 13:47:57 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-21 13:47:57 | INFO | main | request_id=- | Application shutdown
+2026-11-21 13:48:09 | INFO | main | request_id=- | Application startup
+2026-11-21 13:48:23 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-21 13:48:23 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=azure model=gpt-5-mini
+2026-11-21 13:48:23 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=5742.8.
+2026-11-21 13:48:24 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-21 13:48:24 | INFO | main | request_id=- | Application shutdown
+2026-11-21 13:48:35 | INFO | main | request_id=- | Application startup
+2026-11-21 13:48:51 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-21 13:48:51 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=azure model=gpt-5-mini
+2026-11-21 13:48:51 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=6287.0.
+2026-11-21 13:50:35 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-21 13:50:35 | INFO | main | request_id=- | Application shutdown
+2026-11-21 13:50:46 | INFO | main | request_id=- | Application startup
+2026-11-21 13:51:03 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-21 13:51:03 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=azure model=gpt-5-mini
+2026-11-21 13:51:04 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=5413.2.
+2026-11-21 13:51:04 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-21 13:51:04 | INFO | main | request_id=- | Application shutdown
+2026-11-21 13:51:16 | INFO | main | request_id=- | Application startup
+2026-11-21 13:51:33 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-21 13:51:33 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=azure model=gpt-5-mini
+2026-11-21 13:51:33 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=6964.5.
+2026-11-21 13:51:34 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-21 13:51:34 | INFO | main | request_id=- | Application shutdown
+2026-11-21 13:51:46 | INFO | main | request_id=- | Application startup
+2026-11-21 13:52:03 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-21 13:52:03 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=azure model=gpt-5-mini
+2026-11-21 13:52:03 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=6576.3.
+2026-11-21 13:53:03 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-21 13:53:03 | INFO | main | request_id=- | Application shutdown
+2026-11-21 13:53:14 | INFO | main | request_id=- | Application startup
+2026-11-21 13:53:31 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-21 13:53:31 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=azure model=gpt-5-mini
+2026-11-21 13:53:32 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=5664.1.
+2026-11-21 13:53:32 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-21 13:53:32 | INFO | main | request_id=- | Application shutdown
+2026-11-21 13:53:44 | INFO | main | request_id=- | Application startup
+2026-11-21 13:54:01 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-21 13:54:01 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=azure model=gpt-5-mini
+2026-11-21 13:54:01 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=5802.0.
+2026-11-21 13:54:01 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-21 13:54:01 | INFO | main | request_id=- | Application shutdown
+2026-11-21 13:54:14 | INFO | main | request_id=- | Application startup
+2026-11-21 13:54:31 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-21 13:54:31 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=azure model=gpt-5-mini
+2026-11-21 13:54:31 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=7291.8.
+2026-11-21 13:54:32 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-21 13:54:32 | INFO | main | request_id=- | Application shutdown
+2026-11-21 13:54:46 | INFO | main | request_id=- | Application startup
+2026-11-21 13:55:04 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-21 13:55:04 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=azure model=gpt-5-mini
+2026-11-21 13:55:04 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=6531.9.
+2026-11-21 13:55:35 | INFO | app.observability.tracing | request_id=bfb245ff-8856-436b-8fba-49943c4bcadb | HTTP request started method=OPTIONS.
+2026-11-21 13:55:36 | INFO | app.observability.tracing | request_id=bfb245ff-8856-436b-8fba-49943c4bcadb | HTTP request completed method=OPTIONS route=<unmatched> status_code=200 elapsed_ms=618.4.
+2026-11-21 13:55:36 | DEBUG | urllib3.connectionpool | request_id=bfb245ff-8856-436b-8fba-49943c4bcadb | Starting new HTTPS connection (1): cloud.langfuse.com:443
+2026-11-21 13:55:36 | INFO | app.observability.tracing | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | HTTP request started method=POST.
+2026-11-21 13:55:36 | DEBUG | urllib3.connectionpool | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Starting new HTTPS connection (1): dev-fgmah1y7g080hor5.us.auth0.com:443
+2026-11-21 13:55:37 | DEBUG | urllib3.connectionpool | request_id=bfb245ff-8856-436b-8fba-49943c4bcadb | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:55:37 | DEBUG | app.observability.tracing | request_id=bfb245ff-8856-436b-8fba-49943c4bcadb | Flushed Langfuse observations.
+2026-11-21 13:55:37 | DEBUG | urllib3.connectionpool | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | https://dev-fgmah1y7g080hor5.us.auth0.com:443 "GET /.well-known/jwks.json HTTP/1.1" 200 None
+2026-11-21 13:55:37 | DEBUG | urllib3.connectionpool | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Starting new HTTPS connection (1): dev-fgmah1y7g080hor5.us.auth0.com:443
+2026-11-21 13:55:38 | DEBUG | urllib3.connectionpool | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | https://dev-fgmah1y7g080hor5.us.auth0.com:443 "GET /userinfo HTTP/1.1" 200 377
+2026-11-21 13:55:38 | INFO | app.routes.query | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | RAG request accepted session_id=710e14c3-d515-4de9-ac60-fe2a0e34284a top_k=8.
+2026-11-21 13:55:38 | DEBUG | app.routes.query | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | RAG query received query_length=31.
+2026-11-21 13:55:38 | INFO | app.service.retrieval.query_service | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | RAG processing started query_id=100d5b35-0ef2-4799-a68c-695494aa6feb session_id=710e14c3-d515-4de9-ac60-fe2a0e34284a top_k=8 query_deadline_seconds=140.0 llm_provider=azure llm_model=gpt-5-mini.
+2026-11-21 13:55:40 | INFO | app.service.query_management.repository | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Created query history record query_id=100d5b35-0ef2-4799-a68c-695494aa6feb session_id=710e14c3-d515-4de9-ac60-fe2a0e34284a table=market_query_logs.
+2026-11-21 13:55:40 | INFO | app.service.orchestration.query_orchestrator | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Starting query orchestration top_k=8.
+2026-11-21 13:55:41 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:55:44 | INFO | app.service.retrieval.retrieval_service | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Document summary retrieval scoped to latest processed upload document_id=3e0f569a-7f0a-404c-9db3-a563f187383c total_chunks=19 requested_top_k=8.
+2026-11-21 13:55:44 | INFO | app.service.retrieval.retrieval_service | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Query planned type=hybrid methods=semantic,bm25 sql=False semantic=True keyword=True structured_target=none exact_match=False.
+2026-11-21 13:55:44 | DEBUG | app.service.retrieval.retrieval_service | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Query processing completed elapsed_ms=1.3.
+2026-11-21 13:55:44 | INFO | app.service.retrieval.retrieval_service | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Retrieval execution started methods=semantic,bm25 top_k=8 rrf=True.
+2026-11-21 13:55:44 | DEBUG | app.config.llm.provider_factory | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=133.32029279973358.
+2026-11-21 13:55:44 | INFO | app.config.llm.provider_factory | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Selected LlamaIndex LLM provider=azure model=gpt-5-mini
+2026-11-21 13:55:45 | DEBUG | asyncio | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Using proactor: IocpProactor
+2026-11-21 13:55:45 | DEBUG | app.service.retrieval.query_engines | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | LlamaIndex retriever started method=semantic query_length=31.
+2026-11-21 13:55:45 | DEBUG | app.service.retrieval.query_engines | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | LlamaIndex retriever started method=bm25 query_length=31.
+2026-11-21 13:55:45 | DEBUG | openai._base_client | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Building HTTP request: method=POST retries_taken=0
+2026-11-21 13:55:45 | DEBUG | openai._base_client | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Sending HTTP Request: POST
+2026-11-21 13:55:45 | DEBUG | httpcore.connection | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=12.0 socket_options=None
+2026-11-21 13:55:46 | DEBUG | httpcore.connection | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000235B8F9B770>
+2026-11-21 13:55:46 | DEBUG | httpcore.connection | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | start_tls.started ssl_context=<ssl.SSLContext object at 0x00000235B7A4E710> server_hostname='shubhangichatassistant.openai.azure.com' timeout=12.0
+2026-11-21 13:55:46 | DEBUG | httpcore.connection | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000235B8F95810>
+2026-11-21 13:55:46 | DEBUG | httpcore.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 13:55:46 | DEBUG | httpcore.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | send_request_headers.complete
+2026-11-21 13:55:46 | DEBUG | httpcore.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | send_request_body.started request=<Request [b'POST']>
+2026-11-21 13:55:46 | DEBUG | httpcore.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | send_request_body.complete
+2026-11-21 13:55:46 | DEBUG | httpcore.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 13:55:47 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:55:47 | DEBUG | bm25s | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Building index from IDs objects
+2026-11-21 13:55:47 | INFO | app.service.retrieval.query_engines | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | LlamaIndex retriever completed method=bm25 result_count=8 elapsed_ms=1895.7.
+2026-11-21 13:55:47 | DEBUG | httpcore.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'8344'), (b'Content-Type', b'application/json'), (b'Date', b'Sat, 21 Nov 2026 08:25:46 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'apim-request-id', b'6b4aab3c-b520-46cf-b0ba-025a558e2b16'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2'), (b'x-ratelimit-remaining-tokens', b'149992'), (b'x-ratelimit-limit-tokens', b'150000'), (b'azureml-model-session', b'd20261114040313-3bb0d08d'), (b'x-ms-served-model', b'text-embedding-3-small-1'), (b'x-request-id', b'10b0bb16-56dc-4866-b1e1-5b3d7ca0d852'), (b'x-http2-stream-id', b'301'), (b'x-ms-deployment-name', b'text-embedding-3-small')])
+2026-11-21 13:55:47 | DEBUG | httpcore.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 13:55:47 | DEBUG | httpcore.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | receive_response_body.complete
+2026-11-21 13:55:47 | DEBUG | httpcore.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | response_closed.started
+2026-11-21 13:55:47 | DEBUG | httpcore.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | response_closed.complete
+2026-11-21 13:55:47 | DEBUG | openai._base_client | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | HTTP Response: POST 200
+2026-11-21 13:55:47 | DEBUG | openai._base_client | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | request_id: 10b0bb16-56dc-4866-b1e1-5b3d7ca0d852
+2026-11-21 13:55:52 | DEBUG | llama_index.core.indices.utils | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | > Top 8 nodes:
+> [Node 2cb0d8c4-2898-4be6-9733-ce57373d77bf] [Similarity score:                 0.303118] Competitive Intelligence Methodology
+
+Doc Ref: MCIS-DOC-007 | v1.0 | 2025
+
+Market & Competitive I...
+> [Node a4ae7b17-546a-449f-91ac-574f7d455402] [Similarity score:                 0.295046] Table Summary:
+The table lists the Weight, DataNova, InsightGrid, MetricSphere, and QuantEdge val...
+> [Node 18c3507e-710b-41c5-8f34-9bfb93293067] [Similarity score:                 0.289124] **Competitive Intelligence Methodology** | MCIS-DOC-007 | v1.0 | 2025
+> [Node e3545a80-8f00-41f2-8144-191fbc1e4753] [Similarity score:                 0.269131] **6. MCIS Intelligence Workflow**
+
+```mermaid
+graph LR
+    A["Query Intake"] --> B["Agent Routing...
+> [Node ed844cd2-f5b6-44ce-9a0f-bf8ea836bba6] [Similarity score:                 0.25926] Table Summary:
+The table lists three rows comparing ✓ Recommended Practices against ✗ Prohibited ...
+> [Node 746191ae-8420-4a34-868d-6f3364b9b554] [Similarity score:                 0.259098] Table Summary:
+The table lists Signal Types (Product launch / major update, Pricing change, Fundi...
+> [Node a0e2cafc-3b51-457f-9955-48aac97c3896] [Similarity score:                 0.257926] **Competitive Intelligence Methodology** | MCIS-DOC-007 | v1.0 | 2025
+
+**■ Methodology Note: All ...
+> [Node 06b50b81-3a03-4f87-bf3a-6dd854c58489] [Similarity score:                 0.256656] **Human Escalation Decision Flow**
+
+```mermaid
+graph LR
+    A["Signal Detected"] --> B["Risk Scor...
+2026-11-21 13:55:52 | INFO | app.service.retrieval.query_engines | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | LlamaIndex retriever completed method=semantic result_count=8 elapsed_ms=7118.0.
+2026-11-21 13:55:52 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:55:52 | INFO | app.service.retrieval.retrieval_service | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | QueryFusionRetriever RRF completed method_counts=semantic:8,bm25:8 fused_count=7.
+2026-11-21 13:55:52 | INFO | app.service.retrieval.retrieval_service | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | LlamaIndex retrieval completed methods=semantic,bm25 result_count=7 elapsed_ms=7461.9.
+2026-11-21 13:55:52 | INFO | app.service.orchestration.query_orchestrator | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Query delegation selected pattern=controlled agents=[] capabilities=[].
+2026-11-21 13:55:52 | DEBUG | app.service.retrieval.answer_service | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Answer synthesis started evidence_count=7 query_length=263 prompt_evidence_characters=7562 remaining_query_seconds=125.85214539989829.
+2026-11-21 13:55:52 | DEBUG | app.config.llm.provider_factory | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=125.8513644002378.
+2026-11-21 13:55:52 | DEBUG | openai._base_client | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Building HTTP request: method=POST retries_taken=0
+2026-11-21 13:55:52 | DEBUG | openai._base_client | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Sending HTTP Request: POST
+2026-11-21 13:55:52 | DEBUG | httpcore2.connection | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-21 13:55:52 | DEBUG | httpcore2.connection | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x00000235B8F98590>
+2026-11-21 13:55:52 | DEBUG | httpcore2.connection | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x00000235B9378050> server_hostname='shubhangichatassistant.openai.azure.com' timeout=60.0
+2026-11-21 13:55:53 | DEBUG | httpcore2.connection | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x00000235B8F974D0>
+2026-11-21 13:55:53 | DEBUG | httpcore2.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 13:55:53 | DEBUG | httpcore2.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | send_request_headers.complete
+2026-11-21 13:55:53 | DEBUG | httpcore2.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | send_request_body.started request=<Request [b'POST']>
+2026-11-21 13:55:53 | DEBUG | httpcore2.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | send_request_body.complete
+2026-11-21 13:55:53 | DEBUG | httpcore2.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 13:55:57 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:56:08 | DEBUG | httpcore2.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'5539'), (b'Content-Type', b'application/json'), (b'Date', b'Sat, 21 Nov 2026 08:25:52 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261108064603-a07db6e4'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'247902'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'08a9b079-776b-4596-a872-fff2871a1595'), (b'apim-request-id', b'946bb2a9-585b-4d00-9041-757dddc2f73c'), (b'x-http2-stream-id', b'819'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-21 13:56:08 | INFO | httpx2 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-21 13:56:08 | DEBUG | httpcore2.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 13:56:08 | DEBUG | httpcore2.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | receive_response_body.complete
+2026-11-21 13:56:08 | DEBUG | httpcore2.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | response_closed.started
+2026-11-21 13:56:08 | DEBUG | httpcore2.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | response_closed.complete
+2026-11-21 13:56:08 | DEBUG | openai._base_client | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | HTTP Response: POST 200
+2026-11-21 13:56:08 | DEBUG | openai._base_client | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | request_id: 08a9b079-776b-4596-a872-fff2871a1595
+2026-11-21 13:56:08 | INFO | app.service.retrieval.answer_service | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Answer synthesized evidence_count=7 cited_source_count=6 evidence_sufficient=False answer_length=3320 elapsed_ms=16309.9.
+2026-11-21 13:56:08 | INFO | app.service.orchestration.query_orchestrator | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Query orchestration completed pattern=controlled agent_count=0.
+2026-11-21 13:56:08 | DEBUG | app.config.llm.provider_factory | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=109.53826429974288.
+2026-11-21 13:56:08 | DEBUG | openai._base_client | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Building HTTP request: method=POST retries_taken=0
+2026-11-21 13:56:08 | DEBUG | openai._base_client | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Sending HTTP Request: POST
+2026-11-21 13:56:08 | DEBUG | httpcore2.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 13:56:08 | DEBUG | httpcore2.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | send_request_headers.complete
+2026-11-21 13:56:08 | DEBUG | httpcore2.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | send_request_body.started request=<Request [b'POST']>
+2026-11-21 13:56:08 | DEBUG | httpcore2.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | send_request_body.complete
+2026-11-21 13:56:08 | DEBUG | httpcore2.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 13:56:12 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:56:48 | DEBUG | httpcore2.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'13763'), (b'Content-Type', b'application/json'), (b'Date', b'Sat, 21 Nov 2026 08:26:08 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261109172822-c4a34ab1'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'247824'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'0918d341-e8b1-4f9d-8ec3-b1351f273c71'), (b'apim-request-id', b'89963d24-9622-43eb-9601-f73ffdfaff05'), (b'x-http2-stream-id', b'467'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-21 13:56:48 | INFO | httpx2 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-21 13:56:48 | DEBUG | httpcore2.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 13:56:48 | DEBUG | httpcore2.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | receive_response_body.complete
+2026-11-21 13:56:48 | DEBUG | httpcore2.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | response_closed.started
+2026-11-21 13:56:48 | DEBUG | httpcore2.http11 | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | response_closed.complete
+2026-11-21 13:56:48 | DEBUG | openai._base_client | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | HTTP Response: POST 200
+2026-11-21 13:56:48 | DEBUG | openai._base_client | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | request_id: 0918d341-e8b1-4f9d-8ec3-b1351f273c71
+2026-11-21 13:56:48 | INFO | app.service.evaluation.answer_evaluation_service | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Final answer evaluated faithfulness=0.72 relevance=0.850 context_precision=1.0 judge_confidence=0.800 factual_claims=25 judged_chunks=7 evidence_count=7 context_complete=True.
+2026-11-21 13:56:48 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='cloud.langfuse.com' port=443 local_address=None timeout=5 socket_options=None
+2026-11-21 13:56:49 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000235B9BE07D0>
+2026-11-21 13:56:49 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x00000235B7B2A670> server_hostname='cloud.langfuse.com' timeout=5
+2026-11-21 13:56:49 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x00000235B9620050>
+2026-11-21 13:56:49 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 13:56:49 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-21 13:56:49 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'POST']>
+2026-11-21 13:56:49 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-21 13:56:49 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 13:56:49 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 202, b'Accepted', [(b'Date', b'Sat, 21 Nov 2026 08:26:49 GMT'), (b'Content-Type', b'application/json; charset=utf-8'), (b'Content-Length', b'22'), (b'Connection', b'keep-alive'), (b'X-Robots-Tag', b'noindex'), (b'X-Content-Type-Options', b'nosniff'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Document-Policy', b'js-profiling'), (b'Permissions-Policy', b'autoplay=*, fullscreen=*, microphone=*'), (b'x-frame-options', b'SAMEORIGIN'), (b'Vary', b'Origin, Accept-Encoding'), (b'ETag', b'"95thb8hqb3m"')])
+2026-11-21 13:56:49 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 13:56:49 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-21 13:56:49 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-21 13:56:49 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-21 13:56:49 | INFO | app.service.evaluation.answer_evaluation_service | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Flushed final answer evaluation to Langfuse trace=258dcbccc4e020385a07d615c4f07878 score_count=4.
+2026-11-21 13:56:49 | WARNING | app.service.retrieval.query_service | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Human handoff triggered query_id=100d5b35-0ef2-4799-a68c-695494aa6feb reason=faithfulness below threshold faithfulness=0.72 relevance=0.85 judge_confidence=0.8.
+2026-11-21 13:56:55 | INFO | app.human_handoff.handoff_service | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Human handoff email sent successfully.
+2026-11-21 13:56:57 | INFO | app.service.query_management.repository | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Persisted query execution context query_id=100d5b35-0ef2-4799-a68c-695494aa6feb session_id=710e14c3-d515-4de9-ac60-fe2a0e34284a table=market_query_execution_details retrieved_evidence_count=7 specialist_evidence_count=0 agent_count=0.
+2026-11-21 13:56:57 | INFO | app.service.query_management.repository | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Updated query history record query_id=100d5b35-0ef2-4799-a68c-695494aa6feb session_id=710e14c3-d515-4de9-ac60-fe2a0e34284a table=market_query_logs.
+2026-11-21 13:56:57 | INFO | app.service.retrieval.query_service | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | RAG request completed query_id=100d5b35-0ef2-4799-a68c-695494aa6feb session_id=710e14c3-d515-4de9-ac60-fe2a0e34284a retrieved_evidence_count=7 cited_evidence_count=6 source_reference_count=2 evidence_sufficient=False llm_provider=azure llm_model=gpt-5-mini elapsed_ms=79780.6.
+2026-11-21 13:56:57 | INFO | app.observability.tracing | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | HTTP request completed method=POST route=/query status_code=202 elapsed_ms=81646.4.
+2026-11-21 13:56:57 | INFO | app.observability.tracing | request_id=1076e67d-ded6-4df1-a267-023db80fefae | HTTP request started method=OPTIONS.
+2026-11-21 13:56:57 | INFO | app.observability.tracing | request_id=1076e67d-ded6-4df1-a267-023db80fefae | HTTP request completed method=OPTIONS route=<unmatched> status_code=200 elapsed_ms=54.7.
+2026-11-21 13:56:58 | INFO | app.observability.tracing | request_id=d29cdd63-d213-4a79-8bf1-e1dd0b70e70f | HTTP request started method=GET.
+2026-11-21 13:56:58 | INFO | app.observability.tracing | request_id=a9d0937c-3f5c-4cff-a343-4c36eed53752 | HTTP request started method=OPTIONS.
+2026-11-21 13:56:58 | INFO | app.observability.tracing | request_id=a9d0937c-3f5c-4cff-a343-4c36eed53752 | HTTP request completed method=OPTIONS route=<unmatched> status_code=200 elapsed_ms=3.3.
+2026-11-21 13:56:58 | INFO | app.observability.tracing | request_id=117e28ea-f2a9-4445-9d30-0a235273c192 | HTTP request started method=OPTIONS.
+2026-11-21 13:56:58 | INFO | app.observability.tracing | request_id=117e28ea-f2a9-4445-9d30-0a235273c192 | HTTP request completed method=OPTIONS route=<unmatched> status_code=200 elapsed_ms=2.7.
+2026-11-21 13:56:58 | INFO | app.observability.tracing | request_id=d81e1084-1183-4c0a-a86a-702c976175a3 | HTTP request started method=GET.
+2026-11-21 13:56:58 | INFO | app.observability.tracing | request_id=2fdb129c-6f90-42c5-8928-8c170f6a2dde | HTTP request started method=GET.
+2026-11-21 13:56:58 | DEBUG | urllib3.connectionpool | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:56:58 | DEBUG | urllib3.connectionpool | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:56:58 | DEBUG | app.observability.tracing | request_id=c2365a3e-d6c7-4222-bccb-d697ab21c7c5 | Flushed Langfuse observations.
+2026-11-21 13:56:58 | DEBUG | app.observability.tracing | request_id=1076e67d-ded6-4df1-a267-023db80fefae | Flushed Langfuse observations.
+2026-11-21 13:56:58 | DEBUG | app.observability.tracing | request_id=a9d0937c-3f5c-4cff-a343-4c36eed53752 | Flushed Langfuse observations.
+2026-11-21 13:56:58 | DEBUG | app.observability.tracing | request_id=117e28ea-f2a9-4445-9d30-0a235273c192 | Flushed Langfuse observations.
+2026-11-21 13:57:00 | INFO | app.observability.tracing | request_id=d81e1084-1183-4c0a-a86a-702c976175a3 | HTTP request completed method=GET route=/sessions status_code=200 elapsed_ms=2172.5.
+2026-11-21 13:57:00 | DEBUG | urllib3.connectionpool | request_id=d81e1084-1183-4c0a-a86a-702c976175a3 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:57:00 | DEBUG | app.observability.tracing | request_id=d81e1084-1183-4c0a-a86a-702c976175a3 | Flushed Langfuse observations.
+2026-11-21 13:57:00 | INFO | app.observability.tracing | request_id=2fdb129c-6f90-42c5-8928-8c170f6a2dde | HTTP request completed method=GET route=/queries status_code=200 elapsed_ms=2538.0.
+2026-11-21 13:57:00 | DEBUG | urllib3.connectionpool | request_id=2fdb129c-6f90-42c5-8928-8c170f6a2dde | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:57:00 | DEBUG | app.observability.tracing | request_id=2fdb129c-6f90-42c5-8928-8c170f6a2dde | Flushed Langfuse observations.
+2026-11-21 13:57:01 | INFO | app.observability.tracing | request_id=d29cdd63-d213-4a79-8bf1-e1dd0b70e70f | HTTP request completed method=GET route=/documents status_code=200 elapsed_ms=3170.7.
+2026-11-21 13:57:01 | DEBUG | urllib3.connectionpool | request_id=d29cdd63-d213-4a79-8bf1-e1dd0b70e70f | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 13:57:01 | DEBUG | app.observability.tracing | request_id=d29cdd63-d213-4a79-8bf1-e1dd0b70e70f | Flushed Langfuse observations.
+2026-11-21 13:58:04 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-21 13:58:04 | INFO | main | request_id=- | Application shutdown
+2026-11-21 13:58:18 | INFO | main | request_id=- | Application startup
+2026-11-21 13:58:33 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-21 13:58:33 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=azure model=gpt-5-mini
+2026-11-21 13:58:33 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=5255.6.
+2026-11-21 14:01:28 | INFO | app.observability.tracing | request_id=f0015eb5-fae7-4fa3-8e3b-bbe482f84ba1 | HTTP request started method=OPTIONS.
+2026-11-21 14:01:29 | INFO | app.observability.tracing | request_id=f0015eb5-fae7-4fa3-8e3b-bbe482f84ba1 | HTTP request completed method=OPTIONS route=<unmatched> status_code=200 elapsed_ms=553.6.
+2026-11-21 14:01:29 | DEBUG | urllib3.connectionpool | request_id=f0015eb5-fae7-4fa3-8e3b-bbe482f84ba1 | Starting new HTTPS connection (1): cloud.langfuse.com:443
+2026-11-21 14:01:29 | INFO | app.observability.tracing | request_id=37c1ca47-3fb0-47dc-9961-1e81576e8aa5 | HTTP request started method=POST.
+2026-11-21 14:01:29 | DEBUG | urllib3.connectionpool | request_id=37c1ca47-3fb0-47dc-9961-1e81576e8aa5 | Starting new HTTPS connection (1): dev-fgmah1y7g080hor5.us.auth0.com:443
+2026-11-21 14:01:30 | DEBUG | urllib3.connectionpool | request_id=f0015eb5-fae7-4fa3-8e3b-bbe482f84ba1 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:01:30 | DEBUG | app.observability.tracing | request_id=f0015eb5-fae7-4fa3-8e3b-bbe482f84ba1 | Flushed Langfuse observations.
+2026-11-21 14:01:30 | DEBUG | urllib3.connectionpool | request_id=37c1ca47-3fb0-47dc-9961-1e81576e8aa5 | https://dev-fgmah1y7g080hor5.us.auth0.com:443 "GET /.well-known/jwks.json HTTP/1.1" 200 None
+2026-11-21 14:01:31 | INFO | app.service.query_management.session_repository | request_id=37c1ca47-3fb0-47dc-9961-1e81576e8aa5 | Created query session session_id=381b5836-0f68-41d2-a21f-964dae6e41c7.
+2026-11-21 14:01:31 | INFO | app.observability.tracing | request_id=37c1ca47-3fb0-47dc-9961-1e81576e8aa5 | HTTP request completed method=POST route=/sessions status_code=201 elapsed_ms=2341.3.
+2026-11-21 14:01:31 | INFO | app.observability.tracing | request_id=77a34f08-9449-42f3-adc8-c9522a391c3e | HTTP request started method=GET.
+2026-11-21 14:01:31 | INFO | app.observability.tracing | request_id=4b39a23d-917a-4b1f-9017-b42ddff410c0 | HTTP request started method=GET.
+2026-11-21 14:01:31 | INFO | app.observability.tracing | request_id=3d696b16-ef04-4b01-ae8a-609e5e314ed8 | HTTP request started method=GET.
+2026-11-21 14:01:32 | DEBUG | urllib3.connectionpool | request_id=37c1ca47-3fb0-47dc-9961-1e81576e8aa5 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:01:32 | DEBUG | urllib3.connectionpool | request_id=37c1ca47-3fb0-47dc-9961-1e81576e8aa5 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:01:32 | DEBUG | app.observability.tracing | request_id=37c1ca47-3fb0-47dc-9961-1e81576e8aa5 | Flushed Langfuse observations.
+2026-11-21 14:01:34 | INFO | app.observability.tracing | request_id=4b39a23d-917a-4b1f-9017-b42ddff410c0 | HTTP request completed method=GET route=/sessions status_code=200 elapsed_ms=2887.8.
+2026-11-21 14:01:34 | DEBUG | urllib3.connectionpool | request_id=4b39a23d-917a-4b1f-9017-b42ddff410c0 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:01:34 | DEBUG | app.observability.tracing | request_id=4b39a23d-917a-4b1f-9017-b42ddff410c0 | Flushed Langfuse observations.
+2026-11-21 14:01:34 | INFO | app.observability.tracing | request_id=3d696b16-ef04-4b01-ae8a-609e5e314ed8 | HTTP request completed method=GET route=/queries status_code=200 elapsed_ms=3097.4.
+2026-11-21 14:01:35 | DEBUG | urllib3.connectionpool | request_id=3d696b16-ef04-4b01-ae8a-609e5e314ed8 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:01:35 | DEBUG | app.observability.tracing | request_id=3d696b16-ef04-4b01-ae8a-609e5e314ed8 | Flushed Langfuse observations.
+2026-11-21 14:01:35 | INFO | app.observability.tracing | request_id=77a34f08-9449-42f3-adc8-c9522a391c3e | HTTP request completed method=GET route=/documents status_code=200 elapsed_ms=3844.3.
+2026-11-21 14:01:35 | DEBUG | urllib3.connectionpool | request_id=77a34f08-9449-42f3-adc8-c9522a391c3e | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:01:35 | DEBUG | app.observability.tracing | request_id=77a34f08-9449-42f3-adc8-c9522a391c3e | Flushed Langfuse observations.
+2026-11-21 14:01:40 | INFO | app.observability.tracing | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | HTTP request started method=POST.
+2026-11-21 14:01:40 | DEBUG | urllib3.connectionpool | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Starting new HTTPS connection (1): dev-fgmah1y7g080hor5.us.auth0.com:443
+2026-11-21 14:01:41 | DEBUG | urllib3.connectionpool | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | https://dev-fgmah1y7g080hor5.us.auth0.com:443 "GET /userinfo HTTP/1.1" 200 377
+2026-11-21 14:01:41 | INFO | app.routes.query | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | RAG request accepted session_id=381b5836-0f68-41d2-a21f-964dae6e41c7 top_k=8.
+2026-11-21 14:01:41 | DEBUG | app.routes.query | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | RAG query received query_length=32.
+2026-11-21 14:01:41 | INFO | app.service.retrieval.query_service | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | RAG processing started query_id=46b26c8f-3036-462b-9a25-adbe8a88168b session_id=381b5836-0f68-41d2-a21f-964dae6e41c7 top_k=8 query_deadline_seconds=140.0 llm_provider=azure llm_model=gpt-5-mini.
+2026-11-21 14:01:43 | INFO | app.service.query_management.repository | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Created query history record query_id=46b26c8f-3036-462b-9a25-adbe8a88168b session_id=381b5836-0f68-41d2-a21f-964dae6e41c7 table=market_query_logs.
+2026-11-21 14:01:43 | INFO | app.service.orchestration.query_orchestrator | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Starting query orchestration top_k=8.
+2026-11-21 14:01:44 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:01:47 | INFO | app.service.retrieval.retrieval_service | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Document summary retrieval scoped to latest processed upload document_id=3e0f569a-7f0a-404c-9db3-a563f187383c total_chunks=19 requested_top_k=8.
+2026-11-21 14:01:47 | INFO | app.service.retrieval.retrieval_service | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Query planned type=semantic methods=semantic sql=False semantic=True keyword=False structured_target=none exact_match=False.
+2026-11-21 14:01:47 | DEBUG | app.service.retrieval.retrieval_service | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Query processing completed elapsed_ms=1.9.
+2026-11-21 14:01:47 | INFO | app.service.retrieval.retrieval_service | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Retrieval execution started methods=semantic top_k=8 rrf=False.
+2026-11-21 14:01:47 | DEBUG | app.config.llm.provider_factory | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=133.8259382005781.
+2026-11-21 14:01:47 | INFO | app.config.llm.provider_factory | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Selected LlamaIndex LLM provider=azure model=gpt-5-mini
+2026-11-21 14:01:47 | DEBUG | openai._base_client | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Building HTTP request: method=POST retries_taken=0
+2026-11-21 14:01:47 | DEBUG | openai._base_client | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Sending HTTP Request: POST
+2026-11-21 14:01:47 | DEBUG | httpcore.connection | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=12.0 socket_options=None
+2026-11-21 14:01:48 | DEBUG | httpcore.connection | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000020D31FD6510>
+2026-11-21 14:01:48 | DEBUG | httpcore.connection | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | start_tls.started ssl_context=<ssl.SSLContext object at 0x0000020D30A5E850> server_hostname='shubhangichatassistant.openai.azure.com' timeout=12.0
+2026-11-21 14:01:48 | DEBUG | httpcore.connection | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000020D31F88910>
+2026-11-21 14:01:48 | DEBUG | httpcore.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 14:01:48 | DEBUG | httpcore.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | send_request_headers.complete
+2026-11-21 14:01:48 | DEBUG | httpcore.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | send_request_body.started request=<Request [b'POST']>
+2026-11-21 14:01:48 | DEBUG | httpcore.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | send_request_body.complete
+2026-11-21 14:01:48 | DEBUG | httpcore.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 14:01:49 | DEBUG | httpcore.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'8344'), (b'Content-Type', b'application/json'), (b'Date', b'Sat, 21 Nov 2026 08:31:49 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'apim-request-id', b'81ff1bca-c2ef-403f-bc57-61a28126224b'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2'), (b'x-ratelimit-remaining-tokens', b'149992'), (b'x-ratelimit-limit-tokens', b'150000'), (b'azureml-model-session', b'd20261113033810-38543aea'), (b'x-ms-served-model', b'text-embedding-3-small-1'), (b'x-request-id', b'3e42b8d0-37fe-912f-aec0-bf7e1d0bda23'), (b'x-http2-stream-id', b'731'), (b'x-ms-deployment-name', b'text-embedding-3-small')])
+2026-11-21 14:01:49 | DEBUG | httpcore.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 14:01:49 | DEBUG | httpcore.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | receive_response_body.complete
+2026-11-21 14:01:49 | DEBUG | httpcore.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | response_closed.started
+2026-11-21 14:01:49 | DEBUG | httpcore.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | response_closed.complete
+2026-11-21 14:01:49 | DEBUG | openai._base_client | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | HTTP Response: POST 200
+2026-11-21 14:01:49 | DEBUG | openai._base_client | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | request_id: 3e42b8d0-37fe-912f-aec0-bf7e1d0bda23
+2026-11-21 14:01:49 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:01:55 | DEBUG | llama_index.core.indices.utils | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | > Top 8 nodes:
+> [Node 2cb0d8c4-2898-4be6-9733-ce57373d77bf] [Similarity score:                 0.304275] Competitive Intelligence Methodology
+
+Doc Ref: MCIS-DOC-007 | v1.0 | 2025
+
+Market & Competitive I...
+> [Node 18c3507e-710b-41c5-8f34-9bfb93293067] [Similarity score:                 0.291608] **Competitive Intelligence Methodology** | MCIS-DOC-007 | v1.0 | 2025
+> [Node a4ae7b17-546a-449f-91ac-574f7d455402] [Similarity score:                 0.29119] Table Summary:
+The table lists the Weight, DataNova, InsightGrid, MetricSphere, and QuantEdge val...
+> [Node 746191ae-8420-4a34-868d-6f3364b9b554] [Similarity score:                 0.283691] Table Summary:
+The table lists Signal Types (Product launch / major update, Pricing change, Fundi...
+> [Node e3545a80-8f00-41f2-8144-191fbc1e4753] [Similarity score:                 0.283205] **6. MCIS Intelligence Workflow**
+
+```mermaid
+graph LR
+    A["Query Intake"] --> B["Agent Routing...
+> [Node ed844cd2-f5b6-44ce-9a0f-bf8ea836bba6] [Similarity score:                 0.273434] Table Summary:
+The table lists three rows comparing ✓ Recommended Practices against ✗ Prohibited ...
+> [Node cdf5e0c6-0d71-4b84-bbbd-e69a4002d1f0] [Similarity score:                 0.265905] Table Summary:
+The table lists tiers (Tier 1 — Primary, Tier 2 — Secondary, Tier 3 — Tertiary, Ti...
+> [Node a0e2cafc-3b51-457f-9955-48aac97c3896] [Similarity score:                 0.262506] **Competitive Intelligence Methodology** | MCIS-DOC-007 | v1.0 | 2025
+
+**■ Methodology Note: All ...
+2026-11-21 14:01:55 | INFO | app.service.retrieval.retrieval_service | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Vector query engine completed result_count=8 elapsed_ms=8247.3.
+2026-11-21 14:01:55 | INFO | app.service.orchestration.query_orchestrator | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Query delegation selected pattern=controlled agents=[] capabilities=[].
+2026-11-21 14:01:55 | DEBUG | app.service.retrieval.answer_service | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Answer synthesis started evidence_count=8 query_length=264 prompt_evidence_characters=9423 remaining_query_seconds=125.57339600007981.
+2026-11-21 14:01:55 | DEBUG | app.config.llm.provider_factory | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=125.57273310050368.
+2026-11-21 14:01:55 | DEBUG | openai._base_client | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Building HTTP request: method=POST retries_taken=0
+2026-11-21 14:01:55 | DEBUG | openai._base_client | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Sending HTTP Request: POST
+2026-11-21 14:01:55 | DEBUG | httpcore2.connection | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-21 14:01:55 | DEBUG | httpcore2.connection | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000020D31FD6F90>
+2026-11-21 14:01:55 | DEBUG | httpcore2.connection | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x0000020D3201D4F0> server_hostname='shubhangichatassistant.openai.azure.com' timeout=60.0
+2026-11-21 14:01:56 | DEBUG | httpcore2.connection | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000020D31F8AD50>
+2026-11-21 14:01:56 | DEBUG | httpcore2.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 14:01:56 | DEBUG | httpcore2.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | send_request_headers.complete
+2026-11-21 14:01:56 | DEBUG | httpcore2.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | send_request_body.started request=<Request [b'POST']>
+2026-11-21 14:01:56 | DEBUG | httpcore2.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | send_request_body.complete
+2026-11-21 14:01:56 | DEBUG | httpcore2.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 14:02:00 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:02:19 | DEBUG | httpcore2.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'7095'), (b'Content-Type', b'application/json'), (b'Date', b'Sat, 21 Nov 2026 08:31:56 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261108064603-a07db6e4'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'247519'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'e84cbb16-73f3-40e6-91b8-d9099fab389b'), (b'apim-request-id', b'f75b0857-7c38-4629-97a0-f1157f8fedd7'), (b'x-http2-stream-id', b'621'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-21 14:02:19 | INFO | httpx2 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-21 14:02:19 | DEBUG | httpcore2.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 14:02:19 | DEBUG | httpcore2.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | receive_response_body.complete
+2026-11-21 14:02:19 | DEBUG | httpcore2.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | response_closed.started
+2026-11-21 14:02:19 | DEBUG | httpcore2.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | response_closed.complete
+2026-11-21 14:02:19 | DEBUG | openai._base_client | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | HTTP Response: POST 200
+2026-11-21 14:02:19 | DEBUG | openai._base_client | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | request_id: e84cbb16-73f3-40e6-91b8-d9099fab389b
+2026-11-21 14:02:19 | INFO | app.service.retrieval.answer_service | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Answer synthesized evidence_count=8 cited_source_count=8 evidence_sufficient=False answer_length=4792 elapsed_ms=23655.8.
+2026-11-21 14:02:19 | INFO | app.service.orchestration.query_orchestrator | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Query orchestration completed pattern=controlled agent_count=0.
+2026-11-21 14:02:19 | DEBUG | app.config.llm.provider_factory | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=101.91513700038195.
+2026-11-21 14:02:19 | DEBUG | openai._base_client | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Building HTTP request: method=POST retries_taken=0
+2026-11-21 14:02:19 | DEBUG | openai._base_client | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Sending HTTP Request: POST
+2026-11-21 14:02:19 | DEBUG | httpcore2.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 14:02:19 | DEBUG | httpcore2.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | send_request_headers.complete
+2026-11-21 14:02:19 | DEBUG | httpcore2.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | send_request_body.started request=<Request [b'POST']>
+2026-11-21 14:02:19 | DEBUG | httpcore2.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | send_request_body.complete
+2026-11-21 14:02:19 | DEBUG | httpcore2.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 14:02:22 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:03:00 | DEBUG | httpcore2.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'16629'), (b'Content-Type', b'application/json'), (b'Date', b'Sat, 21 Nov 2026 08:32:18 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261108102530-8916a386'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'247194'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'c01e7dbd-632b-4929-8201-2fdce09afabc'), (b'apim-request-id', b'0dbfa9c6-8b0f-40b8-a4df-5a31471fb21e'), (b'x-http2-stream-id', b'81'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-21 14:03:00 | INFO | httpx2 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-21 14:03:00 | DEBUG | httpcore2.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 14:03:00 | DEBUG | httpcore2.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | receive_response_body.complete
+2026-11-21 14:03:00 | DEBUG | httpcore2.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | response_closed.started
+2026-11-21 14:03:00 | DEBUG | httpcore2.http11 | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | response_closed.complete
+2026-11-21 14:03:00 | DEBUG | openai._base_client | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | HTTP Response: POST 200
+2026-11-21 14:03:00 | DEBUG | openai._base_client | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | request_id: c01e7dbd-632b-4929-8201-2fdce09afabc
+2026-11-21 14:03:00 | INFO | app.service.evaluation.answer_evaluation_service | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Final answer evaluated faithfulness=0.8709677419354839 relevance=0.930 context_precision=1.0 judge_confidence=0.890 factual_claims=31 judged_chunks=8 evidence_count=8 context_complete=True.
+2026-11-21 14:03:00 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='cloud.langfuse.com' port=443 local_address=None timeout=5 socket_options=None
+2026-11-21 14:03:00 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000020D3264C550>
+2026-11-21 14:03:00 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x0000020D30B3A7B0> server_hostname='cloud.langfuse.com' timeout=5
+2026-11-21 14:03:00 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000020D32038B00>
+2026-11-21 14:03:00 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 14:03:00 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-21 14:03:00 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'POST']>
+2026-11-21 14:03:00 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-21 14:03:00 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 14:03:00 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 202, b'Accepted', [(b'Date', b'Sat, 21 Nov 2026 08:33:01 GMT'), (b'Content-Type', b'application/json; charset=utf-8'), (b'Content-Length', b'22'), (b'Connection', b'keep-alive'), (b'X-Robots-Tag', b'noindex'), (b'X-Content-Type-Options', b'nosniff'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Document-Policy', b'js-profiling'), (b'Permissions-Policy', b'autoplay=*, fullscreen=*, microphone=*'), (b'x-frame-options', b'SAMEORIGIN'), (b'Vary', b'Origin, Accept-Encoding'), (b'ETag', b'"95thb8hqb3m"')])
+2026-11-21 14:03:00 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 14:03:00 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-21 14:03:00 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-21 14:03:00 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-21 14:03:00 | INFO | app.service.evaluation.answer_evaluation_service | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Flushed final answer evaluation to Langfuse trace=05971acb3ed3326d4ee31cfd0cb37b5d score_count=4.
+2026-11-21 14:03:02 | INFO | app.service.query_management.repository | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Persisted query execution context query_id=46b26c8f-3036-462b-9a25-adbe8a88168b session_id=381b5836-0f68-41d2-a21f-964dae6e41c7 table=market_query_execution_details retrieved_evidence_count=8 specialist_evidence_count=0 agent_count=0.
+2026-11-21 14:03:02 | INFO | app.service.query_management.repository | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Updated query history record query_id=46b26c8f-3036-462b-9a25-adbe8a88168b session_id=381b5836-0f68-41d2-a21f-964dae6e41c7 table=market_query_logs.
+2026-11-21 14:03:02 | INFO | app.service.retrieval.query_service | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | RAG request completed query_id=46b26c8f-3036-462b-9a25-adbe8a88168b session_id=381b5836-0f68-41d2-a21f-964dae6e41c7 retrieved_evidence_count=8 cited_evidence_count=8 source_reference_count=2 evidence_sufficient=False llm_provider=azure llm_model=gpt-5-mini elapsed_ms=81380.1.
+2026-11-21 14:03:02 | INFO | app.observability.tracing | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | HTTP request completed method=POST route=/query status_code=200 elapsed_ms=82007.5.
+2026-11-21 14:03:02 | INFO | app.observability.tracing | request_id=75a13c44-b5c1-44fd-a408-e4178e352ace | HTTP request started method=GET.
+2026-11-21 14:03:02 | INFO | app.observability.tracing | request_id=7eb6ca3d-a18c-40a2-84ef-c6259fcd70a5 | HTTP request started method=GET.
+2026-11-21 14:03:02 | INFO | app.observability.tracing | request_id=74023160-afe7-4e89-81d3-96e118dfdb22 | HTTP request started method=GET.
+2026-11-21 14:03:02 | DEBUG | urllib3.connectionpool | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:03:02 | DEBUG | urllib3.connectionpool | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:03:02 | DEBUG | app.observability.tracing | request_id=1823ab60-43cb-4e4f-82d1-36bf87d5ffd7 | Flushed Langfuse observations.
+2026-11-21 14:03:03 | INFO | app.observability.tracing | request_id=7eb6ca3d-a18c-40a2-84ef-c6259fcd70a5 | HTTP request completed method=GET route=/sessions status_code=200 elapsed_ms=1032.2.
+2026-11-21 14:03:03 | DEBUG | urllib3.connectionpool | request_id=7eb6ca3d-a18c-40a2-84ef-c6259fcd70a5 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:03:03 | DEBUG | app.observability.tracing | request_id=7eb6ca3d-a18c-40a2-84ef-c6259fcd70a5 | Flushed Langfuse observations.
+2026-11-21 14:03:03 | INFO | app.observability.tracing | request_id=74023160-afe7-4e89-81d3-96e118dfdb22 | HTTP request completed method=GET route=/queries status_code=200 elapsed_ms=1256.9.
+2026-11-21 14:03:03 | DEBUG | urllib3.connectionpool | request_id=74023160-afe7-4e89-81d3-96e118dfdb22 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:03:03 | DEBUG | app.observability.tracing | request_id=74023160-afe7-4e89-81d3-96e118dfdb22 | Flushed Langfuse observations.
+2026-11-21 14:03:07 | INFO | app.observability.tracing | request_id=75a13c44-b5c1-44fd-a408-e4178e352ace | HTTP request completed method=GET route=/documents status_code=200 elapsed_ms=5189.7.
+2026-11-21 14:03:07 | DEBUG | urllib3.connectionpool | request_id=75a13c44-b5c1-44fd-a408-e4178e352ace | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:03:07 | DEBUG | app.observability.tracing | request_id=75a13c44-b5c1-44fd-a408-e4178e352ace | Flushed Langfuse observations.
+2026-11-21 14:05:51 | DEBUG | app.observability.tracing | request_id=- | Flushed Langfuse observations.
+2026-11-21 14:05:51 | INFO | main | request_id=- | Application shutdown
+2026-11-21 14:08:59 | INFO | main | request_id=- | Application startup
+2026-11-21 14:09:17 | DEBUG | app.config.llm.provider_factory | request_id=- | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=None.
+2026-11-21 14:09:17 | INFO | app.config.llm.provider_factory | request_id=- | Selected LlamaIndex LLM provider=azure model=gpt-5-mini
+2026-11-21 14:09:17 | INFO | app.service.retrieval.market_sql_retriever | request_id=- | Market NL-to-SQL engine initialized elapsed_ms=7252.4.
+2026-11-21 14:11:58 | INFO | app.observability.tracing | request_id=13ae77e6-2d41-4bd0-a4f1-59bb7de200ae | HTTP request started method=OPTIONS.
+2026-11-21 14:11:59 | INFO | app.observability.tracing | request_id=13ae77e6-2d41-4bd0-a4f1-59bb7de200ae | HTTP request completed method=OPTIONS route=<unmatched> status_code=200 elapsed_ms=292.7.
+2026-11-21 14:11:59 | INFO | app.observability.tracing | request_id=9d55ea1c-809e-4b78-8420-9c0309bf23db | HTTP request started method=POST.
+2026-11-21 14:11:59 | DEBUG | urllib3.connectionpool | request_id=13ae77e6-2d41-4bd0-a4f1-59bb7de200ae | Starting new HTTPS connection (1): cloud.langfuse.com:443
+2026-11-21 14:11:59 | DEBUG | urllib3.connectionpool | request_id=9d55ea1c-809e-4b78-8420-9c0309bf23db | Starting new HTTPS connection (1): dev-fgmah1y7g080hor5.us.auth0.com:443
+2026-11-21 14:12:00 | DEBUG | urllib3.connectionpool | request_id=9d55ea1c-809e-4b78-8420-9c0309bf23db | https://dev-fgmah1y7g080hor5.us.auth0.com:443 "GET /.well-known/jwks.json HTTP/1.1" 200 None
+2026-11-21 14:12:00 | DEBUG | urllib3.connectionpool | request_id=13ae77e6-2d41-4bd0-a4f1-59bb7de200ae | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:12:00 | DEBUG | urllib3.connectionpool | request_id=13ae77e6-2d41-4bd0-a4f1-59bb7de200ae | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:12:00 | DEBUG | app.observability.tracing | request_id=13ae77e6-2d41-4bd0-a4f1-59bb7de200ae | Flushed Langfuse observations.
+2026-11-21 14:12:01 | INFO | app.service.query_management.session_repository | request_id=9d55ea1c-809e-4b78-8420-9c0309bf23db | Created query session session_id=751db230-84c3-4a4e-86f5-d462a43cbfc3.
+2026-11-21 14:12:01 | INFO | app.observability.tracing | request_id=9d55ea1c-809e-4b78-8420-9c0309bf23db | HTTP request completed method=POST route=/sessions status_code=201 elapsed_ms=2212.1.
+2026-11-21 14:12:01 | INFO | app.observability.tracing | request_id=dc136a91-e673-4ae8-9120-f583dc6e019f | HTTP request started method=OPTIONS.
+2026-11-21 14:12:01 | INFO | app.observability.tracing | request_id=dc136a91-e673-4ae8-9120-f583dc6e019f | HTTP request completed method=OPTIONS route=<unmatched> status_code=200 elapsed_ms=1.5.
+2026-11-21 14:12:01 | INFO | app.observability.tracing | request_id=3df66c49-b9ec-434b-a3b5-02b438e120f5 | HTTP request started method=OPTIONS.
+2026-11-21 14:12:01 | INFO | app.observability.tracing | request_id=3df66c49-b9ec-434b-a3b5-02b438e120f5 | HTTP request completed method=OPTIONS route=<unmatched> status_code=200 elapsed_ms=1.8.
+2026-11-21 14:12:01 | INFO | app.observability.tracing | request_id=983c5ac3-76a7-43e8-983b-218d58a32514 | HTTP request started method=GET.
+2026-11-21 14:12:01 | INFO | app.observability.tracing | request_id=24f3626d-dca7-4dbf-9034-8703d7daa368 | HTTP request started method=GET.
+2026-11-21 14:12:01 | INFO | app.observability.tracing | request_id=b4f4099f-1625-4cfd-a3b1-4832a7b40c49 | HTTP request started method=OPTIONS.
+2026-11-21 14:12:01 | INFO | app.observability.tracing | request_id=b4f4099f-1625-4cfd-a3b1-4832a7b40c49 | HTTP request completed method=OPTIONS route=<unmatched> status_code=200 elapsed_ms=3.7.
+2026-11-21 14:12:01 | INFO | app.observability.tracing | request_id=dd5b9454-5b1d-4634-87d5-aa1e5ee8a447 | HTTP request started method=GET.
+2026-11-21 14:12:01 | DEBUG | urllib3.connectionpool | request_id=9d55ea1c-809e-4b78-8420-9c0309bf23db | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:12:01 | DEBUG | urllib3.connectionpool | request_id=9d55ea1c-809e-4b78-8420-9c0309bf23db | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:12:01 | DEBUG | app.observability.tracing | request_id=9d55ea1c-809e-4b78-8420-9c0309bf23db | Flushed Langfuse observations.
+2026-11-21 14:12:01 | DEBUG | app.observability.tracing | request_id=dc136a91-e673-4ae8-9120-f583dc6e019f | Flushed Langfuse observations.
+2026-11-21 14:12:01 | DEBUG | app.observability.tracing | request_id=3df66c49-b9ec-434b-a3b5-02b438e120f5 | Flushed Langfuse observations.
+2026-11-21 14:12:01 | DEBUG | app.observability.tracing | request_id=b4f4099f-1625-4cfd-a3b1-4832a7b40c49 | Flushed Langfuse observations.
+2026-11-21 14:12:04 | INFO | app.observability.tracing | request_id=24f3626d-dca7-4dbf-9034-8703d7daa368 | HTTP request completed method=GET route=/sessions status_code=200 elapsed_ms=2884.7.
+2026-11-21 14:12:04 | DEBUG | urllib3.connectionpool | request_id=24f3626d-dca7-4dbf-9034-8703d7daa368 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:12:04 | DEBUG | app.observability.tracing | request_id=24f3626d-dca7-4dbf-9034-8703d7daa368 | Flushed Langfuse observations.
+2026-11-21 14:12:04 | INFO | app.observability.tracing | request_id=dd5b9454-5b1d-4634-87d5-aa1e5ee8a447 | HTTP request completed method=GET route=/queries status_code=200 elapsed_ms=3431.6.
+2026-11-21 14:12:05 | DEBUG | urllib3.connectionpool | request_id=dd5b9454-5b1d-4634-87d5-aa1e5ee8a447 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:12:05 | DEBUG | app.observability.tracing | request_id=dd5b9454-5b1d-4634-87d5-aa1e5ee8a447 | Flushed Langfuse observations.
+2026-11-21 14:12:05 | INFO | app.observability.tracing | request_id=983c5ac3-76a7-43e8-983b-218d58a32514 | HTTP request completed method=GET route=/documents status_code=200 elapsed_ms=3963.9.
+2026-11-21 14:12:05 | DEBUG | urllib3.connectionpool | request_id=983c5ac3-76a7-43e8-983b-218d58a32514 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:12:05 | DEBUG | app.observability.tracing | request_id=983c5ac3-76a7-43e8-983b-218d58a32514 | Flushed Langfuse observations.
+2026-11-21 14:12:16 | INFO | app.observability.tracing | request_id=52ade769-3e82-4ac0-847e-800a997d46ea | HTTP request started method=OPTIONS.
+2026-11-21 14:12:16 | INFO | app.observability.tracing | request_id=52ade769-3e82-4ac0-847e-800a997d46ea | HTTP request completed method=OPTIONS route=<unmatched> status_code=200 elapsed_ms=1.5.
+2026-11-21 14:12:16 | INFO | app.observability.tracing | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | HTTP request started method=POST.
+2026-11-21 14:12:16 | DEBUG | urllib3.connectionpool | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Starting new HTTPS connection (1): dev-fgmah1y7g080hor5.us.auth0.com:443
+2026-11-21 14:12:16 | DEBUG | urllib3.connectionpool | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | https://dev-fgmah1y7g080hor5.us.auth0.com:443 "GET /userinfo HTTP/1.1" 200 377
+2026-11-21 14:12:16 | INFO | app.routes.query | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | RAG request accepted session_id=751db230-84c3-4a4e-86f5-d462a43cbfc3 top_k=10.
+2026-11-21 14:12:16 | DEBUG | app.routes.query | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | RAG query received query_length=32.
+2026-11-21 14:12:16 | INFO | app.service.retrieval.query_service | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | RAG processing started query_id=795e460f-3483-43ba-a720-d10543e813cb session_id=751db230-84c3-4a4e-86f5-d462a43cbfc3 top_k=10 query_deadline_seconds=140.0 llm_provider=azure llm_model=gpt-5-mini.
+2026-11-21 14:12:16 | DEBUG | urllib3.connectionpool | request_id=52ade769-3e82-4ac0-847e-800a997d46ea | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:12:17 | DEBUG | urllib3.connectionpool | request_id=52ade769-3e82-4ac0-847e-800a997d46ea | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:12:17 | DEBUG | app.observability.tracing | request_id=52ade769-3e82-4ac0-847e-800a997d46ea | Flushed Langfuse observations.
+2026-11-21 14:12:19 | INFO | app.service.query_management.repository | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Created query history record query_id=795e460f-3483-43ba-a720-d10543e813cb session_id=751db230-84c3-4a4e-86f5-d462a43cbfc3 table=market_query_logs.
+2026-11-21 14:12:19 | INFO | app.service.orchestration.query_orchestrator | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Starting query orchestration top_k=10.
+2026-11-21 14:12:24 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:12:25 | INFO | app.service.retrieval.retrieval_service | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Document summary retrieval scoped to latest processed upload document_id=3e0f569a-7f0a-404c-9db3-a563f187383c total_chunks=19 requested_top_k=10.
+2026-11-21 14:12:25 | INFO | app.service.retrieval.retrieval_service | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Query planned type=semantic methods=semantic sql=False semantic=True keyword=False structured_target=none exact_match=False.
+2026-11-21 14:12:25 | DEBUG | app.service.retrieval.retrieval_service | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Query processing completed elapsed_ms=0.8.
+2026-11-21 14:12:25 | INFO | app.service.retrieval.retrieval_service | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Retrieval execution started methods=semantic top_k=10 rrf=False.
+2026-11-21 14:12:25 | DEBUG | app.config.llm.provider_factory | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=131.54563120007515.
+2026-11-21 14:12:25 | INFO | app.config.llm.provider_factory | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Selected LlamaIndex LLM provider=azure model=gpt-5-mini
+2026-11-21 14:12:25 | DEBUG | openai._base_client | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Building HTTP request: method=POST retries_taken=0
+2026-11-21 14:12:25 | DEBUG | openai._base_client | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Sending HTTP Request: POST
+2026-11-21 14:12:25 | DEBUG | httpcore.connection | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=12.0 socket_options=None
+2026-11-21 14:12:26 | DEBUG | httpcore.connection | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000012F94145FD0>
+2026-11-21 14:12:26 | DEBUG | httpcore.connection | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | start_tls.started ssl_context=<ssl.SSLContext object at 0x0000012F92BF6170> server_hostname='shubhangichatassistant.openai.azure.com' timeout=12.0
+2026-11-21 14:12:26 | DEBUG | httpcore.connection | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000012F940E8A50>
+2026-11-21 14:12:26 | DEBUG | httpcore.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 14:12:26 | DEBUG | httpcore.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | send_request_headers.complete
+2026-11-21 14:12:26 | DEBUG | httpcore.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | send_request_body.started request=<Request [b'POST']>
+2026-11-21 14:12:26 | DEBUG | httpcore.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | send_request_body.complete
+2026-11-21 14:12:26 | DEBUG | httpcore.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 14:12:27 | DEBUG | httpcore.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'8344'), (b'Content-Type', b'application/json'), (b'Date', b'Sat, 21 Nov 2026 08:42:26 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'apim-request-id', b'2d40defe-6120-49a7-a07b-f9f016d2e25e'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2'), (b'x-ratelimit-remaining-tokens', b'149992'), (b'x-ratelimit-limit-tokens', b'150000'), (b'azureml-model-session', b'd20261112031331-a349c821'), (b'x-ms-served-model', b'text-embedding-3-small-1'), (b'x-request-id', b'891ce883-7486-4053-a3c8-fe0c093f9625'), (b'x-http2-stream-id', b'441'), (b'x-ms-deployment-name', b'text-embedding-3-small')])
+2026-11-21 14:12:27 | DEBUG | httpcore.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 14:12:27 | DEBUG | httpcore.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | receive_response_body.complete
+2026-11-21 14:12:27 | DEBUG | httpcore.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | response_closed.started
+2026-11-21 14:12:27 | DEBUG | httpcore.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | response_closed.complete
+2026-11-21 14:12:27 | DEBUG | openai._base_client | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | HTTP Response: POST 200
+2026-11-21 14:12:27 | DEBUG | openai._base_client | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | request_id: 891ce883-7486-4053-a3c8-fe0c093f9625
+2026-11-21 14:12:29 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:12:35 | DEBUG | llama_index.core.indices.utils | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | > Top 10 nodes:
+> [Node 2cb0d8c4-2898-4be6-9733-ce57373d77bf] [Similarity score:                 0.311245] Competitive Intelligence Methodology
+
+Doc Ref: MCIS-DOC-007 | v1.0 | 2025
+
+Market & Competitive I...
+> [Node 18c3507e-710b-41c5-8f34-9bfb93293067] [Similarity score:                 0.300521] **Competitive Intelligence Methodology** | MCIS-DOC-007 | v1.0 | 2025
+> [Node e3545a80-8f00-41f2-8144-191fbc1e4753] [Similarity score:                 0.298137] **6. MCIS Intelligence Workflow**
+
+```mermaid
+graph LR
+    A["Query Intake"] --> B["Agent Routing...
+> [Node a4ae7b17-546a-449f-91ac-574f7d455402] [Similarity score:                 0.292852] Table Summary:
+The table lists the Weight, DataNova, InsightGrid, MetricSphere, and QuantEdge val...
+> [Node 746191ae-8420-4a34-868d-6f3364b9b554] [Similarity score:                 0.287537] Table Summary:
+The table lists Signal Types (Product launch / major update, Pricing change, Fundi...
+> [Node ed844cd2-f5b6-44ce-9a0f-bf8ea836bba6] [Similarity score:                 0.281129] Table Summary:
+The table lists three rows comparing ✓ Recommended Practices against ✗ Prohibited ...
+> [Node cdf5e0c6-0d71-4b84-bbbd-e69a4002d1f0] [Similarity score:                 0.278659] Table Summary:
+The table lists tiers (Tier 1 — Primary, Tier 2 — Secondary, Tier 3 — Tertiary, Ti...
+> [Node a0e2cafc-3b51-457f-9955-48aac97c3896] [Similarity score:                 0.277926] **Competitive Intelligence Methodology** | MCIS-DOC-007 | v1.0 | 2025
+
+**■ Methodology Note: All ...
+> [Node 0b9120cd-d160-4d25-8a98-6026f282036a] [Similarity score:                 0.272452] Table Summary:
+The table lists Query Types (Strategic Risk, Escalation Scenario), their Examples ...
+> [Node 74cba0bc-9855-4911-991c-c21a3e122940] [Similarity score:                 0.267752] Table Summary:
+For Market Intelligence (example: What trends drive AI analytics?), the Retrieval ...
+2026-11-21 14:12:35 | INFO | app.service.retrieval.retrieval_service | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Vector query engine completed result_count=10 elapsed_ms=10071.4.
+2026-11-21 14:12:35 | INFO | app.service.orchestration.query_orchestrator | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Query delegation selected pattern=controlled agents=[] capabilities=[].
+2026-11-21 14:12:35 | DEBUG | app.service.retrieval.answer_service | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Answer synthesis started evidence_count=10 query_length=265 prompt_evidence_characters=12384 remaining_query_seconds=121.47163920011371.
+2026-11-21 14:12:35 | DEBUG | app.config.llm.provider_factory | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=121.47129129990935.
+2026-11-21 14:12:35 | DEBUG | openai._base_client | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Building HTTP request: method=POST retries_taken=0
+2026-11-21 14:12:35 | DEBUG | openai._base_client | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Sending HTTP Request: POST
+2026-11-21 14:12:35 | DEBUG | httpcore2.connection | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-21 14:12:35 | DEBUG | httpcore2.connection | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000012F941467B0>
+2026-11-21 14:12:35 | DEBUG | httpcore2.connection | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x0000012F9416E530> server_hostname='shubhangichatassistant.openai.azure.com' timeout=60.0
+2026-11-21 14:12:36 | DEBUG | httpcore2.connection | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000012F940EAE90>
+2026-11-21 14:12:36 | DEBUG | httpcore2.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 14:12:36 | DEBUG | httpcore2.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | send_request_headers.complete
+2026-11-21 14:12:36 | DEBUG | httpcore2.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | send_request_body.started request=<Request [b'POST']>
+2026-11-21 14:12:36 | DEBUG | httpcore2.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | send_request_body.complete
+2026-11-21 14:12:36 | DEBUG | httpcore2.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 14:12:39 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:13:02 | DEBUG | httpcore2.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'7127'), (b'Content-Type', b'application/json'), (b'Date', b'Sat, 21 Nov 2026 08:42:36 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261108064603-a07db6e4'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'246879'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'57dcdc68-46a3-4afd-a5e3-5ce1e949c1c8'), (b'apim-request-id', b'c7ec528f-6306-448f-8a10-d84a60fd0469'), (b'x-http2-stream-id', b'85'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-21 14:13:02 | INFO | httpx2 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-21 14:13:02 | DEBUG | httpcore2.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 14:13:02 | DEBUG | httpcore2.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | receive_response_body.complete
+2026-11-21 14:13:02 | DEBUG | httpcore2.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | response_closed.started
+2026-11-21 14:13:02 | DEBUG | httpcore2.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | response_closed.complete
+2026-11-21 14:13:02 | DEBUG | openai._base_client | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | HTTP Response: POST 200
+2026-11-21 14:13:02 | DEBUG | openai._base_client | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | request_id: 57dcdc68-46a3-4afd-a5e3-5ce1e949c1c8
+2026-11-21 14:13:02 | INFO | app.service.retrieval.answer_service | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Answer synthesized evidence_count=10 cited_source_count=9 evidence_sufficient=False answer_length=4415 elapsed_ms=27108.4.
+2026-11-21 14:13:02 | INFO | app.service.orchestration.query_orchestrator | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Query orchestration completed pattern=controlled agent_count=0.
+2026-11-21 14:13:02 | DEBUG | app.config.llm.provider_factory | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=94.36141279991716.
+2026-11-21 14:13:02 | DEBUG | openai._base_client | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Building HTTP request: method=POST retries_taken=0
+2026-11-21 14:13:02 | DEBUG | openai._base_client | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Sending HTTP Request: POST
+2026-11-21 14:13:02 | DEBUG | httpcore2.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 14:13:02 | DEBUG | httpcore2.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | send_request_headers.complete
+2026-11-21 14:13:02 | DEBUG | httpcore2.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | send_request_body.started request=<Request [b'POST']>
+2026-11-21 14:13:02 | DEBUG | httpcore2.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | send_request_body.complete
+2026-11-21 14:13:02 | DEBUG | httpcore2.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 14:13:05 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:13:29 | DEBUG | httpcore2.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'14435'), (b'Content-Type', b'application/json'), (b'Date', b'Sat, 21 Nov 2026 08:43:02 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261109172822-c4a34ab1'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'246928'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'76ef16c3-9005-46ee-8c55-2a33e87521ea'), (b'apim-request-id', b'59fbcd13-1d75-40c9-85c0-66a97d64b06f'), (b'x-http2-stream-id', b'833'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-21 14:13:29 | INFO | httpx2 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-21 14:13:29 | DEBUG | httpcore2.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 14:13:29 | DEBUG | httpcore2.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | receive_response_body.complete
+2026-11-21 14:13:29 | DEBUG | httpcore2.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | response_closed.started
+2026-11-21 14:13:29 | DEBUG | httpcore2.http11 | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | response_closed.complete
+2026-11-21 14:13:29 | DEBUG | openai._base_client | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | HTTP Response: POST 200
+2026-11-21 14:13:29 | DEBUG | openai._base_client | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | request_id: 76ef16c3-9005-46ee-8c55-2a33e87521ea
+2026-11-21 14:13:29 | INFO | app.service.evaluation.answer_evaluation_service | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Final answer evaluated faithfulness=0.7333333333333333 relevance=0.950 context_precision=1.0 judge_confidence=0.900 factual_claims=15 judged_chunks=10 evidence_count=10 context_complete=True.
+2026-11-21 14:13:29 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='cloud.langfuse.com' port=443 local_address=None timeout=5 socket_options=None
+2026-11-21 14:13:30 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000012F947E8550>
+2026-11-21 14:13:30 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x0000012F92C82CB0> server_hostname='cloud.langfuse.com' timeout=5
+2026-11-21 14:13:30 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000012F92F37490>
+2026-11-21 14:13:30 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 14:13:30 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-21 14:13:30 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'POST']>
+2026-11-21 14:13:30 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-21 14:13:30 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 14:13:30 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 202, b'Accepted', [(b'Date', b'Sat, 21 Nov 2026 08:43:30 GMT'), (b'Content-Type', b'application/json; charset=utf-8'), (b'Content-Length', b'22'), (b'Connection', b'keep-alive'), (b'X-Robots-Tag', b'noindex'), (b'X-Content-Type-Options', b'nosniff'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Document-Policy', b'js-profiling'), (b'Permissions-Policy', b'autoplay=*, fullscreen=*, microphone=*'), (b'x-frame-options', b'SAMEORIGIN'), (b'Vary', b'Origin, Accept-Encoding'), (b'ETag', b'"95thb8hqb3m"')])
+2026-11-21 14:13:30 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 14:13:30 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-21 14:13:30 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-21 14:13:30 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-21 14:13:30 | INFO | app.service.evaluation.answer_evaluation_service | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Flushed final answer evaluation to Langfuse trace=fac94389b383233c39591f3081d3cf62 score_count=4.
+2026-11-21 14:13:30 | WARNING | app.service.retrieval.query_service | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Human handoff triggered query_id=795e460f-3483-43ba-a720-d10543e813cb reason=faithfulness below threshold faithfulness=0.7333333333333333 relevance=0.95 judge_confidence=0.9.
+2026-11-21 14:13:34 | INFO | app.human_handoff.handoff_service | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Human handoff email sent successfully.
+2026-11-21 14:13:36 | INFO | app.service.query_management.repository | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Persisted query execution context query_id=795e460f-3483-43ba-a720-d10543e813cb session_id=751db230-84c3-4a4e-86f5-d462a43cbfc3 table=market_query_execution_details retrieved_evidence_count=10 specialist_evidence_count=0 agent_count=0.
+2026-11-21 14:13:36 | INFO | app.service.query_management.repository | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Updated query history record query_id=795e460f-3483-43ba-a720-d10543e813cb session_id=751db230-84c3-4a4e-86f5-d462a43cbfc3 table=market_query_logs.
+2026-11-21 14:13:36 | INFO | app.service.retrieval.query_service | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | RAG request completed query_id=795e460f-3483-43ba-a720-d10543e813cb session_id=751db230-84c3-4a4e-86f5-d462a43cbfc3 retrieved_evidence_count=10 cited_evidence_count=9 source_reference_count=2 evidence_sufficient=False llm_provider=azure llm_model=gpt-5-mini elapsed_ms=79736.8.
+2026-11-21 14:13:36 | INFO | app.observability.tracing | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | HTTP request completed method=POST route=/query status_code=202 elapsed_ms=80134.8.
+2026-11-21 14:13:36 | INFO | app.observability.tracing | request_id=f8e0a926-a132-4091-ab68-bdf1af850e17 | HTTP request started method=GET.
+2026-11-21 14:13:36 | INFO | app.observability.tracing | request_id=9db9d0d3-a12a-40ed-a48a-482cc3bebf11 | HTTP request started method=GET.
+2026-11-21 14:13:36 | INFO | app.observability.tracing | request_id=e0a1c8e6-1a2a-44c0-bfd3-0c232cd78172 | HTTP request started method=GET.
+2026-11-21 14:13:36 | DEBUG | urllib3.connectionpool | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:13:37 | INFO | app.observability.tracing | request_id=e0a1c8e6-1a2a-44c0-bfd3-0c232cd78172 | HTTP request completed method=GET route=/sessions status_code=200 elapsed_ms=1056.8.
+2026-11-21 14:13:37 | DEBUG | urllib3.connectionpool | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:13:38 | DEBUG | urllib3.connectionpool | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:13:38 | DEBUG | app.observability.tracing | request_id=13da852b-0606-40b8-b66a-6ff8b7b573b7 | Flushed Langfuse observations.
+2026-11-21 14:13:38 | DEBUG | app.observability.tracing | request_id=e0a1c8e6-1a2a-44c0-bfd3-0c232cd78172 | Flushed Langfuse observations.
+2026-11-21 14:13:38 | INFO | app.observability.tracing | request_id=9db9d0d3-a12a-40ed-a48a-482cc3bebf11 | HTTP request completed method=GET route=/queries status_code=200 elapsed_ms=2008.2.
+2026-11-21 14:13:38 | DEBUG | urllib3.connectionpool | request_id=9db9d0d3-a12a-40ed-a48a-482cc3bebf11 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:13:38 | DEBUG | app.observability.tracing | request_id=9db9d0d3-a12a-40ed-a48a-482cc3bebf11 | Flushed Langfuse observations.
+2026-11-21 14:13:40 | INFO | app.observability.tracing | request_id=f8e0a926-a132-4091-ab68-bdf1af850e17 | HTTP request completed method=GET route=/documents status_code=200 elapsed_ms=3644.8.
+2026-11-21 14:13:40 | DEBUG | urllib3.connectionpool | request_id=f8e0a926-a132-4091-ab68-bdf1af850e17 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:13:40 | DEBUG | app.observability.tracing | request_id=f8e0a926-a132-4091-ab68-bdf1af850e17 | Flushed Langfuse observations.
+2026-11-21 14:16:09 | INFO | app.observability.tracing | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | HTTP request started method=POST.
+2026-11-21 14:16:09 | DEBUG | urllib3.connectionpool | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Starting new HTTPS connection (1): dev-fgmah1y7g080hor5.us.auth0.com:443
+2026-11-21 14:16:09 | DEBUG | urllib3.connectionpool | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | https://dev-fgmah1y7g080hor5.us.auth0.com:443 "GET /userinfo HTTP/1.1" 200 377
+2026-11-21 14:16:10 | INFO | app.routes.query | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | RAG request accepted session_id=751db230-84c3-4a4e-86f5-d462a43cbfc3 top_k=10.
+2026-11-21 14:16:10 | DEBUG | app.routes.query | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | RAG query received query_length=680.
+2026-11-21 14:16:10 | INFO | app.service.retrieval.query_service | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | RAG processing started query_id=4e573c14-d2e8-418d-a6a9-8d44c621ece5 session_id=751db230-84c3-4a4e-86f5-d462a43cbfc3 top_k=10 query_deadline_seconds=140.0 llm_provider=azure llm_model=gpt-5-mini.
+2026-11-21 14:16:10 | DEBUG | urllib3.connectionpool | request_id=- | Resetting dropped connection: cloud.langfuse.com
+2026-11-21 14:16:11 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:16:12 | INFO | app.service.query_management.repository | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Created query history record query_id=4e573c14-d2e8-418d-a6a9-8d44c621ece5 session_id=751db230-84c3-4a4e-86f5-d462a43cbfc3 table=market_query_logs.
+2026-11-21 14:16:12 | INFO | app.service.orchestration.query_orchestrator | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Starting query orchestration top_k=10.
+2026-11-21 14:16:12 | INFO | app.service.retrieval.retrieval_service | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Query planned type=hybrid methods=semantic,bm25,sql sql=True semantic=True keyword=True structured_target=market_data exact_match=False.
+2026-11-21 14:16:12 | DEBUG | app.service.retrieval.retrieval_service | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Query processing completed elapsed_ms=1.6.
+2026-11-21 14:16:12 | INFO | app.service.retrieval.retrieval_service | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Retrieval execution started methods=semantic,bm25,sql top_k=10 rrf=True.
+2026-11-21 14:16:12 | DEBUG | app.config.llm.provider_factory | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=137.68773209955543.
+2026-11-21 14:16:12 | DEBUG | asyncio | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Using proactor: IocpProactor
+2026-11-21 14:16:12 | DEBUG | app.service.retrieval.query_engines | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | LlamaIndex retriever started method=semantic query_length=680.
+2026-11-21 14:16:12 | DEBUG | openai._base_client | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Building HTTP request: method=POST retries_taken=0
+2026-11-21 14:16:12 | DEBUG | app.service.retrieval.query_engines | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | LlamaIndex retriever started method=bm25 query_length=680.
+2026-11-21 14:16:12 | DEBUG | openai._base_client | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Sending HTTP Request: POST
+2026-11-21 14:16:12 | DEBUG | app.service.retrieval.query_engines | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | LlamaIndex retriever started method=sql query_length=680.
+2026-11-21 14:16:12 | DEBUG | httpcore.connection | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | close.started
+2026-11-21 14:16:12 | DEBUG | httpcore.connection | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | close.complete
+2026-11-21 14:16:12 | DEBUG | httpcore.connection | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=12.0 socket_options=None
+2026-11-21 14:16:12 | DEBUG | httpcore.connection | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000012F94185940>
+2026-11-21 14:16:12 | DEBUG | httpcore.connection | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | start_tls.started ssl_context=<ssl.SSLContext object at 0x0000012F92BF6170> server_hostname='shubhangichatassistant.openai.azure.com' timeout=12.0
+2026-11-21 14:16:13 | DEBUG | httpcore.connection | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000012F947F9010>
+2026-11-21 14:16:13 | DEBUG | httpcore.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 14:16:13 | DEBUG | httpcore.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_headers.complete
+2026-11-21 14:16:13 | DEBUG | httpcore.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_body.started request=<Request [b'POST']>
+2026-11-21 14:16:13 | DEBUG | httpcore.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_body.complete
+2026-11-21 14:16:13 | DEBUG | httpcore.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 14:16:13 | DEBUG | httpcore.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'8348'), (b'Content-Type', b'application/json'), (b'Date', b'Sat, 21 Nov 2026 08:46:13 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'apim-request-id', b'2e366076-a3e3-4503-b7ae-5458b1070f94'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2'), (b'x-ratelimit-remaining-tokens', b'149830'), (b'x-ratelimit-limit-tokens', b'150000'), (b'azureml-model-session', b'd20261115042825-639b047c'), (b'x-ms-served-model', b'text-embedding-3-small-1'), (b'x-request-id', b'6eb0345b-fbe1-4eed-8977-4286cc77c4d9'), (b'x-http2-stream-id', b'647'), (b'x-ms-deployment-name', b'text-embedding-3-small')])
+2026-11-21 14:16:13 | DEBUG | httpcore.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 14:16:13 | DEBUG | httpcore.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_body.complete
+2026-11-21 14:16:13 | DEBUG | httpcore.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | response_closed.started
+2026-11-21 14:16:13 | DEBUG | httpcore.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | response_closed.complete
+2026-11-21 14:16:13 | DEBUG | openai._base_client | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | HTTP Response: POST 200
+2026-11-21 14:16:13 | DEBUG | openai._base_client | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | request_id: 6eb0345b-fbe1-4eed-8977-4286cc77c4d9
+2026-11-21 14:16:14 | DEBUG | bm25s | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Building index from IDs objects
+2026-11-21 14:16:14 | INFO | app.service.retrieval.query_engines | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | LlamaIndex retriever completed method=bm25 result_count=10 elapsed_ms=2168.1.
+2026-11-21 14:16:16 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:16:16 | DEBUG | llama_index.core.indices.utils | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | > Top 10 nodes:
+> [Node 746191ae-8420-4a34-868d-6f3364b9b554] [Similarity score:                 0.585046] Table Summary:
+The table lists Signal Types (Product launch / major update, Pricing change, Fundi...
+> [Node cdf5e0c6-0d71-4b84-bbbd-e69a4002d1f0] [Similarity score:                 0.559599] Table Summary:
+The table lists tiers (Tier 1 — Primary, Tier 2 — Secondary, Tier 3 — Tertiary, Ti...
+> [Node 74cba0bc-9855-4911-991c-c21a3e122940] [Similarity score:                 0.553242] Table Summary:
+For Market Intelligence (example: What trends drive AI analytics?), the Retrieval ...
+> [Node ce97ea77-1742-45a6-b64a-a85f41d07007] [Similarity score:                 0.53714] **5. Market Signal Detection Techniques**
+
+MCIS identifies competitive signals through a combinat...
+> [Node a0e2cafc-3b51-457f-9955-48aac97c3896] [Similarity score:                 0.533886] **Competitive Intelligence Methodology** | MCIS-DOC-007 | v1.0 | 2025
+
+**■ Methodology Note: All ...
+> [Node ed844cd2-f5b6-44ce-9a0f-bf8ea836bba6] [Similarity score:                 0.5097] Table Summary:
+The table lists three rows comparing ✓ Recommended Practices against ✗ Prohibited ...
+> [Node 0efb2b1d-06fd-4d58-a260-192fc983d3a4] [Similarity score:                 0.496203] **Competitive Intelligence Methodology** | MCIS-DOC-007 | v1.0 | 2025
+
+* **Flanking Threats:** Co...
+> [Node 12e58d82-487c-44b8-b67b-1997c230b05d] [Similarity score:                 0.491298] Competitive Intelligence Methodology > 1. Introduction to Competitive Intelligence
+
+Competitive I...
+> [Node 0b9120cd-d160-4d25-8a98-6026f282036a] [Similarity score:                 0.478872] Table Summary:
+The table lists Query Types (Strategic Risk, Escalation Scenario), their Examples ...
+> [Node 26ecd59f-31a4-41af-8603-82e0ab4047a7] [Similarity score:                 0.478733] Table Summary:
+The table lists threat types (Direct, Flanking, Disruptive) with their current exa...
+2026-11-21 14:16:16 | INFO | app.service.retrieval.query_engines | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | LlamaIndex retriever completed method=semantic result_count=10 elapsed_ms=4458.4.
+2026-11-21 14:16:18 | INFO | app.service.retrieval.market_sql_retriever | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Market SQL used bounded raw rows for comparative coverage evidence_count=16.
+2026-11-21 14:16:18 | INFO | app.service.retrieval.query_engines | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | LlamaIndex retriever completed method=sql result_count=10 elapsed_ms=6483.4.
+2026-11-21 14:16:18 | INFO | app.service.retrieval.retrieval_service | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | QueryFusionRetriever RRF completed method_counts=semantic:10,bm25:10,sql:10 fused_count=8.
+2026-11-21 14:16:18 | INFO | app.service.retrieval.retrieval_service | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | LlamaIndex retrieval completed methods=semantic,bm25,sql result_count=8 elapsed_ms=6498.7.
+2026-11-21 14:16:18 | INFO | app.service.orchestration.query_orchestrator | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Query delegation selected pattern=controlled agents=[] external_research_requested=true reason=explicit_current_research.
+2026-11-21 14:16:18 | DEBUG | asyncio | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Using proactor: IocpProactor
+2026-11-21 14:16:18 | DEBUG | mcp.client.streamable_http | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Connecting to StreamableHTTP endpoint: https://mcp.tavily.com/mcp/
+2026-11-21 14:16:18 | DEBUG | mcp.client.streamable_http | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Sending client message: jsonrpc='2.0' id=1 method='server/discover' params={'_meta': {'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientInfo': {'name': 'mcp', 'version': '0.1.0'}, 'io.modelcontextprotocol/clientCapabilities': {}, 'traceparent': '00-0491fcd20de3535be279e8a66bf713ff-0aa5534e45391dbe-03', 'baggage': 'langfuse_trace_id=0491fcd20de3535be279e8a66bf713ff'}}
+2026-11-21 14:16:18 | DEBUG | httpcore2.connection | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | connect_tcp.started host='mcp.tavily.com' port=443 local_address=None timeout=8 socket_options=None
+2026-11-21 14:16:19 | DEBUG | httpcore2.connection | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | connect_tcp.complete return_value=<httpcore2._backends.anyio.AnyIOStream object at 0x0000012F94146F90>
+2026-11-21 14:16:19 | DEBUG | httpcore2.connection | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x0000012F947D3570> server_hostname='mcp.tavily.com' timeout=8
+2026-11-21 14:16:19 | DEBUG | httpcore2.connection | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | start_tls.complete return_value=<httpcore2._backends.anyio.AnyIOStream object at 0x0000012F947E8CD0>
+2026-11-21 14:16:19 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 14:16:19 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_headers.complete
+2026-11-21 14:16:19 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_body.started request=<Request [b'POST']>
+2026-11-21 14:16:19 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_body.complete
+2026-11-21 14:16:19 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 14:16:20 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Date', b'Sat, 21 Nov 2026 08:46:20 GMT'), (b'Content-Type', b'application/json'), (b'Content-Length', b'884'), (b'Connection', b'keep-alive'), (b'Set-Cookie', b'AWSALB=tamoGfmxdLvyqhPsE/odsuNOAq9LZQa5QA1yu/xOy1IeMoU4AbtfOM43CdnqnJYvN8+8hUcL8rcntYUnM3adn5AibdESFTVUS218XbFuusMOnPxtAq3aZgI5JYF9; Expires=Sat, 28 Nov 2026 08:46:20 GMT; Path=/'), (b'Set-Cookie', b'AWSALBCORS=tamoGfmxdLvyqhPsE/odsuNOAq9LZQa5QA1yu/xOy1IeMoU4AbtfOM43CdnqnJYvN8+8hUcL8rcntYUnM3adn5AibdESFTVUS218XbFuusMOnPxtAq3aZgI5JYF9; Expires=Sat, 28 Nov 2026 08:46:20 GMT; Path=/; SameSite=None; Secure'), (b'strict-transport-security', b'max-age=31536000'), (b'x-content-type-options', b'nosniff')])
+2026-11-21 14:16:20 | INFO | httpx2 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | HTTP Request: POST https://mcp.tavily.com/mcp/ "HTTP/1.1 200 OK"
+2026-11-21 14:16:20 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 14:16:20 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_body.complete
+2026-11-21 14:16:20 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | response_closed.started
+2026-11-21 14:16:20 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | response_closed.complete
+2026-11-21 14:16:20 | DEBUG | mcp.client.streamable_http | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Sending client message: jsonrpc='2.0' id=2 method='tools/list' params={'_meta': {'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientInfo': {'name': 'mcp', 'version': '0.1.0'}, 'io.modelcontextprotocol/clientCapabilities': {}, 'traceparent': '00-0491fcd20de3535be279e8a66bf713ff-2e0d3c043809a03c-03', 'baggage': 'langfuse_trace_id=0491fcd20de3535be279e8a66bf713ff'}}
+2026-11-21 14:16:20 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 14:16:20 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_headers.complete
+2026-11-21 14:16:20 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_body.started request=<Request [b'POST']>
+2026-11-21 14:16:20 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_body.complete
+2026-11-21 14:16:20 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 14:16:20 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Date', b'Sat, 21 Nov 2026 08:46:20 GMT'), (b'Content-Type', b'application/json'), (b'Content-Length', b'12359'), (b'Connection', b'keep-alive'), (b'Set-Cookie', b'AWSALB=9x9uKO+keR6LdPIb94Ddg0qoVgmB+W/+1xCFJvN6PaUGW+Rovyc0JSfFWdrskvnJZQZgR1SED//bLq5L3LoHRneqCYaklS+WTvP9ndXAJQr+tKxHTpODx9QWZ6bx; Expires=Sat, 28 Nov 2026 08:46:20 GMT; Path=/'), (b'Set-Cookie', b'AWSALBCORS=9x9uKO+keR6LdPIb94Ddg0qoVgmB+W/+1xCFJvN6PaUGW+Rovyc0JSfFWdrskvnJZQZgR1SED//bLq5L3LoHRneqCYaklS+WTvP9ndXAJQr+tKxHTpODx9QWZ6bx; Expires=Sat, 28 Nov 2026 08:46:20 GMT; Path=/; SameSite=None; Secure'), (b'strict-transport-security', b'max-age=31536000'), (b'x-content-type-options', b'nosniff')])
+2026-11-21 14:16:20 | INFO | httpx2 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | HTTP Request: POST https://mcp.tavily.com/mcp/ "HTTP/1.1 200 OK"
+2026-11-21 14:16:20 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 14:16:20 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_body.complete
+2026-11-21 14:16:20 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | response_closed.started
+2026-11-21 14:16:20 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | response_closed.complete
+2026-11-21 14:16:20 | DEBUG | mcp.client.streamable_http | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Sending client message: jsonrpc='2.0' id=3 method='tools/call' params={'name': 'tavily_search', 'arguments': {'query': 'Enterprise Analytics AI Analytics Platform Business Intelligence research the latest publicly reported developments in the ai-powered analytics and business intelligence industry. identify recent competitor product launches, major feature updates, pricing changes, funding announcements, mergers and acquisitions, strategic partnerships, and expansion into new customer segments. prioritise primary sources such as official company announcements, product changelogs, press releases, and pricing pages. include the original source url, publisher, publication date, and a concise summary for each finding. exclude outdated, unrelated, duplicate, or unverifiable information. do not invent competitor-specific findings when evidence is unavailable. official company product announcements launches pricing investor relations', 'search_depth': 'advanced', 'topic': 'general', 'max_results': 5, 'include_raw_content': False}, '_meta': {'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientInfo': {'name': 'mcp', 'version': '0.1.0'}, 'io.modelcontextprotocol/clientCapabilities': {}, 'traceparent': '00-0491fcd20de3535be279e8a66bf713ff-8cae9b0bd319d76e-03', 'baggage': 'langfuse_trace_id=0491fcd20de3535be279e8a66bf713ff'}}
+2026-11-21 14:16:20 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 14:16:20 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_headers.complete
+2026-11-21 14:16:20 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_body.started request=<Request [b'POST']>
+2026-11-21 14:16:20 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_body.complete
+2026-11-21 14:16:20 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 14:16:22 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:16:22 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Date', b'Sat, 21 Nov 2026 08:46:22 GMT'), (b'Content-Type', b'application/json'), (b'Content-Length', b'22611'), (b'Connection', b'keep-alive'), (b'Set-Cookie', b'AWSALB=W8aLTzOSUC7p8IDFBFfOoAo1kJa6o4ugN2/1WwEzpESjGj7GP5kWQudhao25KR64qt9U7ClYiqCFH8cxpQuzBZoT+n0LgUHBjkQIQkzyV6Nc+zUpwDqFudU0l6kZ; Expires=Sat, 28 Nov 2026 08:46:20 GMT; Path=/'), (b'Set-Cookie', b'AWSALBCORS=W8aLTzOSUC7p8IDFBFfOoAo1kJa6o4ugN2/1WwEzpESjGj7GP5kWQudhao25KR64qt9U7ClYiqCFH8cxpQuzBZoT+n0LgUHBjkQIQkzyV6Nc+zUpwDqFudU0l6kZ; Expires=Sat, 28 Nov 2026 08:46:20 GMT; Path=/; SameSite=None; Secure'), (b'strict-transport-security', b'max-age=31536000'), (b'x-content-type-options', b'nosniff')])
+2026-11-21 14:16:22 | INFO | httpx2 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | HTTP Request: POST https://mcp.tavily.com/mcp/ "HTTP/1.1 200 OK"
+2026-11-21 14:16:22 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 14:16:22 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_body.complete
+2026-11-21 14:16:22 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | response_closed.started
+2026-11-21 14:16:22 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | response_closed.complete
+2026-11-21 14:16:22 | DEBUG | mcp.client.streamable_http | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Sending client message: jsonrpc='2.0' id=4 method='tools/call' params={'name': 'tavily_extract', 'arguments': {'urls': ['https://www.prnewswire.com/news-releases/alteryx-introduces-a-unified-platform-for-enterprise-analytics-and-ai-orchestration-302454599.html', 'https://thegtmindex.com/product-launches'], 'query': 'research the latest publicly reported developments in the ai-powered analytics and business intelligence industry. identify recent competitor product launches, major feature updates, pricing changes, funding announcements, mergers and acquisitions, strategic partnerships, and expansion into new customer segments. prioritise primary sources such as official company announcements, product changelogs, press releases, and pricing pages. include the original source url, publisher, publication date, and a concise summary for each finding. exclude outdated, unrelated, duplicate, or unverifiable information. do not invent competitor-specific findings when evidence is unavailable.', 'extract_depth': 'basic', 'format': 'markdown'}, '_meta': {'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientInfo': {'name': 'mcp', 'version': '0.1.0'}, 'io.modelcontextprotocol/clientCapabilities': {}, 'traceparent': '00-0491fcd20de3535be279e8a66bf713ff-f06c1ec2e9bfd2ed-03', 'baggage': 'langfuse_trace_id=0491fcd20de3535be279e8a66bf713ff'}}
+2026-11-21 14:16:22 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 14:16:22 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_headers.complete
+2026-11-21 14:16:22 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_body.started request=<Request [b'POST']>
+2026-11-21 14:16:22 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_body.complete
+2026-11-21 14:16:22 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 14:16:23 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Date', b'Sat, 21 Nov 2026 08:46:23 GMT'), (b'Content-Type', b'application/json'), (b'Content-Length', b'9958'), (b'Connection', b'keep-alive'), (b'Set-Cookie', b'AWSALB=qPho6WlIUQgYB/zjhaQ/GO8j+OsakeqpQ0b0Ofiudo2g1h7KoVQY9UDGDclQ7+y3Kfd69hEQzaheh25lXn4v1iPJI0mDwD2UheoOPWG/VFAjYZxzmPdx1TUq6PyE; Expires=Sat, 28 Nov 2026 08:46:23 GMT; Path=/'), (b'Set-Cookie', b'AWSALBCORS=qPho6WlIUQgYB/zjhaQ/GO8j+OsakeqpQ0b0Ofiudo2g1h7KoVQY9UDGDclQ7+y3Kfd69hEQzaheh25lXn4v1iPJI0mDwD2UheoOPWG/VFAjYZxzmPdx1TUq6PyE; Expires=Sat, 28 Nov 2026 08:46:23 GMT; Path=/; SameSite=None; Secure'), (b'strict-transport-security', b'max-age=31536000'), (b'x-content-type-options', b'nosniff')])
+2026-11-21 14:16:23 | INFO | httpx2 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | HTTP Request: POST https://mcp.tavily.com/mcp/ "HTTP/1.1 200 OK"
+2026-11-21 14:16:23 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 14:16:23 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_body.complete
+2026-11-21 14:16:23 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | response_closed.started
+2026-11-21 14:16:23 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | response_closed.complete
+2026-11-21 14:16:23 | DEBUG | httpcore2.connection | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | close.started
+2026-11-21 14:16:23 | DEBUG | httpcore2.connection | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | close.complete
+2026-11-21 14:16:23 | INFO | app.service.orchestration.query_orchestrator | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Direct current-research retrieval completed status=completed entity_count=0 evidence_count=2 requested_dimensions=company_updates missing_dimensions=none.
+2026-11-21 14:16:23 | DEBUG | app.service.retrieval.answer_service | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Answer synthesis started evidence_count=10 query_length=1039 prompt_evidence_characters=14521 remaining_query_seconds=126.48717499990016.
+2026-11-21 14:16:23 | DEBUG | app.config.llm.provider_factory | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=126.48680770024657.
+2026-11-21 14:16:23 | DEBUG | openai._base_client | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Building HTTP request: method=POST retries_taken=0
+2026-11-21 14:16:23 | DEBUG | openai._base_client | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Sending HTTP Request: POST
+2026-11-21 14:16:23 | DEBUG | httpcore2.connection | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | close.started
+2026-11-21 14:16:23 | DEBUG | httpcore2.connection | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | close.complete
+2026-11-21 14:16:23 | DEBUG | httpcore2.connection | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | connect_tcp.started host='shubhangichatassistant.openai.azure.com' port=443 local_address=None timeout=60.0 socket_options=None
+2026-11-21 14:16:23 | DEBUG | httpcore2.connection | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | connect_tcp.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000012F947EB890>
+2026-11-21 14:16:23 | DEBUG | httpcore2.connection | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | start_tls.started ssl_context=<truststore._api.SSLContext object at 0x0000012F9416E530> server_hostname='shubhangichatassistant.openai.azure.com' timeout=60.0
+2026-11-21 14:16:24 | DEBUG | httpcore2.connection | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | start_tls.complete return_value=<httpcore2._backends.sync.SyncStream object at 0x0000012F94185350>
+2026-11-21 14:16:24 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 14:16:24 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_headers.complete
+2026-11-21 14:16:24 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_body.started request=<Request [b'POST']>
+2026-11-21 14:16:24 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_body.complete
+2026-11-21 14:16:24 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 14:16:27 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:16:46 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'9488'), (b'Content-Type', b'application/json'), (b'Date', b'Sat, 21 Nov 2026 08:46:24 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261106080815-2b784be1'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'245094'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'1'), (b'x-request-id', b'e40c39df-1ecb-419f-87bf-eb281ff92752'), (b'apim-request-id', b'bc46a186-aeb3-40dd-9ac6-ca69717f2fa6'), (b'x-http2-stream-id', b'503'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-21 14:16:46 | INFO | httpx2 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-21 14:16:46 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 14:16:46 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_body.complete
+2026-11-21 14:16:46 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | response_closed.started
+2026-11-21 14:16:46 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | response_closed.complete
+2026-11-21 14:16:46 | DEBUG | openai._base_client | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | HTTP Response: POST 200
+2026-11-21 14:16:46 | DEBUG | openai._base_client | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | request_id: e40c39df-1ecb-419f-87bf-eb281ff92752
+2026-11-21 14:16:46 | INFO | app.service.retrieval.answer_service | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Answer synthesized evidence_count=10 cited_source_count=8 evidence_sufficient=False answer_length=5226 elapsed_ms=23345.8.
+2026-11-21 14:16:46 | INFO | app.service.orchestration.query_orchestrator | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Query orchestration completed pattern=controlled agent_count=0.
+2026-11-21 14:16:46 | DEBUG | app.config.llm.provider_factory | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Configured LlamaIndex request timeout_seconds=60.00 remaining_query_seconds=103.13982099946588.
+2026-11-21 14:16:46 | DEBUG | openai._base_client | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Building HTTP request: method=POST retries_taken=0
+2026-11-21 14:16:46 | DEBUG | openai._base_client | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Sending HTTP Request: POST
+2026-11-21 14:16:46 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 14:16:46 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_headers.complete
+2026-11-21 14:16:46 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_body.started request=<Request [b'POST']>
+2026-11-21 14:16:46 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | send_request_body.complete
+2026-11-21 14:16:46 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 14:16:47 | DEBUG | urllib3.connectionpool | request_id=- | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:17:23 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Length', b'14222'), (b'Content-Type', b'application/json'), (b'Date', b'Sat, 21 Nov 2026 08:46:46 GMT'), (b'Server', b'istio-envoy'), (b'Vary', b'Origin'), (b'azureai-fe-is-streaming', b'False'), (b'azureai-fe-offer-type', b'paygo'), (b'azureml-model-session', b'd20261109172822-c4a34ab1'), (b'skip-error-remapping', b'true'), (b'x-accel-buffering', b'no'), (b'x-ms-is-spilled-over', b'false'), (b'x-ms-rai-invoked', b'true'), (b'x-ms-served-model', b'gpt-5-mini-2025-08-07'), (b'x-ratelimit-abusepenalty-active', b'False'), (b'x-ratelimit-key', b'gpt-5-mini'), (b'x-ratelimit-limit-requests', b'250'), (b'x-ratelimit-limit-tokens', b'250000'), (b'x-ratelimit-remaining-requests', b'249'), (b'x-ratelimit-remaining-tokens', b'246645'), (b'x-ratelimit-renewalperiod-requests', b'60'), (b'x-ratelimit-renewalperiod-tokens', b'60'), (b'x-ratelimit-reset-requests', b'0'), (b'x-ratelimit-reset-tokens', b'0'), (b'x-request-id', b'72bb631e-ee48-4a3c-9787-900b0927f447'), (b'apim-request-id', b'ae0b80b2-831e-4a5b-83a2-35bd2bd7c583'), (b'x-http2-stream-id', b'301'), (b'Strict-Transport-Security', b'max-age=31536000; includeSubDomains; preload'), (b'X-Content-Type-Options', b'nosniff'), (b'x-ms-region', b'East US 2')])
+2026-11-21 14:17:23 | INFO | httpx2 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | HTTP Request: POST https://shubhangichatassistant.openai.azure.com/openai/deployments/gpt-5-mini/chat/completions?api-version=2024-02-15-preview "HTTP/1.1 200 OK"
+2026-11-21 14:17:23 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 14:17:23 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | receive_response_body.complete
+2026-11-21 14:17:23 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | response_closed.started
+2026-11-21 14:17:23 | DEBUG | httpcore2.http11 | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | response_closed.complete
+2026-11-21 14:17:23 | DEBUG | openai._base_client | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | HTTP Response: POST 200
+2026-11-21 14:17:23 | DEBUG | openai._base_client | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | request_id: 72bb631e-ee48-4a3c-9787-900b0927f447
+2026-11-21 14:17:23 | INFO | app.service.evaluation.answer_evaluation_service | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Final answer evaluated faithfulness=0.6538461538461539 relevance=0.500 context_precision=1.0 judge_confidence=0.860 factual_claims=26 judged_chunks=10 evidence_count=10 context_complete=True.
+2026-11-21 14:17:23 | DEBUG | httpcore.connection | request_id=- | close.started
+2026-11-21 14:17:23 | DEBUG | httpcore.connection | request_id=- | close.complete
+2026-11-21 14:17:23 | DEBUG | httpcore.connection | request_id=- | connect_tcp.started host='cloud.langfuse.com' port=443 local_address=None timeout=5 socket_options=None
+2026-11-21 14:17:24 | DEBUG | httpcore.connection | request_id=- | connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000012F9470C7C0>
+2026-11-21 14:17:24 | DEBUG | httpcore.connection | request_id=- | start_tls.started ssl_context=<ssl.SSLContext object at 0x0000012F92C82CB0> server_hostname='cloud.langfuse.com' timeout=5
+2026-11-21 14:17:24 | DEBUG | httpcore.connection | request_id=- | start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000012F9470CD10>
+2026-11-21 14:17:24 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.started request=<Request [b'POST']>
+2026-11-21 14:17:24 | DEBUG | httpcore.http11 | request_id=- | send_request_headers.complete
+2026-11-21 14:17:24 | DEBUG | httpcore.http11 | request_id=- | send_request_body.started request=<Request [b'POST']>
+2026-11-21 14:17:24 | DEBUG | httpcore.http11 | request_id=- | send_request_body.complete
+2026-11-21 14:17:24 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.started request=<Request [b'POST']>
+2026-11-21 14:17:24 | DEBUG | httpcore.http11 | request_id=- | receive_response_headers.complete return_value=(b'HTTP/1.1', 202, b'Accepted', [(b'Date', b'Sat, 21 Nov 2026 08:47:24 GMT'), (b'Content-Type', b'application/json; charset=utf-8'), (b'Content-Length', b'22'), (b'Connection', b'keep-alive'), (b'X-Robots-Tag', b'noindex'), (b'X-Content-Type-Options', b'nosniff'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Document-Policy', b'js-profiling'), (b'Permissions-Policy', b'autoplay=*, fullscreen=*, microphone=*'), (b'x-frame-options', b'SAMEORIGIN'), (b'Vary', b'Origin, Accept-Encoding'), (b'ETag', b'"95thb8hqb3m"')])
+2026-11-21 14:17:24 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.started request=<Request [b'POST']>
+2026-11-21 14:17:24 | DEBUG | httpcore.http11 | request_id=- | receive_response_body.complete
+2026-11-21 14:17:24 | DEBUG | httpcore.http11 | request_id=- | response_closed.started
+2026-11-21 14:17:24 | DEBUG | httpcore.http11 | request_id=- | response_closed.complete
+2026-11-21 14:17:24 | INFO | app.service.evaluation.answer_evaluation_service | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Flushed final answer evaluation to Langfuse trace=0491fcd20de3535be279e8a66bf713ff score_count=4.
+2026-11-21 14:17:24 | WARNING | app.service.retrieval.query_service | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Human handoff triggered query_id=4e573c14-d2e8-418d-a6a9-8d44c621ece5 reason=faithfulness below threshold faithfulness=0.6538461538461539 relevance=0.5 judge_confidence=0.86.
+2026-11-21 14:17:30 | INFO | app.human_handoff.handoff_service | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Human handoff email sent successfully.
+2026-11-21 14:17:31 | INFO | app.service.query_management.repository | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Persisted query execution context query_id=4e573c14-d2e8-418d-a6a9-8d44c621ece5 session_id=751db230-84c3-4a4e-86f5-d462a43cbfc3 table=market_query_execution_details retrieved_evidence_count=10 specialist_evidence_count=0 agent_count=0.
+2026-11-21 14:17:31 | INFO | app.service.query_management.repository | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Updated query history record query_id=4e573c14-d2e8-418d-a6a9-8d44c621ece5 session_id=751db230-84c3-4a4e-86f5-d462a43cbfc3 table=market_query_logs.
+2026-11-21 14:17:31 | INFO | app.service.retrieval.query_service | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | RAG request completed query_id=4e573c14-d2e8-418d-a6a9-8d44c621ece5 session_id=751db230-84c3-4a4e-86f5-d462a43cbfc3 retrieved_evidence_count=10 cited_evidence_count=8 source_reference_count=11 evidence_sufficient=False llm_provider=azure llm_model=gpt-5-mini elapsed_ms=81680.7.
+2026-11-21 14:17:31 | INFO | app.observability.tracing | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | HTTP request completed method=POST route=/query status_code=202 elapsed_ms=82436.7.
+2026-11-21 14:17:31 | INFO | app.observability.tracing | request_id=73be5350-12e0-41d8-9c86-148c7e227e24 | HTTP request started method=GET.
+2026-11-21 14:17:31 | INFO | app.observability.tracing | request_id=10dd9a4f-87cc-4a96-a1c3-8d715c0ebf18 | HTTP request started method=GET.
+2026-11-21 14:17:31 | INFO | app.observability.tracing | request_id=d20c3538-b56b-4540-b06d-f39bfd6d1de5 | HTTP request started method=GET.
+2026-11-21 14:17:32 | DEBUG | urllib3.connectionpool | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:17:32 | DEBUG | urllib3.connectionpool | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:17:32 | DEBUG | app.observability.tracing | request_id=8b4da8b4-b8ed-4f26-9f82-c349d22a613c | Flushed Langfuse observations.
+2026-11-21 14:17:33 | INFO | app.observability.tracing | request_id=d20c3538-b56b-4540-b06d-f39bfd6d1de5 | HTTP request completed method=GET route=/sessions status_code=200 elapsed_ms=1346.7.
+2026-11-21 14:17:33 | DEBUG | urllib3.connectionpool | request_id=d20c3538-b56b-4540-b06d-f39bfd6d1de5 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:17:33 | DEBUG | app.observability.tracing | request_id=d20c3538-b56b-4540-b06d-f39bfd6d1de5 | Flushed Langfuse observations.
+2026-11-21 14:17:34 | INFO | app.observability.tracing | request_id=10dd9a4f-87cc-4a96-a1c3-8d715c0ebf18 | HTTP request completed method=GET route=/queries status_code=200 elapsed_ms=2945.3.
+2026-11-21 14:17:34 | DEBUG | urllib3.connectionpool | request_id=10dd9a4f-87cc-4a96-a1c3-8d715c0ebf18 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:17:34 | DEBUG | app.observability.tracing | request_id=10dd9a4f-87cc-4a96-a1c3-8d715c0ebf18 | Flushed Langfuse observations.
+2026-11-21 14:17:35 | INFO | app.observability.tracing | request_id=73be5350-12e0-41d8-9c86-148c7e227e24 | HTTP request completed method=GET route=/documents status_code=200 elapsed_ms=3814.6.
+2026-11-21 14:17:35 | DEBUG | urllib3.connectionpool | request_id=73be5350-12e0-41d8-9c86-148c7e227e24 | https://cloud.langfuse.com:443 "POST /api/public/otel/v1/traces HTTP/1.1" 200 None
+2026-11-21 14:17:35 | DEBUG | app.observability.tracing | request_id=73be5350-12e0-41d8-9c86-148c7e227e24 | Flushed Langfuse observations.

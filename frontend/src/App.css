@@ -372,6 +372,11 @@ body { background: #f6f7fa; color: var(--ink); font-size: 14px; }
 .answer-text ul, .answer-text ol { display: grid; gap: 6px; padding-left: 22px; }
 .answer-text li { padding-left: 3px; }
 .answer-text code { padding: 2px 5px; border-radius: 4px; background: #f0f1f6; color: #514a95; font-size: .9em; }
+.answer-table-wrap { width: 100%; overflow-x: auto; }
+.answer-text table { width: 100%; border-collapse: collapse; text-align: left; white-space: normal; }
+.answer-text th, .answer-text td { min-width: 105px; padding: 9px 10px; border-bottom: 1px solid #e9ebf1; vertical-align: top; font-size: 12px; line-height: 1.5; }
+.answer-text th { color: #353d51; background: #f4f5fa; font-weight: 700; }
+.answer-text td { color: #515b6d; }
 .citations-toggle { margin-top: 10px; padding: 7px 10px; border: 1px solid #e5e6f0; border-radius: 8px; background: #f8f8fc; color: #514cb6; font-size: 12px; font-weight: 600; cursor: pointer; }
 .citations-toggle:hover { border-color: #c9c9e9; background: #f2f1fb; }
 @media (max-width: 600px) {

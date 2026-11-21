@@ -55,9 +55,11 @@ def begin_query_log(
     statement = text(
         f"""
         INSERT INTO {quoted_table} (
-            query_id, session_id, user_id, query_text, top_k, status
+            query_id, session_id, user_id, query_text, top_k,
+            llm_provider, llm_model, status
         ) VALUES (
-            :query_id, :session_id, :user_id, :query_text, :top_k, 'started'
+            :query_id, :session_id, :user_id, :query_text, :top_k,
+            :llm_provider, :llm_model, 'started'
         )
         """
     )
@@ -72,6 +74,8 @@ def begin_query_log(
                     "user_id": user_id,
                     "query_text": query,
                     "top_k": top_k,
+                    "llm_provider": primary_llm_provider,
+                    "llm_model": llm_deployment,
                 },
             )
             if result.rowcount != 1:
@@ -124,6 +128,9 @@ def complete_query_log(
             query_type = :query_type,
             retrieval_methods = CAST(:retrieval_methods AS JSONB),
             retrieval_plan = CAST(:retrieval_plan AS JSONB),
+            llm_provider = :llm_provider,
+            llm_model = :llm_model,
+            human_handoff = CAST(:human_handoff AS JSONB),
             answer = :answer,
             evidence_sufficient = :evidence_sufficient,
             sources = CAST(:sources AS JSONB),
@@ -144,6 +151,9 @@ def complete_query_log(
         "query_type": plan.query_type,
         "retrieval_methods": json.dumps(plan.retrieval_methods),
         "retrieval_plan": json.dumps(plan.model_dump(mode="json")),
+        "llm_provider": primary_llm_provider,
+        "llm_model": llm_deployment,
+        "human_handoff": json.dumps(human_handoff, default=str),
         "answer": response.answer,
         "evidence_sufficient": response.evidence_status == "sufficient",
         "sources": json.dumps(
@@ -482,7 +492,8 @@ def list_query_logs(
     statement = text(
         f"""
         SELECT query_id, session_id, query_text, normalized_query, query_type,
-               answer, evidence_sufficient, status, error_stage, created_at,
+               llm_provider, llm_model, human_handoff, answer,
+               evidence_sufficient, status, error_stage, created_at,
                completed_at
         FROM {quoted_table}
         WHERE {" AND ".join(conditions)}
@@ -526,8 +537,8 @@ def get_query_log(
         f"""
         SELECT query_id, session_id, query_text, normalized_query, top_k,
                query_type, retrieval_methods, retrieval_plan, answer,
-               evidence_sufficient, sources, status, error_stage, created_at,
-               completed_at
+               llm_provider, llm_model, human_handoff, evidence_sufficient,
+               sources, status, error_stage, created_at, completed_at
         FROM {quoted_table}
         WHERE {" AND ".join(conditions)}
         """
@@ -563,6 +574,7 @@ def _normalize_query_row(row: dict[str, Any]) -> dict[str, Any]:
     for field, fallback in (
         ("retrieval_methods", []),
         ("retrieval_plan", None),
+        ("human_handoff", None),
         ("sources", []),
     ):
         if field not in row:
@@ -692,6 +704,9 @@ def _ensure_query_log_table(engine: Engine, quoted_table: str) -> None:
             query_type TEXT,
             retrieval_methods JSONB,
             retrieval_plan JSONB,
+            llm_provider TEXT,
+            llm_model TEXT,
+            human_handoff JSONB,
             answer TEXT,
             evidence_sufficient BOOLEAN,
             sources JSONB,
@@ -731,6 +746,18 @@ def _ensure_query_log_table(engine: Engine, quoted_table: str) -> None:
         f"ALTER TABLE {quoted_execution_table} "
         "ADD COLUMN IF NOT EXISTS human_evaluation JSONB"
     )
+    add_query_llm_provider_column = (
+        f"ALTER TABLE {quoted_table} "
+        "ADD COLUMN IF NOT EXISTS llm_provider TEXT"
+    )
+    add_query_llm_model_column = (
+        f"ALTER TABLE {quoted_table} "
+        "ADD COLUMN IF NOT EXISTS llm_model TEXT"
+    )
+    add_query_human_handoff_column = (
+        f"ALTER TABLE {quoted_table} "
+        "ADD COLUMN IF NOT EXISTS human_handoff JSONB"
+    )
     add_llm_provider_column = (
         f"ALTER TABLE {quoted_execution_table} "
         "ADD COLUMN IF NOT EXISTS llm_provider TEXT"
@@ -743,21 +770,61 @@ def _ensure_query_log_table(engine: Engine, quoted_table: str) -> None:
         f"ALTER TABLE {quoted_execution_table} "
         "ADD COLUMN IF NOT EXISTS human_handoff JSONB"
     )
+    backfill_execution_human_handoff = f"""
+        UPDATE {quoted_execution_table}
+        SET human_handoff = orchestration -> 'human_handoff'
+        WHERE human_handoff IS NULL
+          AND orchestration ? 'human_handoff'
+    """
+    normalize_execution_human_handoff = f"""
+        UPDATE {quoted_execution_table}
+        SET human_handoff = '{{}}'::JSONB
+        WHERE human_handoff IS NULL
+    """
+    set_execution_human_handoff_default = (
+        f"ALTER TABLE {quoted_execution_table} "
+        "ALTER COLUMN human_handoff SET DEFAULT '{}'::JSONB"
+    )
+    set_execution_human_handoff_not_null = (
+        f"ALTER TABLE {quoted_execution_table} "
+        "ALTER COLUMN human_handoff SET NOT NULL"
+    )
     create_execution_index = (
         f"CREATE INDEX IF NOT EXISTS {execution_index_name} "
         f"ON {quoted_execution_table} "
         "(user_id, session_id, created_at, query_id)"
     )
+    backfill_query_llm_fields = f"""
+        UPDATE {quoted_table} AS history
+        SET llm_provider = COALESCE(history.llm_provider, execution.llm_provider),
+            llm_model = COALESCE(history.llm_model, execution.llm_model),
+            human_handoff = COALESCE(history.human_handoff, execution.human_handoff)
+        FROM {quoted_execution_table} AS execution
+        WHERE history.query_id = execution.query_id
+          AND (
+              history.llm_provider IS NULL
+              OR history.llm_model IS NULL
+              OR history.human_handoff IS NULL
+          )
+    """
     try:
         with engine.begin() as connection:
             set_local_statement_timeout(connection)
             connection.exec_driver_sql(statement)
+            connection.exec_driver_sql(add_query_llm_provider_column)
+            connection.exec_driver_sql(add_query_llm_model_column)
+            connection.exec_driver_sql(add_query_human_handoff_column)
             connection.exec_driver_sql(create_index)
             connection.exec_driver_sql(execution_table_statement)
             connection.exec_driver_sql(add_human_evaluation_column)
             connection.exec_driver_sql(add_llm_provider_column)
             connection.exec_driver_sql(add_llm_model_column)
             connection.exec_driver_sql(add_human_handoff_column)
+            connection.exec_driver_sql(backfill_execution_human_handoff)
+            connection.exec_driver_sql(normalize_execution_human_handoff)
+            connection.exec_driver_sql(set_execution_human_handoff_default)
+            connection.exec_driver_sql(set_execution_human_handoff_not_null)
+            connection.exec_driver_sql(backfill_query_llm_fields)
             connection.exec_driver_sql(create_execution_index)
     except SQLAlchemyError as error:
         logger.error(

@@ -7,7 +7,7 @@ from typing import Any
 from langgraph.graph import END, START, StateGraph
 
 from app.config.llm import get_llama_index_llm
-from app.config.settings import max_review_iterations
+from app.config.settings import max_refinement_attempts
 from app.schema.agent_orchestration import (
     ExecutionStatus,
     SpecialistDraft,
@@ -827,7 +827,7 @@ def _should_refine(state: SpecialistState) -> str:
     quality_result = state.get("quality_result", {})
     if quality_result.get("passed"):
         return "finalize"
-    if state.get("refinement_count", 0) < max_review_iterations and (
+    if state.get("refinement_count", 0) < max_refinement_attempts and (
         state.get("retrieval_retry_reason")
     ):
         return "refine"

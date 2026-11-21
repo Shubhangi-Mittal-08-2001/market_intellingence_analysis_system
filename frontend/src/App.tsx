@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useAuth0 } from '@auth0/auth0-react'
 import './App.css'
 
@@ -56,18 +56,72 @@ function FormattedAnswer({ text }: { text: string }) {
     if (part.startsWith('`') && part.endsWith('`')) return <code key={index}>{part.slice(1, -1)}</code>
     return part
   })
-  const blocks = text.split(/\n\s*\n/).map(block => block.trim()).filter(Boolean)
-  return <div className="answer-text">{blocks.map((block, index) => {
-    const lines = block.split('\n').map(line => line.trim()).filter(Boolean)
-    const heading = /^(#{1,3})\s+(.+)$/.exec(lines[0] || '')
-    if (heading) {
-      const Heading = heading[1].length === 1 ? 'h3' : 'h4'
-      return <Heading key={index}>{inline(heading[2])}</Heading>
+  const blocks: ReactNode[] = []
+  let paragraph: string[] = []
+  let listItems: string[] = []
+  let orderedList = false
+  let tableRows: string[][] = []
+
+  const flushParagraph = () => {
+    if (!paragraph.length) return
+    blocks.push(<p key={`p-${blocks.length}`}>{inline(paragraph.join(' '))}</p>)
+    paragraph = []
+  }
+  const flushList = () => {
+    if (!listItems.length) return
+    const List = orderedList ? 'ol' : 'ul'
+    blocks.push(<List key={`list-${blocks.length}`}>{listItems.map((item, index) => <li key={index}>{inline(item)}</li>)}</List>)
+    listItems = []
+  }
+  const flushTable = () => {
+    if (!tableRows.length) return
+    const [header, ...rows] = tableRows
+    blocks.push(<div className="answer-table-wrap" key={`table-${blocks.length}`}><table><thead><tr>{header.map((cell, index) => <th key={index}>{inline(cell)}</th>)}</tr></thead><tbody>{rows.map((row, rowIndex) => <tr key={rowIndex}>{header.map((_, cellIndex) => <td key={cellIndex}>{inline(row[cellIndex] || '')}</td>)}</tr>)}</tbody></table></div>)
+    tableRows = []
+  }
+  const flushText = () => {
+    flushParagraph()
+    flushList()
+    flushTable()
+  }
+  const tableCells = (line: string) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(cell => cell.trim())
+
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (!trimmed) {
+      flushText()
+      continue
     }
-    if (lines.every(line => /^[-*]\s+/.test(line))) return <ul key={index}>{lines.map((line, itemIndex) => <li key={itemIndex}>{inline(line.replace(/^[-*]\s+/, ''))}</li>)}</ul>
-    if (lines.every(line => /^\d+[.)]\s+/.test(line))) return <ol key={index}>{lines.map((line, itemIndex) => <li key={itemIndex}>{inline(line.replace(/^\d+[.)]\s+/, ''))}</li>)}</ol>
-    return <p key={index}>{lines.map((line, lineIndex) => <span key={lineIndex}>{lineIndex > 0 && <br/>}{inline(line)}</span>)}</p>
-  })}</div>
+    const heading = /^(#{1,4})\s+(.+?)\s*#*$/.exec(trimmed)
+    if (heading) {
+      flushText()
+      const Heading = heading[1].length <= 2 ? 'h3' : 'h4'
+      blocks.push(<Heading key={`h-${blocks.length}`}>{inline(heading[2])}</Heading>)
+      continue
+    }
+    if (/^\|.*\|$/.test(trimmed)) {
+      flushParagraph()
+      flushList()
+      const cells = tableCells(trimmed)
+      if (!cells.every(cell => /^:?-{3,}:?$/.test(cell))) tableRows.push(cells)
+      continue
+    }
+    const listItem = /^(?:[-*+]\s+|\d+[.)]\s+)(.+)$/.exec(trimmed)
+    if (listItem) {
+      flushParagraph()
+      flushTable()
+      const isOrdered = /^\d/.test(trimmed)
+      if (listItems.length && orderedList !== isOrdered) flushList()
+      orderedList = isOrdered
+      listItems.push(listItem[1])
+      continue
+    }
+    flushList()
+    flushTable()
+    paragraph.push(trimmed)
+  }
+  flushText()
+  return <div className="answer-text">{blocks}</div>
 }
 
 function SourceList({ citations }: { citations: Citation[] }) {
