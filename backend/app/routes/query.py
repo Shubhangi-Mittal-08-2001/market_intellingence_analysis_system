@@ -19,7 +19,10 @@ from app.schema.retrieval import (
     RAGQueryRequest,
     RAGQueryResponse,
 )
-from app.security.security import get_authenticated_user
+from app.security.security import (
+    get_authenticated_query_user,
+    get_authenticated_user,
+)
 from app.service.query_management.errors import (
     QueryManagementPersistenceError,
     QuerySessionNotFoundError,
@@ -149,7 +152,7 @@ async def evaluation_calibration_report(
 async def query_documents(
     request: RAGQueryRequest,
     http_response: Response,
-    current_user: Dict[str, Any] = Depends(get_authenticated_user),
+    current_user: Dict[str, Any] = Depends(get_authenticated_query_user),
 ) -> RAGQueryResponse | RAGHandoffResponse:
     """Return a grounded answer or a pending-review response without answer text."""
     trace_input = {

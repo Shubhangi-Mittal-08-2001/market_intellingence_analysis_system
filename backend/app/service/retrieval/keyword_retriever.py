@@ -26,9 +26,10 @@ def create_keyword_retriever(
     user_id: str,
     top_k: int,
     exact_match: bool = False,
+    document_id: str | None = None,
 ) -> BaseRetriever:
     """Create a lazy BM25 retriever over user-scoped lexical candidates."""
-    return UserScopedBM25Retriever(user_id, top_k, exact_match)
+    return UserScopedBM25Retriever(user_id, top_k, exact_match, document_id)
 
 
 class UserScopedBM25Retriever(BaseRetriever):
@@ -37,17 +38,20 @@ class UserScopedBM25Retriever(BaseRetriever):
     _user_id: str = PrivateAttr()
     _top_k: int = PrivateAttr()
     _exact_match: bool = PrivateAttr()
+    _document_id: str | None = PrivateAttr(default=None)
 
     def __init__(
         self,
         user_id: str,
         top_k: int,
         exact_match: bool,
+        document_id: str | None = None,
     ) -> None:
         super().__init__(callback_manager=None)
         self._user_id = user_id
         self._top_k = top_k
         self._exact_match = exact_match
+        self._document_id = document_id
 
     def _retrieve(self, query_bundle: QueryBundle) -> list[NodeWithScore]:
         retriever = _build_bm25_retriever(
@@ -55,6 +59,7 @@ class UserScopedBM25Retriever(BaseRetriever):
             self._user_id,
             self._top_k,
             self._exact_match,
+            self._document_id,
         )
         return (
             retriever.retrieve(query_bundle)
@@ -71,6 +76,7 @@ def _build_bm25_retriever(
     user_id: str,
     top_k: int,
     exact_match: bool,
+    document_id: str | None = None,
 ) -> BM25Retriever | None:
     phrase_match = _QUOTED_TEXT.search(query)
     phrase = (
@@ -91,8 +97,13 @@ def _build_bm25_retriever(
             "user_id": user_id,
             "candidate_limit": _CANDIDATE_LIMIT,
         }
+        if document_id:
+            conditions.append("metadata_ ->> 'document_id' = :document_id")
+            parameters["document_id"] = document_id
         if phrase:
-            conditions = ["POSITION(LOWER(:exact_phrase) IN LOWER(text)) > 0"]
+            conditions.append(
+                "POSITION(LOWER(:exact_phrase) IN LOWER(text)) > 0"
+            )
             parameters["exact_phrase"] = phrase
         else:
             conditions = []

@@ -3,7 +3,7 @@
 import hashlib
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import datetime
 from functools import lru_cache
 from typing import Any
 from uuid import UUID
@@ -13,7 +13,13 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.sql.elements import TextClause
 
-from app.config.settings import query_execution_table_name, query_table_name
+from app.config.settings import (
+    india_standard_timezone,
+    llm_deployment,
+    primary_llm_provider,
+    query_execution_table_name,
+    query_table_name,
+)
 from app.schema.agent_orchestration import OrchestrationResult
 from app.schema.retrieval import RAGQueryResponse, RetrievedEvidence
 from app.service.document_management.repository import get_document_engine
@@ -102,6 +108,7 @@ def complete_query_log(
     user_id: str,
     response: RAGQueryResponse,
     orchestration: OrchestrationResult,
+    human_handoff: dict[str, Any],
 ) -> None:
     """Atomically persist the answer and its query-scoped execution context."""
     engine, quoted_table = _query_table()
@@ -162,6 +169,9 @@ def complete_query_log(
                     orchestration.controlled_capabilities
                 ),
                 "agent_findings": orchestration.agent_findings,
+                "human_handoff": human_handoff,
+                "llm_provider": primary_llm_provider,
+                "llm_model": llm_deployment,
                 "answer_citation_ids": [
                     citation.citation_id for citation in response.citations
                 ],
@@ -187,13 +197,17 @@ def complete_query_log(
         "external_verification_status": (
             response.external_verification_status
         ),
+        "llm_provider": primary_llm_provider,
+        "llm_model": llm_deployment,
+        "human_handoff": json.dumps(human_handoff, default=str),
     }
     execution_statement = text(
         f"""
         INSERT INTO {quoted_execution_table} (
             query_id, session_id, user_id, retrieval_plan, retrieval_summary,
             retrieved_evidence, orchestration, answer_quality,
-            external_verification_status
+            external_verification_status, llm_provider, llm_model,
+            human_handoff
         ) VALUES (
             :query_id, :session_id, :user_id,
             CAST(:retrieval_plan AS JSONB),
@@ -201,7 +215,8 @@ def complete_query_log(
             CAST(:retrieved_evidence AS JSONB),
             CAST(:orchestration AS JSONB),
             CAST(:answer_quality AS JSONB),
-            :external_verification_status
+            :external_verification_status, :llm_provider, :llm_model,
+            CAST(:human_handoff AS JSONB)
         )
         ON CONFLICT (query_id) DO UPDATE SET
             session_id = EXCLUDED.session_id,
@@ -211,7 +226,10 @@ def complete_query_log(
             retrieved_evidence = EXCLUDED.retrieved_evidence,
             orchestration = EXCLUDED.orchestration,
             answer_quality = EXCLUDED.answer_quality,
-            external_verification_status = EXCLUDED.external_verification_status
+            external_verification_status = EXCLUDED.external_verification_status,
+            llm_provider = EXCLUDED.llm_provider,
+            llm_model = EXCLUDED.llm_model,
+            human_handoff = EXCLUDED.human_handoff
         """
     )
     execution_parameters = {
@@ -343,7 +361,9 @@ def save_human_evaluation_review(
                         {
                             **review,
                             "reviewer_id": reviewer_id,
-                            "reviewed_at": datetime.now(timezone.utc).isoformat(),
+                            "reviewed_at": datetime.now(
+                                india_standard_timezone
+                            ).isoformat(),
                         }
                     ),
                 },
@@ -700,6 +720,9 @@ def _ensure_query_log_table(engine: Engine, quoted_table: str) -> None:
             orchestration JSONB NOT NULL,
             answer_quality JSONB,
             external_verification_status TEXT NOT NULL,
+            llm_provider TEXT,
+            llm_model TEXT,
+            human_handoff JSONB,
             human_evaluation JSONB,
             created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
         )
@@ -707,6 +730,18 @@ def _ensure_query_log_table(engine: Engine, quoted_table: str) -> None:
     add_human_evaluation_column = (
         f"ALTER TABLE {quoted_execution_table} "
         "ADD COLUMN IF NOT EXISTS human_evaluation JSONB"
+    )
+    add_llm_provider_column = (
+        f"ALTER TABLE {quoted_execution_table} "
+        "ADD COLUMN IF NOT EXISTS llm_provider TEXT"
+    )
+    add_llm_model_column = (
+        f"ALTER TABLE {quoted_execution_table} "
+        "ADD COLUMN IF NOT EXISTS llm_model TEXT"
+    )
+    add_human_handoff_column = (
+        f"ALTER TABLE {quoted_execution_table} "
+        "ADD COLUMN IF NOT EXISTS human_handoff JSONB"
     )
     create_execution_index = (
         f"CREATE INDEX IF NOT EXISTS {execution_index_name} "
@@ -720,6 +755,9 @@ def _ensure_query_log_table(engine: Engine, quoted_table: str) -> None:
             connection.exec_driver_sql(create_index)
             connection.exec_driver_sql(execution_table_statement)
             connection.exec_driver_sql(add_human_evaluation_column)
+            connection.exec_driver_sql(add_llm_provider_column)
+            connection.exec_driver_sql(add_llm_model_column)
+            connection.exec_driver_sql(add_human_handoff_column)
             connection.exec_driver_sql(create_execution_index)
     except SQLAlchemyError as error:
         logger.error(

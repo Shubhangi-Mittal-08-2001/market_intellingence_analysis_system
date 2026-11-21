@@ -58,17 +58,19 @@ class EvidenceRetriever(BaseRetriever):
     """Run an evidence operation and expose its results as LlamaIndex nodes."""
 
     _operation: EvidenceOperation = PrivateAttr()
+    _top_k: int = PrivateAttr()
     _evidence_by_node_id: dict[str, RetrievedEvidence] = PrivateAttr(
         default_factory=dict
     )
 
-    def __init__(self, operation: EvidenceOperation) -> None:
+    def __init__(self, operation: EvidenceOperation, top_k: int) -> None:
         super().__init__(callback_manager=None)
         self._operation = operation
+        self._top_k = max(1, top_k)
         self._evidence_by_node_id = {}
 
     def _retrieve(self, query_bundle: QueryBundle) -> list[NodeWithScore]:
-        evidence = self._operation(query_bundle.query_str)
+        evidence = self._operation(query_bundle.query_str)[: self._top_k]
         nodes: list[NodeWithScore] = []
         self._evidence_by_node_id.clear()
         for index, item in enumerate(evidence):
@@ -189,6 +191,8 @@ class MethodTrackingRetriever(BaseRetriever):
 def create_retriever_query_engine(
     retrievers: Sequence[tuple[RetrievalMethod, BaseRetriever]],
     llm: Any,
+    *,
+    top_k: int,
 ) -> tuple[RetrieverQueryEngine, list[MethodTrackingRetriever]]:
     """Build a no-synthesis RQE, using LlamaIndex RRF for multiple methods."""
     tracked_retrievers = [
@@ -201,8 +205,8 @@ def create_retriever_query_engine(
         retriever = QueryFusionRetriever(
             retrievers=tracked_retrievers,
             llm=llm,
-            # SQL evidence is restored separately after fusion.
-            similarity_top_k=100,
+            # Keep the fused document set within the requested result budget.
+            similarity_top_k=max(1, top_k),
             num_queries=1,
             mode="reciprocal_rerank",
             use_async=True,

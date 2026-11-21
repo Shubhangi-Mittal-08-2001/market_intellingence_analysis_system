@@ -529,6 +529,7 @@ async def _search(
                 candidates,
                 user_query=user_query,
                 research_dimension=research_dimension,
+                internal_context=internal_context,
             )
         )
         if assessment_span is not None:
@@ -694,12 +695,18 @@ def _assess_industry_candidates(
     *,
     user_query: str,
     research_dimension: str,
+    internal_context: list[dict[str, Any]],
 ) -> dict[int, _CandidateAssessment]:
     """Conservatively validate unnamed industry results without another LLM call."""
     query_terms = _industry_search_terms(query)
     if len(query_terms) < 2:
         return {}
     required_matches = 2
+    context_terms = _industry_search_terms(" ".join(
+        str(item.get("text", "")) for item in internal_context
+    ))
+    if not context_terms:
+        return {}
     requested_dimensions = requested_research_dimensions(user_query)
     assessments = {}
     for candidate in candidates:
@@ -710,6 +717,9 @@ def _assess_industry_candidates(
             )
         )
         matched_terms = query_terms.intersection(
+            _industry_search_terms(candidate_text)
+        )
+        matched_context_terms = context_terms.intersection(
             _industry_search_terms(candidate_text)
         )
         if research_dimension in _RESEARCH_DIMENSION_EVIDENCE:
@@ -732,6 +742,7 @@ def _assess_industry_candidates(
             topic_match = True
         relevant = (
             len(matched_terms) >= required_matches
+            and bool(matched_context_terms)
             and topic_match
         )
         if not relevant:
@@ -750,8 +761,8 @@ def _assess_industry_candidates(
                 else "unknown"
             ),
             rationale=(
-                "Industry-level relevance matched substantive query terms; "
-                "no organization identity is asserted."
+                "Industry-level relevance matched substantive query and "
+                "retrieved-context terms; no organization identity is asserted."
             ),
         )
     return assessments

@@ -11,7 +11,7 @@ from llama_index.core.vector_stores.types import FilterOperator, MetadataFilter
 from llama_index.vector_stores.postgres import PGVectorStore
 
 from app.config.embeddings import embedding_dimension
-from app.config.settings import database_url
+from app.config.settings import database_timezone, database_url
 from app.service.query_budget import set_local_statement_timeout
 
 vector_store_table_name = os.environ.get(
@@ -24,12 +24,14 @@ class ParameterizedMetadataPGVectorStore(PGVectorStore):
 
     def _build_filter_clause(self, filter_: MetadataFilter):
         if (
-            filter_.key != "user_id"
+            filter_.key not in {"user_id", "document_id"}
             or filter_.operator != FilterOperator.EQ
             or not isinstance(filter_.value, str)
         ):
-            raise ValueError("Only parameterized user_id equality filters are allowed.")
-        return self._table_class.metadata_["user_id"].astext == filter_.value
+            raise ValueError(
+                "Only parameterized user_id and document_id equality filters are allowed."
+            )
+        return self._table_class.metadata_[filter_.key].astext == filter_.value
 
 
 if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", vector_store_table_name):
@@ -45,6 +47,15 @@ def _filter_active_embeddings(statement, table_class, **kwargs):
 
 def _set_retrieval_statement_timeout(connection: Any) -> None:
     set_local_statement_timeout(connection, maximum_seconds=20.0)
+
+
+def _set_asyncpg_connection_defaults(dialect, connection_record, cargs, cparams):
+    """Set connection startup defaults before asyncpg opens a DB session."""
+    del dialect, connection_record, cargs
+    settings = dict(cparams.get("server_settings") or {})
+    settings["timezone"] = database_timezone
+    cparams["server_settings"] = settings
+    cparams.setdefault("timeout", 5)
 
 
 def _ensure_embedding_audit_columns(vector_store: PGVectorStore) -> None:
@@ -80,10 +91,19 @@ def _create_vector_store(*, perform_setup: bool) -> PGVectorStore:
 
     database_url_parts = make_url(database_url)
     sync_url = database_url_parts.set(drivername="postgresql+psycopg2")
+    sync_query = dict(sync_url.query)
+    options = sync_query.get("options", "")
+    timezone_option = f"-c timezone={database_timezone}"
+    if timezone_option not in options:
+        sync_query["options"] = f"{options} {timezone_option}".strip()
+    sync_query.setdefault("connect_timeout", "5")
+    sync_url = sync_url.set(query=sync_query)
 
     async_query = dict(database_url_parts.query)
     ssl_mode = async_query.pop("sslmode", None)
     async_query.pop("channel_binding", None)
+    async_query.pop("options", None)
+    async_query.pop("connect_timeout", None)
     if ssl_mode:
         async_query["ssl"] = ssl_mode
     async_query["prepared_statement_cache_size"] = "0"
@@ -91,16 +111,7 @@ def _create_vector_store(*, perform_setup: bool) -> PGVectorStore:
         drivername="postgresql+asyncpg",
         query=async_query,
     )
-    engine_kwargs = None
-    if not perform_setup:
-        configured_options = sync_url.query.get("options")
-        connect_args: dict[str, Any] = {"connect_timeout": 5}
-        if isinstance(configured_options, str) and configured_options.strip():
-            connect_args["options"] = configured_options
-        engine_kwargs = {
-            "connect_args": connect_args,
-            "pool_timeout": 5,
-        }
+    engine_kwargs = {"pool_timeout": 5} if not perform_setup else None
 
     vector_store = ParameterizedMetadataPGVectorStore.from_params(
         connection_string=sync_url.render_as_string(hide_password=False),
@@ -118,6 +129,11 @@ def _create_vector_store(*, perform_setup: bool) -> PGVectorStore:
             "begin",
             _set_retrieval_statement_timeout,
         )
+    event.listen(
+        vector_store._async_engine.sync_engine,
+        "do_connect",
+        _set_asyncpg_connection_defaults,
+    )
     return vector_store
 
 

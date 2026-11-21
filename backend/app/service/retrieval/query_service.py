@@ -1,11 +1,16 @@
 """Orchestrate retrieval and grounded answer generation for query endpoints."""
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime
 from time import perf_counter
 from typing import Any
 from uuid import uuid4
 
+from app.config.settings import (
+    india_standard_timezone,
+    llm_deployment,
+    primary_llm_provider,
+)
 from app.observability.tracing import observation
 from app.observability.tracing import request_id_context, update_current_observation
 from app.schema.retrieval import (
@@ -35,6 +40,16 @@ logger = logging.getLogger(__name__)
 _MAX_SOURCE_EXCERPT_CHARACTERS = 1200
 
 
+def _handoff_priority(reason: str) -> str:
+    """Mark missing evidence or failed faithfulness as urgent review cases."""
+    if reason in {
+        "retrieval returned no context",
+        "faithfulness below threshold",
+    }:
+        return "high"
+    return "normal"
+
+
 def execute_query(
     request: RAGQueryRequest,
     user_id: str,
@@ -55,11 +70,13 @@ def _execute_query(
     session_id = request.session_id
     logger.info(
         "RAG processing started query_id=%s session_id=%s top_k=%d "
-        "query_deadline_seconds=%.1f.",
+        "query_deadline_seconds=%.1f llm_provider=%s llm_model=%s.",
         query_id,
         session_id,
         request.top_k,
         QUERY_DEADLINE_SECONDS,
+        primary_llm_provider,
+        llm_deployment,
     )
     with observation(
         "query.history.begin",
@@ -171,6 +188,23 @@ def _execute_query(
                 "handoff_reason": handoff["reason"] if handoff["trigger"] else None,
             }
         )
+        handoff_priority = (
+            _handoff_priority(handoff["reason"])
+            if handoff["trigger"]
+            else None
+        )
+        handoff_reference_id = (
+            generate_handoff_reference_id() if handoff["trigger"] else None
+        )
+        human_handoff = {
+            "triggered": handoff["trigger"],
+            "reason": handoff["reason"] if handoff["trigger"] else None,
+            "notification_status": (
+                "pending" if handoff["trigger"] else "not_required"
+            ),
+            "reference_id": handoff_reference_id,
+            "priority": handoff_priority,
+        }
         if handoff["trigger"]:
             logger.warning(
                 "Human handoff triggered query_id=%s reason=%s faithfulness=%s "
@@ -183,12 +217,14 @@ def _execute_query(
             )
             notification_sent = send_handoff_email(
                 {
-                    "reference_id": generate_handoff_reference_id(),
+                    "reference_id": handoff_reference_id,
                     "query_id": str(query_id),
                     "langfuse_trace_id": evaluation.langfuse_trace_id,
                     "request_id": request_id_context.get(),
-                    "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-                    "priority": "high",
+                    "timestamp_india": datetime.now(
+                        india_standard_timezone
+                    ).strftime("%d %b %Y, %I:%M:%S %p IST"),
+                    "priority": handoff_priority,
                     "trigger_reason": handoff["reason"],
                     "user_metadata": {
                         "user_id": user_id,
@@ -224,6 +260,9 @@ def _execute_query(
                     "retrieval_methods": plan.retrieval_methods,
                 }
             )
+            human_handoff["notification_status"] = (
+                "sent" if notification_sent else "failed"
+            )
             evaluation = evaluation.model_copy(
                 update={
                     "handoff_notification_status": (
@@ -234,7 +273,7 @@ def _execute_query(
         update_current_observation(
             output={
                 "final_evaluation": evaluation.model_dump(mode="json"),
-                "human_handoff": handoff,
+                "human_handoff": human_handoff,
             }
         )
         cited_ids = set(generated.citations)
@@ -308,6 +347,7 @@ def _execute_query(
                     user_id=user_id,
                     response=response,
                     orchestration=orchestration,
+                    human_handoff=human_handoff,
                 )
             except QueryLogPersistenceError as persistence_error:
                 logger.error(
@@ -328,13 +368,16 @@ def _execute_query(
         logger.info(
             "RAG request completed query_id=%s session_id=%s "
             "retrieved_evidence_count=%d cited_evidence_count=%d "
-            "source_reference_count=%d evidence_sufficient=%s elapsed_ms=%.1f.",
+            "source_reference_count=%d evidence_sufficient=%s "
+            "llm_provider=%s llm_model=%s elapsed_ms=%.1f.",
             query_id,
             session_id,
             len(evidence),
             len(citations),
             source_reference_count,
             generated.evidence_sufficient,
+            primary_llm_provider,
+            llm_deployment,
             (perf_counter() - started_at) * 1000,
         )
         return response

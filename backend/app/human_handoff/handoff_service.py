@@ -147,7 +147,7 @@ Reference ID: {context['reference_id']}
 Query ID: {context.get('query_id', 'Unavailable')}
 Langfuse Trace ID: {context.get('langfuse_trace_id') or 'Unavailable'}
 Request ID: {context.get('request_id') or 'Unavailable'}
-Timestamp: {context['timestamp_utc']}
+Timestamp (India Standard Time): {context['timestamp_india']}
 Priority: {context['priority']}
 
 Reason for Handoff:

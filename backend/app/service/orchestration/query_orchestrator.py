@@ -359,6 +359,7 @@ def _synthesize(state: OrchestratorState) -> dict[str, Any]:
     evidence = _merge_specialist_evidence(
         state["evidence"], state.get("specialist_evidence", [])
     )
+    external_evidence: list[RetrievedEvidence] = []
     if state.get("external_research_requested"):
         normalized_query = " ".join(query.casefold().split())
         entities = sorted({
@@ -383,9 +384,14 @@ def _synthesize(state: OrchestratorState) -> dict[str, Any]:
             if item.metadata.get("evidence_origin") == "SQL"
             or "sql" in item.retrieval_methods
         ][:3]
+        context_candidates = [
+            *entity_context,
+            *industry_context,
+            *evidence[:3],
+        ]
         internal_context = []
         seen_context_ids: set[str] = set()
-        for item in [*entity_context, *industry_context]:
+        for item in context_candidates:
             if item.evidence_id in seen_context_ids:
                 continue
             internal_context.append(
@@ -455,6 +461,26 @@ def _synthesize(state: OrchestratorState) -> dict[str, Any]:
                 + ". State that gap explicitly. Do not treat internal or "
                 "synthetic report statements as current external verification."
             )
+    evidence, omitted_evidence_count = _limit_answer_evidence(
+        evidence,
+        top_k=state["top_k"],
+        preferred_evidence=external_evidence,
+    )
+    if omitted_evidence_count:
+        query += (
+            "\n\nSystem retrieval budget: the answer context is limited to "
+            f"{state['top_k']} evidence items; {omitted_evidence_count} lower-"
+            "ranked retrieved items were omitted. Do not imply that the answer "
+            "covers evidence that is not included. State any resulting coverage "
+            "limitations explicitly."
+        )
+        logger.info(
+            "Applied final answer evidence budget top_k=%d retained_count=%d "
+            "omitted_count=%d.",
+            state["top_k"],
+            len(evidence),
+            omitted_evidence_count,
+        )
     agent_findings = _bind_agent_evidence_ids(
         state.get("agent_findings", []), evidence
     )
@@ -466,6 +492,32 @@ def _synthesize(state: OrchestratorState) -> dict[str, Any]:
             agent_findings=agent_findings,
         )
     }
+
+
+def _limit_answer_evidence(
+    evidence: list[RetrievedEvidence],
+    *,
+    top_k: int,
+    preferred_evidence: list[RetrievedEvidence],
+) -> tuple[list[RetrievedEvidence], int]:
+    """Bound answer context while retaining internal grounding for external claims."""
+    limit = max(1, top_k)
+    external_limit = limit // 3 if limit >= 3 else 0
+    preferred_keys = {evidence_registry_key(item) for item in preferred_evidence}
+    preferred = [
+        item for item in evidence if evidence_registry_key(item) in preferred_keys
+    ][:external_limit]
+    preferred_set = {evidence_registry_key(item) for item in preferred}
+    remaining = limit - len(preferred)
+    other = [
+        item for item in evidence if evidence_registry_key(item) not in preferred_set
+    ]
+    selected = [*other[:remaining], *preferred]
+    selected_keys = {evidence_registry_key(item) for item in selected}
+    omitted = sum(
+        1 for item in evidence if evidence_registry_key(item) not in selected_keys
+    )
+    return selected, omitted
 
 
 def _bind_agent_evidence_ids(

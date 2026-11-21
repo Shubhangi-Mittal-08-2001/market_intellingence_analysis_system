@@ -2,6 +2,7 @@
 
 import os
 import re
+from datetime import timedelta, timezone
 from dotenv import load_dotenv
 import logging 
 
@@ -136,6 +137,8 @@ if not allowed_file_types:
     raise ValueError("ALLOWED_FILE_TYPES must contain at least one file extension.")
 
 database_url = os.environ.get("DATABASE_URL")
+database_timezone = os.environ.get("DATABASE_TIMEZONE", "Asia/Kolkata").strip()
+india_standard_timezone = timezone(timedelta(minutes=330), name="IST")
 document_table_name = os.environ.get("DOCUMENT_TABLE_NAME", "document_uploads")
 query_table_name = os.environ.get("QUERY_TABLE_NAME", "market_query_logs")
 query_execution_table_name = os.environ.get(

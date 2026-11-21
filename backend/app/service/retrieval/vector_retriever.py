@@ -24,11 +24,10 @@ def create_user_vector_retriever(
     index: VectorStoreIndex,
     user_id: str,
     top_k: int,
+    document_id: str | None = None,
 ) -> BaseRetriever:
     """Create a dense retriever restricted to the requesting user's nodes."""
-    filters = MetadataFilters(
-        filters=[MetadataFilter(key="user_id", value=user_id)]
-    )
+    filters = _user_document_filters(user_id, document_id)
     return index.as_retriever(
         similarity_top_k=top_k,
         filters=filters,
@@ -40,11 +39,10 @@ def create_vector_query_engine(
     user_id: str,
     top_k: int,
     llm: LLM,
+    document_id: str | None = None,
 ) -> BaseQueryEngine:
     """Create the semantic query engine without per-method synthesis."""
-    filters = MetadataFilters(
-        filters=[MetadataFilter(key="user_id", value=user_id)]
-    )
+    filters = _user_document_filters(user_id, document_id)
     return index.as_query_engine(
         llm=llm,
         similarity_top_k=top_k,
@@ -52,3 +50,13 @@ def create_vector_query_engine(
         response_synthesizer=NoText(llm=llm),#do not return text, just nodes
         response_mode=ResponseMode.NO_TEXT,
     )
+
+
+def _user_document_filters(
+    user_id: str,
+    document_id: str | None,
+) -> MetadataFilters:
+    filters = [MetadataFilter(key="user_id", value=user_id)]
+    if document_id:
+        filters.append(MetadataFilter(key="document_id", value=document_id))
+    return MetadataFilters(filters=filters)

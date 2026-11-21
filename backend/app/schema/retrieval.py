@@ -1,7 +1,7 @@
 """Request and response schemas for retrieval-augmented queries."""
 
 from dataclasses import dataclass, field
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from hashlib import sha256
 from typing import Any, Literal, Self
 from uuid import UUID
@@ -16,7 +16,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.config.settings import default_top_k
+from app.config.settings import default_top_k, india_standard_timezone
 from app.schema.evaluation import AnswerEvaluation
 
 RetrievalMethod = Literal["semantic", "bm25", "sql", "mcp"]
@@ -86,7 +86,7 @@ class RetrievedEvidence:
                 self.metadata[field_name] = "unavailable"
         if not self.metadata.get("retrieval_timestamp"):
             self.metadata["retrieval_timestamp"] = datetime.now(
-                timezone.utc
+                india_standard_timezone
             ).isoformat()
         if not self.metadata.get("entity_identity_match_status"):
             self.metadata["entity_identity_match_status"] = (

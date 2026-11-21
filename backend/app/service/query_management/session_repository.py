@@ -111,10 +111,19 @@ def touch_query_session(*, session_id: UUID, user_id: str) -> None:
             if row is None:
                 raise QuerySessionNotFoundError()
     except SQLAlchemyError as error:
+        cause = getattr(error, "orig", error)
+        diagnostic = getattr(cause, "diag", None)
+        sqlstate = getattr(cause, "sqlstate", None) or getattr(cause, "pgcode", None)
+        cause_message = getattr(diagnostic, "message_primary", None) or str(cause)
+        cause_message = " ".join(cause_message.split())[:240]
         logger.error(
-            "Could not validate query session session_id=%s error_type=%s.",
+            "Could not validate query session session_id=%s error_type=%s "
+            "cause_type=%s sqlstate=%s cause_message=%r.",
             session_id,
             type(error).__name__,
+            type(cause).__name__,
+            sqlstate or "unavailable",
+            cause_message,
         )
         raise QuerySessionPersistenceError() from error
 

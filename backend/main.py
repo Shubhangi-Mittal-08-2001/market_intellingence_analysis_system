@@ -3,10 +3,12 @@
 import asyncio
 from contextlib import asynccontextmanager
 import logging
+import os
 from pathlib import Path
 
 import uvicorn
 from fastapi import Depends, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.routes.health import router as health_router
 from app.routes.document import router as document_router
@@ -80,6 +82,19 @@ app = FastAPI(
     description="Backend API for the Market and Competitive Intelligence System.",
     version="0.1.0",
     lifespan=lifespan,
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        origin.strip()
+        for origin in os.environ.get(
+            "FRONTEND_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
+        ).split(",")
+        if origin.strip()
+    ],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 app.add_middleware(RequestTracingMiddleware)
 app.include_router(health_router, tags=["Health"])

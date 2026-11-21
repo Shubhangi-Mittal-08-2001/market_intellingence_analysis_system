@@ -1,6 +1,8 @@
 # security.py
+import asyncio
 import os
 import time
+import logging
 import requests
 from typing import Dict, Any, Optional
 
@@ -15,6 +17,8 @@ from app.config.settings import (
     auth_enabled as AUTH_ENABLED,
 )
 from app.observability.tracing import observation
+
+logger = logging.getLogger(__name__)
 
 ##  the security.py file to handle JWT authentication and authorization.
 
@@ -149,7 +153,7 @@ def get_user_email_from_auth0(token: str) -> Optional[str]:
 def get_user_role(payload: Dict[str, Any]) -> str:
     """
     Extract user role from Auth0 JWT claims.
-    Auth0 stores custom claims with namespace: https://medlearn.local/roles
+    Auth0 stores custom claims with namespace: https://stateful-agent.com/roles
     Requires a recognized role claim.
     
     Args:
@@ -159,7 +163,10 @@ def get_user_role(payload: Dict[str, Any]) -> str:
         User role: 'admin' or 'user'
     """
     # Auth0 stores custom claims with namespace to avoid conflicts
-    custom_namespace = os.getenv("AUTH0_CUSTOM_NAMESPACE", "https://medlearn.local")
+    custom_namespace = os.getenv(
+        "AUTH0_CUSTOM_NAMESPACE",
+        "https://stateful-agent.com",
+    )
     roles_claim = f"{custom_namespace}/roles"
     
     # Get roles array from claims (Auth0 typically returns as list)
@@ -176,11 +183,24 @@ def get_user_role(payload: Dict[str, Any]) -> str:
         for role in roles
         if isinstance(role, str) and role.strip()
     }
-    if "admin" in normalized_roles:
+    if normalized_roles.intersection({"admin", "market_admin"}):
         return "admin"
-    if "user" in normalized_roles:
+    if normalized_roles.intersection({"user", "market_user"}):
         return "user"
 
+    available_role_claims = [
+        claim
+        for claim in payload
+        if claim == "roles" or claim.endswith("/roles")
+    ]
+    logger.warning(
+        "Authenticated token has no recognized role claim expected_claim=%s "
+        "available_role_claims=%s configured_namespace=%s role_claim_type=%s.",
+        roles_claim,
+        available_role_claims,
+        custom_namespace,
+        type(roles).__name__,
+    )
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
         detail="Token does not contain a recognized role.",
@@ -258,3 +278,35 @@ else:
             if span is not None:
                 span.update(output={"role": "anonymous"})
             return user
+
+
+if AUTH_ENABLED:
+    async def get_authenticated_query_user(
+        payload: Dict[str, Any] = Depends(validate_token),
+    ) -> Dict[str, Any]:
+        """Resolve email for query handoffs when it is absent from the JWT."""
+        user = {
+            "user_id": payload.get("sub", "unknown"),
+            "email": payload.get("email"),
+            "role": get_user_role(payload),
+            "iss": payload.get("iss"),
+            "aud": payload.get("aud"),
+        }
+        if not isinstance(user["email"], str) or not user["email"].strip():
+            raw_token = payload.get("_raw_token")
+            if isinstance(raw_token, str) and raw_token:
+                user["email"] = await asyncio.to_thread(
+                    get_user_email_from_auth0,
+                    raw_token,
+                )
+        return user
+else:
+    async def get_authenticated_query_user() -> Dict[str, Any]:
+        """Return an anonymous identity when authentication is disabled."""
+        return {
+            "user_id": "anonymous",
+            "email": None,
+            "role": "anonymous",
+            "iss": None,
+            "aud": None,
+        }

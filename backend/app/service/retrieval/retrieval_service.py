@@ -12,6 +12,9 @@ from app.schema.retrieval import (
     RetrievedEvidence,
 )
 from app.observability.tracing import observation
+from app.service.document_management.repository import (
+    get_latest_processed_user_document,
+)
 from app.service.retrieval.errors import RetrievalMethodError
 from app.service.retrieval.keyword_retriever import create_keyword_retriever
 from app.service.retrieval.market_sql_retriever import retrieve_market_data
@@ -22,6 +25,7 @@ from app.service.retrieval.query_engines import (
     method_map,
     nodes_to_evidence,
 )
+from app.service.retrieval.query_processor import is_document_summary_query
 from app.service.retrieval.retrieval_planner import build_retrieval_plan
 from app.service.retrieval.sql_retriever import retrieve_structured
 from app.service.retrieval.vector_retriever import (
@@ -31,8 +35,6 @@ from app.service.retrieval.vector_retriever import (
 )
 
 logger = logging.getLogger(__name__)
-_DOCUMENT_CANDIDATE_MULTIPLIER = 2
-_MAX_DOCUMENT_CANDIDATES = 100
 
 
 def retrieve(
@@ -43,6 +45,20 @@ def retrieve(
     excluded_methods: set[RetrievalMethod] | None = None,
 ) -> tuple[RetrievalPlan, list[RetrievedEvidence]]:
     """Trace and run retrieval planning, source searches, and result fusion."""
+    summary_document_id = None
+    summary_document_chunks = None
+    if is_document_summary_query(query):
+        recent_document = get_latest_processed_user_document(user_id)
+        if recent_document:
+            summary_document_id = str(recent_document["document_id"])
+            summary_document_chunks = recent_document.get("chunks_created")
+            logger.info(
+                "Document summary retrieval scoped to latest processed upload "
+                "document_id=%s total_chunks=%s requested_top_k=%d.",
+                summary_document_id,
+                summary_document_chunks if summary_document_chunks is not None else "unavailable",
+                top_k,
+            )
     with observation(
         "retrieval.pipeline",
         as_type="chain",
@@ -50,6 +66,7 @@ def retrieve(
         metadata={
             "top_k": top_k,
             "excluded_methods": sorted(excluded_methods or set()),
+            "summary_document_id": summary_document_id,
         },
     ) as pipeline_span:
         plan, evidence = _retrieve(
@@ -57,7 +74,20 @@ def retrieve(
             user_id,
             top_k,
             excluded_methods=excluded_methods,
+            document_id=summary_document_id,
         )
+        if (
+            summary_document_id
+            and isinstance(summary_document_chunks, int)
+            and summary_document_chunks > top_k
+        ):
+            plan.normalized_query += (
+                "\n\nSystem retrieval scope: this document has "
+                f"{summary_document_chunks} indexed chunks and only the top "
+                f"{top_k} retrieved passages are supplied. Clearly describe "
+                "the response as a summary of retrieved passages, not as an "
+                "exhaustive summary of the entire document."
+            )
         if pipeline_span is not None:
             pipeline_span.update(
                 output={
@@ -88,6 +118,7 @@ def _retrieve(
     top_k: int,
     *,
     excluded_methods: set[RetrievalMethod] | None = None,
+    document_id: str | None = None,
 ) -> tuple[RetrievalPlan, list[RetrievedEvidence]]:
     """Run the selected LlamaIndex retrievers and return their RRF fusion."""
     planning_started_at = perf_counter()
@@ -170,8 +201,9 @@ def _retrieve(
                 query_engine = create_vector_query_engine(
                     index,
                     user_id,
-                    _document_candidate_k(top_k),
+                    top_k,
                     llm,
+                    document_id=document_id,
                 )
                 response = query_engine.query(plan.normalized_query)
                 evidence = nodes_to_evidence(
@@ -209,7 +241,11 @@ def _retrieve(
             metadata={"top_k": top_k},
         ) as prepare_span:
             retrievers = _build_retrievers(
-                plan, user_id, top_k, excluded_methods=excluded_methods
+                plan,
+                user_id,
+                top_k,
+                excluded_methods=excluded_methods,
+                document_id=document_id,
             )
             if prepare_span is not None:
                 prepare_span.update(
@@ -225,6 +261,7 @@ def _retrieve(
         query_engine, tracked_retrievers = create_retriever_query_engine(
             retrievers,
             llm,
+            top_k=top_k,
         )
         fusion_enabled = len(retrievers) > 1
         with observation(
@@ -252,30 +289,6 @@ def _retrieve(
                 preserved_evidence_by_node_id=preserved_evidence,
                 default_methods=[method for method, _ in retrievers],
             )
-            # Fusion ranks candidates, but must not silently remove relevant
-            # market records returned by SQL from a comparison. Keep the
-            # complete bounded SQL result set alongside the fused documents.
-            sql_evidence = [
-                item
-                for _, retriever in retrievers
-                if isinstance(retriever, EvidenceRetriever)
-                for item in retriever.evidence_by_node_id.values()
-                if item.metadata.get("tables")
-            ]
-            known_evidence = {
-                (item.document_id, item.node_id, item.source, item.text)
-                for item in evidence
-            }
-            for item in sql_evidence:
-                identity = (
-                    item.document_id,
-                    item.node_id,
-                    item.source,
-                    item.text,
-                )
-                if identity not in known_evidence:
-                    evidence.append(item)
-                    known_evidence.add(identity)
             if retrieval_span is not None:
                 retrieval_span.update(
                     output={
@@ -340,6 +353,7 @@ def _build_retrievers(
     top_k: int,
     *,
     excluded_methods: set[RetrievalMethod] | None = None,
+    document_id: str | None = None,
 ) -> list[tuple[RetrievalMethod, BaseRetriever]]:
     excluded_methods = excluded_methods or set()
     retrievers: list[tuple[RetrievalMethod, BaseRetriever]] = []
@@ -349,7 +363,7 @@ def _build_retrievers(
             (
                 "semantic",
                 create_user_vector_retriever(
-                    index, user_id, _document_candidate_k(top_k)
+                    index, user_id, top_k, document_id=document_id
                 ),
             )
         )
@@ -359,8 +373,9 @@ def _build_retrievers(
                 "bm25",
                 create_keyword_retriever(
                     user_id,
-                    _document_candidate_k(top_k),
+                    top_k,
                     exact_match=plan.exact_match,
+                    document_id=document_id,
                 ),
             )
         )
@@ -377,15 +392,7 @@ def _build_retrievers(
         retrievers.append(
             (
                 "sql",
-                EvidenceRetriever(operation),
+                EvidenceRetriever(operation, top_k),
             )
         )
     return retrievers
-
-
-def _document_candidate_k(requested_top_k: int) -> int:
-    """Over-fetch document candidates so fusion can cover more sections."""
-    return min(
-        _MAX_DOCUMENT_CANDIDATES,
-        max(requested_top_k, requested_top_k * _DOCUMENT_CANDIDATE_MULTIPLIER),
-    )

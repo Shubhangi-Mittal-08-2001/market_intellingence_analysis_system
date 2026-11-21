@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import Engine, make_url
 
-from app.config.settings import database_url, document_table_name
+from app.config.settings import database_timezone, database_url, document_table_name
 
 _quoted_table_name = f'"{document_table_name}"'
 logger = logging.getLogger(__name__)
@@ -22,10 +22,17 @@ def _get_engine() -> Engine:
         raise EnvironmentError("Missing DATABASE_URL for document persistence.")
 
     sync_url = make_url(database_url).set(drivername="postgresql+psycopg2")
+    sync_query = dict(sync_url.query)
+    options = sync_query.get("options", "")
+    timezone_option = f"-c timezone={database_timezone}"
+    if timezone_option not in options:
+        sync_query["options"] = f"{options} {timezone_option}".strip()
+    sync_url = sync_url.set(query=sync_query)
     return create_engine(
         sync_url,
         connect_args={"connect_timeout": 5},
         pool_timeout=5,
+        pool_pre_ping=True,
     )
 
 
@@ -329,6 +336,28 @@ def list_user_documents(
     for document in documents:
         document["content_types"] = _decode_content_types(document["content_types"])
     return documents
+
+
+def get_latest_processed_user_document(user_id: str) -> dict[str, Any] | None:
+    """Return the newest active, processed upload without loading its file data."""
+    _ensure_table()
+    statement = text(
+        f"""
+        SELECT document_id, filename, chunks_created
+        FROM {_quoted_table_name}
+        WHERE user_id = :user_id
+          AND active_status IS TRUE
+          AND status = 'processed'
+        ORDER BY created_at DESC, document_id DESC
+        LIMIT 1
+        """
+    )
+    with _get_engine().connect() as connection:
+        row = connection.execute(
+            statement,
+            {"user_id": user_id},
+        ).mappings().first()
+    return dict(row) if row else None
 
 
 def get_user_document(user_id: str, document_id: str) -> dict[str, Any] | None:

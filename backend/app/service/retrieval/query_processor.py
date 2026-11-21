@@ -77,6 +77,12 @@ _DOCUMENT_SOURCE_CUES = re.compile(
     r"(?:documents?|files?|reports?|pdfs?|spreadsheets?)\b|"
     r"\bonly\s+(?:the\s+)?(?:documents?|files?|reports?|pdfs?|spreadsheets?)\b"
 )
+_DOCUMENT_SUMMARY_CUES = re.compile(
+    r"\b(?:summari[sz](?:e|es|ed|ing)?|summar(?:y|ies)|findings?|"
+    r"key points?|main points?|"
+    r"takeaways?)\b",
+    re.I,
+)
 _NEGATED_SOURCE_PREFIX = re.compile(
     r"\b(?:do\s+not|don't|never|exclude|without)\s+(?:use\s+)?$"
 )
@@ -106,6 +112,14 @@ def normalize_query(query: str) -> str:
     return normalized
 
 
+def is_document_summary_query(query: str) -> bool:
+    """Identify summary requests that explicitly refer to document content."""
+    return bool(
+        _DOCUMENT_SUMMARY_CUES.search(query)
+        and _DOCUMENT_CONTEXT_CUES.search(query)
+    )
+
+
 def is_market_data_query(normalized_query: str) -> bool:
     """Identify questions about the shared competitor and product datasets."""
     database_requested = _has_positive_source(
@@ -130,6 +144,12 @@ def classify_query(normalized_query: str) -> QueryClassification:
         return _classification_from_methods(
             methods,
             "The query explicitly requests both structured data and uploaded documents.",
+            exact_match=bool(_QUOTED_TEXT.search(normalized_query)),
+        )
+    if is_document_summary_query(normalized_query):
+        return _classification_from_methods(
+            ["semantic", "bm25"],
+            "Document summaries use dense and lexical retrieval for coverage.",
             exact_match=bool(_QUOTED_TEXT.search(normalized_query)),
         )
     industry_signal_requested = bool(
