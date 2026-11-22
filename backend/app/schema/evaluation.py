@@ -1,5 +1,6 @@
 """Schemas for post-generation answer evaluation and escalation results."""
 
+from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
@@ -103,3 +104,16 @@ class EvaluationReviewContext(BaseModel):
     generated_answer: str
     retrieved_evidence: list[dict[str, Any]]
     evaluation: AnswerEvaluation
+
+
+class PendingEvaluationReview(BaseModel):
+    """A triggered handoff awaiting an administrator's review."""
+
+    query_id: UUID
+    session_id: UUID
+    user_id: str
+    query: str
+    created_at: datetime
+    handoff_reason: str | None = None
+    handoff_priority: str | None = None
+    notification_status: Literal["sent", "failed"] | None = None

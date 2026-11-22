@@ -26,6 +26,8 @@ from app.service.query_management.repository import (
     complete_query_log,
     fail_query_log,
 )
+from app.service.document_management.repository import get_selectable_user_documents
+from app.service.retrieval.errors import InvalidDocumentSelectionError
 from app.service.query_budget import QUERY_DEADLINE_SECONDS, query_budget
 from app.service.retrieval.query_engines import evidence_trace_details
 from app.service.orchestration.query_orchestrator import run_orchestration
@@ -68,6 +70,25 @@ def _execute_query(
     started_at = perf_counter()
     query_id = uuid4()
     session_id = request.session_id
+    selected_document_ids = [str(value) for value in request.document_ids]
+    selected_document_names: dict[str, str] = {}
+    if selected_document_ids:
+        selected_document_names = get_selectable_user_documents(
+            user_id,
+            selected_document_ids,
+        )
+        if set(selected_document_names) != set(selected_document_ids):
+            raise InvalidDocumentSelectionError()
+    document_selection = {
+        "scope": "selected" if selected_document_ids else "all",
+        "documents": [
+            {
+                "document_id": document_id,
+                "filename": selected_document_names[document_id],
+            }
+            for document_id in selected_document_ids
+        ],
+    }
     logger.info(
         "RAG processing started query_id=%s session_id=%s top_k=%d "
         "query_deadline_seconds=%.1f llm_provider=%s llm_model=%s.",
@@ -85,6 +106,8 @@ def _execute_query(
             "session_id": str(session_id),
             "query": request.query,
             "top_k": request.top_k,
+            "document_ids": selected_document_ids,
+            "document_selection": document_selection,
         },
     ) as span:
         begin_query_log(
@@ -93,6 +116,8 @@ def _execute_query(
             user_id=user_id,
             query=request.query,
             top_k=request.top_k,
+            document_ids=selected_document_ids,
+            document_selection=document_selection,
         )
         if span is not None:
             span.update(output={"status": "started"})
@@ -105,12 +130,15 @@ def _execute_query(
                 "session_id": str(session_id),
                 "query": request.query,
                 "top_k": request.top_k,
+                "document_ids": selected_document_ids,
+                "document_selection": document_selection,
             },
         ) as span:
             orchestration = run_orchestration(
                 query=request.query,
                 user_id=user_id,
                 top_k=request.top_k,
+                document_ids=selected_document_ids,
             )
             plan = orchestration.plan
             evidence = orchestration.evidence

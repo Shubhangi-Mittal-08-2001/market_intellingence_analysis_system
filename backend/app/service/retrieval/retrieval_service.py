@@ -12,9 +12,6 @@ from app.schema.retrieval import (
     RetrievedEvidence,
 )
 from app.observability.tracing import observation
-from app.service.document_management.repository import (
-    get_latest_processed_user_document,
-)
 from app.service.retrieval.errors import RetrievalMethodError
 from app.service.retrieval.keyword_retriever import create_keyword_retriever
 from app.service.retrieval.market_sql_retriever import retrieve_market_data
@@ -25,7 +22,6 @@ from app.service.retrieval.query_engines import (
     method_map,
     nodes_to_evidence,
 )
-from app.service.retrieval.query_processor import is_document_summary_query
 from app.service.retrieval.retrieval_planner import build_retrieval_plan
 from app.service.retrieval.sql_retriever import retrieve_structured
 from app.service.retrieval.vector_retriever import (
@@ -37,28 +33,46 @@ from app.service.retrieval.vector_retriever import (
 logger = logging.getLogger(__name__)
 
 
+def _enforce_document_scope(
+    evidence: list[RetrievedEvidence],
+    document_ids: list[str] | None,
+) -> list[RetrievedEvidence]:
+    """Fail closed if a retrieval backend returns evidence outside selection."""
+    selected_ids = set(document_ids or [])
+    if not selected_ids:
+        return evidence
+
+    scoped_evidence = [
+        item
+        for item in evidence
+        if str(
+            item.document_id
+            or item.metadata.get("document_id")
+            or item.metadata.get("ref_doc_id")
+            or ""
+        )
+        in selected_ids
+    ]
+    excluded_count = len(evidence) - len(scoped_evidence)
+    if excluded_count:
+        logger.error(
+            "Retrieval backend returned out-of-scope evidence; excluded_count=%d "
+            "selected_document_count=%d.",
+            excluded_count,
+            len(selected_ids),
+        )
+    return scoped_evidence
+
+
 def retrieve(
     query: str,
     user_id: str,
     top_k: int,
     *,
     excluded_methods: set[RetrievalMethod] | None = None,
+    document_ids: list[str] | None = None,
 ) -> tuple[RetrievalPlan, list[RetrievedEvidence]]:
     """Trace and run retrieval planning, source searches, and result fusion."""
-    summary_document_id = None
-    summary_document_chunks = None
-    if is_document_summary_query(query):
-        recent_document = get_latest_processed_user_document(user_id)
-        if recent_document:
-            summary_document_id = str(recent_document["document_id"])
-            summary_document_chunks = recent_document.get("chunks_created")
-            logger.info(
-                "Document summary retrieval scoped to latest processed upload "
-                "document_id=%s total_chunks=%s requested_top_k=%d.",
-                summary_document_id,
-                summary_document_chunks if summary_document_chunks is not None else "unavailable",
-                top_k,
-            )
     with observation(
         "retrieval.pipeline",
         as_type="chain",
@@ -66,7 +80,7 @@ def retrieve(
         metadata={
             "top_k": top_k,
             "excluded_methods": sorted(excluded_methods or set()),
-            "summary_document_id": summary_document_id,
+            "document_ids": document_ids or [],
         },
     ) as pipeline_span:
         plan, evidence = _retrieve(
@@ -74,20 +88,8 @@ def retrieve(
             user_id,
             top_k,
             excluded_methods=excluded_methods,
-            document_id=summary_document_id,
+            document_ids=document_ids,
         )
-        if (
-            summary_document_id
-            and isinstance(summary_document_chunks, int)
-            and summary_document_chunks > top_k
-        ):
-            plan.normalized_query += (
-                "\n\nSystem retrieval scope: this document has "
-                f"{summary_document_chunks} indexed chunks and only the top "
-                f"{top_k} retrieved passages are supplied. Clearly describe "
-                "the response as a summary of retrieved passages, not as an "
-                "exhaustive summary of the entire document."
-            )
         if pipeline_span is not None:
             pipeline_span.update(
                 output={
@@ -119,6 +121,7 @@ def _retrieve(
     *,
     excluded_methods: set[RetrievalMethod] | None = None,
     document_id: str | None = None,
+    document_ids: list[str] | None = None,
 ) -> tuple[RetrievalPlan, list[RetrievedEvidence]]:
     """Run the selected LlamaIndex retrievers and return their RRF fusion."""
     planning_started_at = perf_counter()
@@ -204,6 +207,7 @@ def _retrieve(
                     top_k,
                     llm,
                     document_id=document_id,
+                    document_ids=document_ids,
                 )
                 response = query_engine.query(plan.normalized_query)
                 evidence = nodes_to_evidence(
@@ -212,6 +216,7 @@ def _retrieve(
                     preserved_evidence_by_node_id={},
                     default_methods=["semantic"],
                 )
+                evidence = _enforce_document_scope(evidence, document_ids)
                 if semantic_span is not None:
                     semantic_span.update(
                         output={
@@ -246,6 +251,7 @@ def _retrieve(
                 top_k,
                 excluded_methods=excluded_methods,
                 document_id=document_id,
+                document_ids=document_ids,
             )
             if prepare_span is not None:
                 prepare_span.update(
@@ -289,6 +295,7 @@ def _retrieve(
                 preserved_evidence_by_node_id=preserved_evidence,
                 default_methods=[method for method, _ in retrievers],
             )
+            evidence = _enforce_document_scope(evidence, document_ids)
             if retrieval_span is not None:
                 retrieval_span.update(
                     output={
@@ -354,6 +361,7 @@ def _build_retrievers(
     *,
     excluded_methods: set[RetrievalMethod] | None = None,
     document_id: str | None = None,
+    document_ids: list[str] | None = None,
 ) -> list[tuple[RetrievalMethod, BaseRetriever]]:
     excluded_methods = excluded_methods or set()
     retrievers: list[tuple[RetrievalMethod, BaseRetriever]] = []
@@ -363,7 +371,8 @@ def _build_retrievers(
             (
                 "semantic",
                 create_user_vector_retriever(
-                    index, user_id, top_k, document_id=document_id
+                    index, user_id, top_k, document_id=document_id,
+                    document_ids=document_ids,
                 ),
             )
         )
@@ -376,23 +385,31 @@ def _build_retrievers(
                     top_k,
                     exact_match=plan.exact_match,
                     document_id=document_id,
+                    document_ids=document_ids,
                 ),
             )
         )
     structured_query = plan.structured_query
     if structured_query is not None and "sql" not in excluded_methods:
         if structured_query.target == "market_data":
-            operation = lambda query: retrieve_market_data(query, top_k)
+            # Curated market tables are not tied to uploaded document IDs, so
+            # they cannot satisfy an explicitly selected-document scope.
+            if document_ids:
+                operation = None
+            else:
+                operation = lambda query: retrieve_market_data(query, top_k)
         else:
             operation = lambda _: retrieve_structured(
                 user_id,
                 structured_query,
                 top_k,
+                document_ids=document_ids,
             )
-        retrievers.append(
-            (
-                "sql",
-                EvidenceRetriever(operation, top_k),
+        if operation is not None:
+            retrievers.append(
+                (
+                    "sql",
+                    EvidenceRetriever(operation, top_k),
+                )
             )
-        )
     return retrievers

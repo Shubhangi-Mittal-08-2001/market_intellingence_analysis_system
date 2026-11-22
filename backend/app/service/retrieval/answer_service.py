@@ -246,9 +246,10 @@ _DOCUMENT_SUMMARY_PROMPT = PromptTemplate(
     "to the sentence using its supplied [S#] ID. If excerpts do not cover the "
     "whole document or leave an important gap, say the summary is based on "
     "the retrieved sections and describe the gap; do not imply full-document "
-    "coverage. Format the answer with a '### Summary' heading. When useful, "
-    "add '#### Key findings' or '#### Limitations' subheadings; omit empty "
-    "sections. Use bullets for distinct findings. Return "
+    "coverage. Format the answer in plain text only, without Markdown or "
+    "HTML syntax. Start with the label 'Summary'. When useful, add 'Key "
+    "findings' or 'Limitations' section labels; omit empty sections. Put "
+    "distinct findings in separate short paragraphs without list markers. Return "
     "only valid JSON with keys answer (string), quality (object with boolean "
     "fields relevance, completeness, evidence_sufficiency, source_traceability, "
     "output_quality, and evidence_gaps (array of strings)), and citations "
@@ -328,20 +329,20 @@ _ANSWER_PROMPT = PromptTemplate(
     "affected segments, monitoring frequency, period, and qualifiers when "
     "those details appear in the evidence. Distinguish industry-wide trends "
     "from individual product features and company-specific actions. "
-    "Format every answer as readable Markdown. Start with one concise, "
-    "descriptive '###' heading that states the answer's topic. For every "
-    "multi-part answer, organize the content under descriptive '####' "
-    "subheadings; use at least two sections when the query has multiple "
-    "dimensions. Keep each paragraph to at most three sentences. Use bullets "
-    "for distinct findings or recommendations, and use a compact Markdown "
-    "table for direct comparisons. Do not put the whole response in one "
-    "unbroken paragraph and do not create empty sections. For document "
-    "summaries, start with '### Summary' and use '#### Key findings' or "
-    "'#### Limitations' only when there is content for that section. Preserve "
-    "the document's scope. "
+    "Return user-facing answer text in plain text only, with no Markdown or "
+    "HTML syntax: do not use # headings, asterisks, underscores for emphasis, "
+    "backticks, Markdown tables, or Markdown link syntax. Start with a short "
+    "descriptive title on its own line without a prefix. For multi-part "
+    "answers, use concise section labels on their own lines, followed by "
+    "short paragraphs. Put distinct findings in separate short paragraphs "
+    "without list markers. For comparisons, use clearly labeled entries in prose, "
+    "one entry per company, rather than a table. Keep each paragraph to at "
+    "most three sentences. Do not create empty sections. For document "
+    "summaries, start with 'Summary' and use 'Key findings' or 'Limitations' "
+    "labels only when there is content for them. Preserve the document's scope. "
     "Keep the answer concise (aim for no more than 700 words unless the query "
-    "requires more). For comparisons, use one compact table or grouped list with "
-    "one row/item per named competitor and one pass over the requested "
+    "requires more). For comparisons, use concise labeled entries with one "
+    "entry per named competitor and one pass over the requested "
     "dimensions; do not repeat the same facts in later sections. Put each "
     "citation beside the claim it supports, never on a citation-only line. "
     "Distinguish recommendations from documented facts. "
@@ -390,7 +391,7 @@ _ANSWER_PROMPT = PromptTemplate(
     "context. Explicitly address every requested query dimension with "
     "supported evidence or a concise, clearly labeled evidence gap. Do not "
     "leave an unfinished heading or sentence. Use complete descriptive "
-    "Markdown headings without trailing punctuation; do not emit a "
+    "plain-text labels without Markdown markers; do not emit a "
     "parenthetical heading suffix as a standalone line. Return only valid JSON "
     "with keys answer (string), quality (object with boolean fields relevance, "
     "completeness, evidence_sufficiency, source_traceability, output_quality, "
@@ -766,6 +767,15 @@ def generate_answer(
         quality.source_traceability = False
         evidence_gaps.append(
             "No directly supported citation remained after citation validation."
+        )
+        logger.warning(
+            "Answer citation validation left no citable claims; returning "
+            "retrieved source excerpts instead of an uncited synthesis."
+        )
+        return _evidence_excerpt_fallback(
+            evidence,
+            "No directly supported citation remained after citation validation.",
+            agent_findings=agent_findings,
         )
     cited_evidence = [
         evidence[int(citation_id[1:]) - 1]

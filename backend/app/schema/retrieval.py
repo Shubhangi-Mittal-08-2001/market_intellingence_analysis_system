@@ -189,6 +189,18 @@ class RAGQueryRequest(BaseModel):
     session_id: UUID = Field(
         description="Use the session_id returned by POST /sessions."
     )
+    document_ids: list[UUID] = Field(
+        default_factory=list,
+        max_length=100,
+        description="Uploaded documents to search; an empty list searches all documents.",
+    )
+
+    @field_validator("document_ids")
+    @classmethod
+    def validate_document_ids(cls, value: list[UUID]) -> list[UUID]:
+        if len(value) != len(set(value)):
+            raise ValueError("Document selections must be unique.")
+        return value
 
     @field_validator("query")
     @classmethod

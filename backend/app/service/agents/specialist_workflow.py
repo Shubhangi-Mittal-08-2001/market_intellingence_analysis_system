@@ -464,6 +464,7 @@ def _act_specialist(state: SpecialistState) -> dict[str, Any]:
                 user_id=state["user_id"],
                 top_k=state["top_k"],
                 excluded_methods=excluded_methods,
+                document_ids=state.get("document_ids", []),
             )
             executed_methods = [
                 method
@@ -992,6 +993,7 @@ def run_specialist_workflow(
     prior_findings: list[dict[str, Any]],
     initial_retrieval_methods: list[str] | None = None,
     request_deadline: float | None = None,
+    document_ids: list[str] | None = None,
 ) -> dict[str, Any]:
     """Execute one specialist graph and return its traceable final finding."""
     task_model = SpecialistTask.model_validate(task)
@@ -1001,6 +1003,7 @@ def run_specialist_workflow(
             "focus": focus,
             "user_id": user_id,
             "top_k": top_k,
+            "document_ids": document_ids or [],
             "request_deadline": request_deadline,
             "shared_evidence": evidence,
             "initial_retrieval_methods": initial_retrieval_methods or [],

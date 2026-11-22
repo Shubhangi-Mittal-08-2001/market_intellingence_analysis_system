@@ -8,7 +8,7 @@ from app.schema.evaluation import (
     MetricCalibrationResult,
 )
 
-_ACTIVE_EVALUATOR_VERSION = "llm_judge_hybrid_v3"
+_ACTIVE_EVALUATOR_VERSION = "llm_judge_hybrid_v4"
 
 
 def build_evaluation_calibration_report(

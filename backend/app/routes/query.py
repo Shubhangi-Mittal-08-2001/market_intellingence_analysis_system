@@ -13,6 +13,7 @@ from app.schema.evaluation import (
     EvaluationCalibrationReport,
     HumanEvaluationReview,
     HumanEvaluationReviewResponse,
+    PendingEvaluationReview,
 )
 from app.schema.retrieval import (
     RAGHandoffResponse,
@@ -31,13 +32,18 @@ from app.service.query_management.repository import (
     get_evaluation_review_context,
     get_query_log,
     list_human_evaluation_samples,
+    list_pending_human_evaluation_reviews,
     list_query_logs,
     save_human_evaluation_review,
 )
 from app.service.evaluation.calibration_service import (
     build_evaluation_calibration_report,
 )
-from app.service.retrieval.errors import InvalidQueryError, RetrievalPipelineError
+from app.service.retrieval.errors import (
+    InvalidDocumentSelectionError,
+    InvalidQueryError,
+    RetrievalPipelineError,
+)
 from app.service.retrieval.query_service import execute_query
 from app.observability.tracing import (
     observation,
@@ -134,6 +140,29 @@ async def evaluation_calibration_report(
     return build_evaluation_calibration_report(samples)
 
 
+@router.get(
+    "/evaluation/pending-reviews",
+    response_model=list[PendingEvaluationReview],
+    tags=["Evaluation"],
+)
+async def pending_evaluation_reviews(
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    current_user: Dict[str, Any] = Depends(get_authenticated_user),
+) -> list[PendingEvaluationReview]:
+    """List unreviewed, human-triggered handoffs for administrator review."""
+    _require_evaluation_reviewer(current_user)
+    try:
+        rows = await run_in_threadpool(
+            list_pending_human_evaluation_reviews,
+            limit=limit,
+            offset=offset,
+        )
+    except QueryManagementPersistenceError as error:
+        _raise_query_management_error(error)
+    return [PendingEvaluationReview.model_validate(row) for row in rows]
+
+
 @router.post(
     "/query",
     response_model=RAGQueryResponse | RAGHandoffResponse,
@@ -162,6 +191,7 @@ async def query_documents(
         "query": request.query,
         "session_id": str(request.session_id),
         "top_k": request.top_k,
+        "document_ids": [str(value) for value in request.document_ids],
     }
     update_current_observation(input=trace_input)
     with observation(
@@ -249,6 +279,11 @@ async def query_documents(
                 )
             return result
         except InvalidQueryError as error:
+            raise HTTPException(
+                status_code=422,
+                detail=error.public_message,
+            ) from error
+        except InvalidDocumentSelectionError as error:
             raise HTTPException(
                 status_code=422,
                 detail=error.public_message,

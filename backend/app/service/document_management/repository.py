@@ -6,7 +6,7 @@ import json
 import logging
 from typing import Any
 
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import bindparam, create_engine, inspect, text
 from sqlalchemy.engine import Engine, make_url
 
 from app.config.settings import database_timezone, database_url, document_table_name
@@ -303,6 +303,10 @@ def list_user_documents(
     if status is not None:
         conditions.append("status = :status")
         parameters["status"] = status
+    else:
+        # Failed uploads remain stored so the same file can be retried, but
+        # they are not part of the user's normal document-library listing.
+        conditions.append("status <> 'failed'")
     if filename is not None:
         conditions.append("filename ILIKE :filename")
         parameters["filename"] = f"%{filename}%"
@@ -358,6 +362,32 @@ def get_latest_processed_user_document(user_id: str) -> dict[str, Any] | None:
             {"user_id": user_id},
         ).mappings().first()
     return dict(row) if row else None
+
+
+def get_selectable_user_documents(
+    user_id: str,
+    document_ids: list[str],
+) -> dict[str, str]:
+    """Return requested active, processed document IDs and filenames."""
+    if not document_ids:
+        return {}
+    _ensure_table()
+    statement = text(
+        f"""
+        SELECT document_id, filename FROM {_quoted_table_name}
+        WHERE user_id = :user_id AND active_status IS TRUE
+          AND status = 'processed' AND document_id IN :document_ids
+        """
+    ).bindparams(bindparam("document_ids", expanding=True))
+    with _get_engine().connect() as connection:
+        rows = connection.execute(
+            statement,
+            {"user_id": user_id, "document_ids": document_ids},
+        ).mappings()
+        return {
+            str(row["document_id"]): str(row["filename"])
+            for row in rows
+        }
 
 
 def get_user_document(user_id: str, document_id: str) -> dict[str, Any] | None:

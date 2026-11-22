@@ -27,9 +27,10 @@ def create_keyword_retriever(
     top_k: int,
     exact_match: bool = False,
     document_id: str | None = None,
+    document_ids: list[str] | None = None,
 ) -> BaseRetriever:
     """Create a lazy BM25 retriever over user-scoped lexical candidates."""
-    return UserScopedBM25Retriever(user_id, top_k, exact_match, document_id)
+    return UserScopedBM25Retriever(user_id, top_k, exact_match, document_id, document_ids)
 
 
 class UserScopedBM25Retriever(BaseRetriever):
@@ -39,6 +40,7 @@ class UserScopedBM25Retriever(BaseRetriever):
     _top_k: int = PrivateAttr()
     _exact_match: bool = PrivateAttr()
     _document_id: str | None = PrivateAttr(default=None)
+    _document_ids: list[str] = PrivateAttr(default_factory=list)
 
     def __init__(
         self,
@@ -46,12 +48,14 @@ class UserScopedBM25Retriever(BaseRetriever):
         top_k: int,
         exact_match: bool,
         document_id: str | None = None,
+        document_ids: list[str] | None = None,
     ) -> None:
         super().__init__(callback_manager=None)
         self._user_id = user_id
         self._top_k = top_k
         self._exact_match = exact_match
         self._document_id = document_id
+        self._document_ids = list(document_ids or [])
 
     def _retrieve(self, query_bundle: QueryBundle) -> list[NodeWithScore]:
         retriever = _build_bm25_retriever(
@@ -60,6 +64,7 @@ class UserScopedBM25Retriever(BaseRetriever):
             self._top_k,
             self._exact_match,
             self._document_id,
+            self._document_ids,
         )
         return (
             retriever.retrieve(query_bundle)
@@ -77,6 +82,7 @@ def _build_bm25_retriever(
     top_k: int,
     exact_match: bool,
     document_id: str | None = None,
+    document_ids: list[str] | None = None,
 ) -> BM25Retriever | None:
     phrase_match = _QUOTED_TEXT.search(query)
     phrase = (
@@ -97,19 +103,27 @@ def _build_bm25_retriever(
             "user_id": user_id,
             "candidate_limit": _CANDIDATE_LIMIT,
         }
-        conditions: list[str] = []
-        if document_id:
-            conditions.append("metadata_ ->> 'document_id' = :document_id")
+        scope_condition = ""
+        if document_ids:
+            selected_conditions = []
+            for index, selected_id in enumerate(document_ids):
+                parameter = f"document_id_{index}"
+                selected_conditions.append(f"metadata_ ->> 'document_id' = :{parameter}")
+                parameters[parameter] = selected_id
+            scope_condition = f" AND ({' OR '.join(selected_conditions)})"
+        elif document_id:
+            scope_condition = " AND metadata_ ->> 'document_id' = :document_id"
             parameters["document_id"] = document_id
+        match_conditions: list[str] = []
         if phrase:
-            conditions.append(
+            match_conditions.append(
                 "POSITION(LOWER(:exact_phrase) IN LOWER(text)) > 0"
             )
             parameters["exact_phrase"] = phrase
         else:
             for index, term in enumerate(terms):
                 parameter = f"term_{index}"
-                conditions.append(
+                match_conditions.append(
                     f"POSITION(LOWER(:{parameter}) IN LOWER(text)) > 0"
                 )
                 parameters[parameter] = term
@@ -120,7 +134,8 @@ def _build_bm25_retriever(
             FROM {table_name}
             WHERE active_status IS TRUE
               AND metadata_ ->> 'user_id' = :user_id
-              AND ({" OR ".join(conditions)})
+              {scope_condition}
+              AND ({" OR ".join(match_conditions)})
             ORDER BY node_id
             LIMIT :candidate_limit
             """

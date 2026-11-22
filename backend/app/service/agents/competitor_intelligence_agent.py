@@ -30,6 +30,7 @@ def run_competitor_intelligence(
     prior_findings: list[dict[str, Any]],
     initial_retrieval_methods: list[str] | None = None,
     request_deadline: float | None = None,
+    document_ids: list[str] | None = None,
 ) -> dict[str, Any]:
     """Run competitor analysis with upstream findings and shared evidence."""
     specialist_task = SpecialistTask.model_validate(task)
@@ -47,6 +48,7 @@ def run_competitor_intelligence(
         prior_findings=prior_findings,
         initial_retrieval_methods=initial_retrieval_methods,
         request_deadline=request_deadline,
+        document_ids=document_ids,
     )
     logger.info(
         "Competitor intelligence workflow completed status=%s.",

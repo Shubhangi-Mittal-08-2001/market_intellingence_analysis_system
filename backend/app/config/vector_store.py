@@ -122,15 +122,20 @@ def _create_vector_store(*, perform_setup: bool) -> PGVectorStore:
         create_engine_kwargs=engine_kwargs,
         customize_query_fn=_filter_active_embeddings,
     )
+    # PGVectorStore.from_params() constructs a lazy store. Its engines are
+    # created by _initialize(), so initialize before installing engine hooks.
+    vector_store._initialize()
     if not perform_setup:
-        vector_store._initialize()
         event.listen(
             vector_store.client,
             "begin",
             _set_retrieval_statement_timeout,
         )
+    async_engine = vector_store._async_engine
+    if async_engine is None:
+        raise RuntimeError("PGVectorStore did not initialize its async engine.")
     event.listen(
-        vector_store._async_engine.sync_engine,
+        async_engine.sync_engine,
         "do_connect",
         _set_asyncpg_connection_defaults,
     )

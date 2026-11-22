@@ -67,6 +67,11 @@ _CURRENT_RESEARCH_CUES = re.compile(
     r"announcements?|regulatory developments?|policy changes?)\b",
     re.I,
 )
+_DEFINITION_QUERY_CUES = re.compile(
+    r"^(?:what is|define|definition of|meaning of)\s+"
+    r"(?:the\s+)?[\w][\w\s-]{1,100}\??$",
+    re.I,
+)
 _CONTROLLED_CAPABILITY_CUES: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "customer_insights",
@@ -131,6 +136,25 @@ def _build_routing_decision(
         logger.info(
             "Query delegation selected pattern=controlled agents=[] "
             "external_research_requested=true reason=explicit_current_research."
+        )
+        return decision
+
+    if _DEFINITION_QUERY_CUES.fullmatch(normalized_query) or (
+        plan.query_type == "keyword"
+        and not _ANALYTICAL_CUES.search(normalized_query)
+    ):
+        decision = {
+            "specialist_tasks": [],
+            "controlled_capabilities": controlled_capabilities,
+            "routing_pattern": "controlled",
+            "delegation_reason": (
+                "A direct definition or keyword lookup needs retrieval and "
+                "answer synthesis, not specialist analysis."
+            ),
+        }
+        logger.info(
+            "Query delegation selected pattern=controlled agents=[] "
+            "reason=direct_definition_or_keyword_lookup."
         )
         return decision
 
@@ -222,6 +246,7 @@ def _run_specialist(
     prior_findings: list[dict[str, Any]],
     initial_retrieval_methods: list[str],
     request_deadline: float | None,
+    document_ids: list[str] | None = None,
 ) -> dict[str, Any]:
     specialist_task = SpecialistTask.model_validate(task)
     runners = {
@@ -237,6 +262,7 @@ def _run_specialist(
         prior_findings=prior_findings,
         initial_retrieval_methods=initial_retrieval_methods,
         request_deadline=request_deadline,
+        document_ids=document_ids,
     )
 
 
@@ -251,6 +277,7 @@ def _route_initial(state: OrchestratorState) -> str | list[Send]:
                     "query": state["query"],
                     "user_id": state["user_id"],
                     "top_k": state["top_k"],
+                    "document_ids": state.get("document_ids", []),
                     "evidence": state["evidence"],
                     "prior_findings": [],
                     "initial_retrieval_methods": state["plan"].retrieval_methods,
@@ -276,6 +303,7 @@ def _specialist_runner(state: dict[str, Any]) -> dict[str, Any]:
         prior_findings=state.get("prior_findings", []),
         initial_retrieval_methods=state.get("initial_retrieval_methods", []),
         request_deadline=state.get("request_deadline"),
+        document_ids=state.get("document_ids", []),
     )
     specialist_evidence = finding.pop("_retrieved_evidence", [])
     return {
@@ -299,6 +327,7 @@ def _run_sequential_competitor(state: OrchestratorState) -> dict[str, Any]:
         prior_findings=[],
         initial_retrieval_methods=state["plan"].retrieval_methods,
         request_deadline=state.get("request_deadline"),
+        document_ids=state.get("document_ids", []),
     )
     specialist_evidence = finding.pop("_retrieved_evidence", [])
     return {
@@ -325,6 +354,7 @@ def _run_sequential_trends(state: OrchestratorState) -> dict[str, Any]:
         prior_findings=state.get("agent_findings", []),
         initial_retrieval_methods=state["plan"].retrieval_methods,
         request_deadline=state.get("request_deadline"),
+        document_ids=state.get("document_ids", []),
     )
     specialist_evidence = finding.pop("_retrieved_evidence", [])
     return {
@@ -340,6 +370,7 @@ def _run_single_specialist(state: OrchestratorState) -> dict[str, Any]:
             "query": state["query"],
             "user_id": state["user_id"],
             "top_k": state["top_k"],
+            "document_ids": state.get("document_ids", []),
             "evidence": state["evidence"],
             "prior_findings": [],
             "initial_retrieval_methods": state["plan"].retrieval_methods,
@@ -582,6 +613,7 @@ def _build_orchestrator_graph():
                 query=state["query"],
                 user_id=state["user_id"],
                 top_k=state["top_k"],
+                document_ids=state.get("document_ids", []),
             )
             if span is not None:
                 span.update(
@@ -654,6 +686,7 @@ def run_orchestration(
     query: str,
     user_id: str,
     top_k: int,
+    document_ids: list[str] | None = None,
 ) -> OrchestrationResult:
     """Run RAG retrieval, selective agent collaboration, and answer synthesis."""
     logger.info("Starting query orchestration top_k=%d.", top_k)
@@ -663,6 +696,7 @@ def run_orchestration(
             "query": query,
             "user_id": user_id,
             "top_k": top_k,
+            "document_ids": document_ids or [],
             "request_deadline": budget.deadline if budget is not None else None,
             "agent_findings": [],
             "specialist_evidence": [],

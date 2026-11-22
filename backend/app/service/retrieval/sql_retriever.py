@@ -4,7 +4,7 @@ from datetime import date, datetime
 import logging
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import bindparam, text
 
 from app.config.settings import document_table_name
 from app.observability.tracing import observation
@@ -21,6 +21,7 @@ def retrieve_structured(
     user_id: str,
     query: StructuredQuerySpec,
     top_k: int,
+    document_ids: list[str] | None = None,
 ) -> list[RetrievedEvidence]:
     """Trace a structured metadata lookup and report its result count."""
     with observation(
@@ -32,7 +33,7 @@ def retrieve_structured(
             "filters": query.model_dump(mode="json", exclude_none=True),
         },
     ) as span:
-        evidence = _retrieve_structured(user_id, query, top_k)
+        evidence = _retrieve_structured(user_id, query, top_k, document_ids)
         if span is not None:
             span.update(
                 output={
@@ -47,6 +48,7 @@ def _retrieve_structured(
     user_id: str,
     query: StructuredQuerySpec,
     top_k: int,
+    document_ids: list[str] | None = None,
 ) -> list[RetrievedEvidence]:
     """Run fixed, parameterized SELECT statements for the user's metadata."""
     try:
@@ -54,6 +56,9 @@ def _retrieve_structured(
         quoted_table = engine.dialect.identifier_preparer.quote(document_table_name)
         conditions = ["user_id = :user_id", "active_status IS TRUE"]
         parameters: dict[str, Any] = {"user_id": user_id}
+        if document_ids:
+            conditions.append("document_id IN :document_ids")
+            parameters["document_ids"] = list(dict.fromkeys(document_ids))
 
         if query.status is not None:
             conditions.append("status = :status")
@@ -85,6 +90,10 @@ def _retrieve_structured(
                 WHERE {where_clause}
                 """
             )
+            if document_ids:
+                statement = statement.bindparams(
+                    bindparam("document_ids", expanding=True)
+                )
             with engine.connect() as connection:
                 with connection.begin():
                     set_local_statement_timeout(connection)
@@ -123,6 +132,10 @@ def _retrieve_structured(
             LIMIT :limit
             """
         )
+        if document_ids:
+            statement = statement.bindparams(
+                bindparam("document_ids", expanding=True)
+            )
         with engine.connect() as connection:
             with connection.begin():
                 set_local_statement_timeout(connection)

@@ -36,6 +36,19 @@ class InvalidQueryError(RetrievalPipelineError):
         )
 
 
+class InvalidDocumentSelectionError(RetrievalPipelineError):
+    """Raised when a selected upload cannot be searched by this user."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            stage="document_selection",
+            public_message=(
+                "Selected documents must be active, processed uploads owned "
+                "by your account."
+            ),
+        )
+
+
 class RetrievalMethodError(RetrievalPipelineError):
     """Raised when a selected retrieval method fails."""
 

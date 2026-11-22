@@ -47,6 +47,8 @@ def begin_query_log(
     user_id: str,
     query: str,
     top_k: int,
+    document_ids: list[str] | None = None,
+    document_selection: dict[str, Any] | None = None,
 ) -> None:
     """Create a durable record before retrieval so failed queries are retained."""
     touch_query_session(session_id=session_id, user_id=user_id)
@@ -55,10 +57,12 @@ def begin_query_log(
     statement = text(
         f"""
         INSERT INTO {quoted_table} (
-            query_id, session_id, user_id, query_text, top_k,
+            query_id, session_id, user_id, query_text, top_k, document_ids,
+            document_selection,
             llm_provider, llm_model, status
         ) VALUES (
             :query_id, :session_id, :user_id, :query_text, :top_k,
+            CAST(:document_ids AS JSONB), CAST(:document_selection AS JSONB),
             :llm_provider, :llm_model, 'started'
         )
         """
@@ -74,6 +78,12 @@ def begin_query_log(
                     "user_id": user_id,
                     "query_text": query,
                     "top_k": top_k,
+                    "document_ids": json.dumps(document_ids or []),
+                    "document_selection": (
+                        json.dumps(document_selection)
+                        if document_selection is not None
+                        else None
+                    ),
                     "llm_provider": primary_llm_provider,
                     "llm_model": llm_deployment,
                 },
@@ -425,6 +435,51 @@ def list_human_evaluation_samples() -> list[dict[str, Any]]:
     return rows
 
 
+def list_pending_human_evaluation_reviews(
+    *, limit: int, offset: int
+) -> list[dict[str, Any]]:
+    """List triggered handoffs that do not have an administrator review yet."""
+    engine, quoted_table = _query_table()
+    _ensure_query_log_table(engine, quoted_table)
+    quoted_execution_table = engine.dialect.identifier_preparer.quote(
+        query_execution_table_name
+    )
+    statement = text(
+        f"""
+        SELECT q.query_id, q.session_id, q.user_id, q.query_text,
+               q.created_at,
+               q.human_handoff ->> 'reason' AS handoff_reason,
+               q.human_handoff ->> 'priority' AS handoff_priority,
+               q.human_handoff ->> 'notification_status' AS notification_status
+        FROM {quoted_table} AS q
+        JOIN {quoted_execution_table} AS x USING (query_id)
+        WHERE q.human_handoff @> '{{\"triggered\": true}}'::JSONB
+          AND x.human_evaluation IS NULL
+          AND x.orchestration ? 'answer_evaluation'
+        ORDER BY q.created_at ASC, q.query_id ASC
+        LIMIT :limit OFFSET :offset
+        """
+    )
+    try:
+        with engine.connect() as connection:
+            rows = [
+                dict(row)
+                for row in connection.execute(
+                    statement, {"limit": limit, "offset": offset}
+                ).mappings()
+            ]
+    except SQLAlchemyError as error:
+        logger.error(
+            "Could not list pending human evaluation reviews "
+            "error_type=%s.",
+            type(error).__name__,
+        )
+        raise QueryLogPersistenceError() from error
+    for row in rows:
+        row["query"] = row.pop("query_text")
+    return rows
+
+
 def get_evaluation_review_context(query_id: UUID) -> dict[str, Any] | None:
     """Return the full stored draft/evidence bundle for an authorized reviewer."""
     engine, quoted_table = _query_table()
@@ -492,6 +547,7 @@ def list_query_logs(
     statement = text(
         f"""
         SELECT query_id, session_id, query_text, normalized_query, query_type,
+               document_ids, document_selection,
                llm_provider, llm_model, human_handoff, answer,
                evidence_sufficient, status, error_stage, created_at,
                completed_at
@@ -536,6 +592,7 @@ def get_query_log(
     statement = text(
         f"""
         SELECT query_id, session_id, query_text, normalized_query, top_k,
+               document_ids, document_selection,
                query_type, retrieval_methods, retrieval_plan, answer,
                llm_provider, llm_model, human_handoff, evidence_sufficient,
                sources, status, error_stage, created_at, completed_at
@@ -572,6 +629,8 @@ def _query_table() -> tuple[Engine, str]:
 def _normalize_query_row(row: dict[str, Any]) -> dict[str, Any]:
     row["query"] = row.pop("query_text")
     for field, fallback in (
+        ("document_ids", []),
+        ("document_selection", None),
         ("retrieval_methods", []),
         ("retrieval_plan", None),
         ("human_handoff", None),
@@ -701,6 +760,8 @@ def _ensure_query_log_table(engine: Engine, quoted_table: str) -> None:
             query_text TEXT NOT NULL,
             normalized_query TEXT,
             top_k SMALLINT NOT NULL CHECK (top_k BETWEEN 1 AND 20),
+            document_ids JSONB NOT NULL DEFAULT '[]'::JSONB,
+            document_selection JSONB,
             query_type TEXT,
             retrieval_methods JSONB,
             retrieval_plan JSONB,
@@ -758,6 +819,14 @@ def _ensure_query_log_table(engine: Engine, quoted_table: str) -> None:
         f"ALTER TABLE {quoted_table} "
         "ADD COLUMN IF NOT EXISTS human_handoff JSONB"
     )
+    add_query_document_ids_column = (
+        f"ALTER TABLE {quoted_table} "
+        "ADD COLUMN IF NOT EXISTS document_ids JSONB NOT NULL DEFAULT '[]'::JSONB"
+    )
+    add_query_document_selection_column = (
+        f"ALTER TABLE {quoted_table} "
+        "ADD COLUMN IF NOT EXISTS document_selection JSONB"
+    )
     add_llm_provider_column = (
         f"ALTER TABLE {quoted_execution_table} "
         "ADD COLUMN IF NOT EXISTS llm_provider TEXT"
@@ -814,6 +883,8 @@ def _ensure_query_log_table(engine: Engine, quoted_table: str) -> None:
             connection.exec_driver_sql(add_query_llm_provider_column)
             connection.exec_driver_sql(add_query_llm_model_column)
             connection.exec_driver_sql(add_query_human_handoff_column)
+            connection.exec_driver_sql(add_query_document_ids_column)
+            connection.exec_driver_sql(add_query_document_selection_column)
             connection.exec_driver_sql(create_index)
             connection.exec_driver_sql(execution_table_statement)
             connection.exec_driver_sql(add_human_evaluation_column)

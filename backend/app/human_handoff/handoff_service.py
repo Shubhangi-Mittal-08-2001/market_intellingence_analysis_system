@@ -25,6 +25,29 @@ from app.config.settings import (
 logger = logging.getLogger(__name__)
 
 
+def _plain_text_answer(value: Any) -> str:
+    """Remove Markdown presentation syntax before an answer enters an email."""
+    lines = []
+    for raw_line in str(value or "Unavailable").splitlines():
+        line = raw_line.strip()
+        if not line:
+            lines.append("")
+            continue
+        if re.fullmatch(r"\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?", line):
+            continue
+        line = re.sub(r"^#{1,6}\s*", "", line)
+        line = re.sub(r"^\s*[-*+]\s+", "• ", line)
+        line = re.sub(r"^\s*\d+[.)]\s+", "• ", line)
+        line = re.sub(r"\[([^\]]+)\]\((https?://[^)]+)\)", r"\1 (\2)", line)
+        line = re.sub(r"\*\*(.+?)\*\*|__(.+?)__", lambda m: m.group(1) or m.group(2), line)
+        line = re.sub(r"\*(.+?)\*|_(.+?)_", lambda m: m.group(1) or m.group(2), line)
+        line = re.sub(r"`([^`]+)`", r"\1", line)
+        if line.startswith("|") and line.endswith("|"):
+            line = " · ".join(cell.strip() for cell in line[1:-1].split("|"))
+        lines.append(line)
+    return "\n".join(lines).strip() or "Unavailable"
+
+
 def generate_handoff_reference_id(now: Optional[datetime.datetime] = None) -> str:
     """Generate a unique handoff reference ID in format: HO-YYYYMMDD-HHMMSS-HEXCODE"""
     now = now or datetime.datetime.now(datetime.UTC)
@@ -163,56 +186,42 @@ def send_handoff_email(context: Dict[str, Any]) -> bool:
         + str(context.get("trigger_reason"))
     )
     processing_flow = _format_processing_flow(context)
-    body = f"""
-A human handoff has been triggered.
-
-Reference ID: {context['reference_id']}
-Query ID: {context.get('query_id', 'Unavailable')}
-Langfuse Trace ID: {context.get('langfuse_trace_id') or 'Unavailable'}
-Request ID: {context.get('request_id') or 'Unavailable'}
-Timestamp (India Standard Time): {context['timestamp_india']}
+    # Plain-text handoff email template: context first, answer and evidence next,
+    # operational diagnostics last for quick review.
+    body = f"""HUMAN REVIEW REQUEST
+Reference: {context['reference_id']}
 Priority: {context['priority']}
+Reason: {context['trigger_reason']}
+Timestamp (India Standard Time): {context['timestamp_india']}
 
-Reason for Handoff:
-{context['trigger_reason']}
-
-User Metadata:
-Email: {context['user_metadata'].get('email') or 'Unavailable'}
-User ID: {context['user_metadata'].get('user_id') or 'Unavailable'}
+REQUEST DETAILS
+Query ID: {context.get('query_id', 'Unavailable')}
+Trace ID: {context.get('langfuse_trace_id') or 'Unavailable'}
+Request ID: {context.get('request_id') or 'Unavailable'}
 Session ID: {context['session_id']}
+User email: {context['user_metadata'].get('email') or 'Unavailable'}
+User ID: {context['user_metadata'].get('user_id') or 'Unavailable'}
 
-------------------------------------------------------------
-Current User Query:
-------------------------------------------------------------
+USER QUESTION
 {context['query']}
 
-------------------------------------------------------------
-Generated Answer:
-------------------------------------------------------------
-{context['generated_answer']}
+GENERATED ANSWER (PLAIN TEXT)
+{_plain_text_answer(context.get('generated_answer'))}
 
-------------------------------------------------------------
-Evaluation Scores:
-------------------------------------------------------------
+EVALUATION
 Faithfulness: {context['evaluation_scores']['faithfulness']}
 Relevance: {context['evaluation_scores']['relevance']}
-LLM Judge Confidence (uncalibrated): {context['evaluation_scores']['confidence']}
+LLM judge confidence (uncalibrated): {context['evaluation_scores']['confidence']}
+Faithfulness rationale: {context['evaluation_rationales'].get('faithfulness') or 'Unavailable'}
+Relevance rationale: {context['evaluation_rationales'].get('relevance') or 'Unavailable'}
+Context precision rationale: {context['evaluation_rationales'].get('context_precision') or 'Unavailable'}
+Confidence rationale: {context['evaluation_rationales'].get('confidence') or 'Unavailable'}
 
-Evaluation Rationales:
-Faithfulness: {context['evaluation_rationales'].get('faithfulness') or 'Unavailable'}
-Relevance: {context['evaluation_rationales'].get('relevance') or 'Unavailable'}
-Context Precision: {context['evaluation_rationales'].get('context_precision') or 'Unavailable'}
-Confidence: {context['evaluation_rationales'].get('confidence') or 'Unavailable'}
-
-------------------------------------------------------------
-Retrieved Chunk Excerpts:
-------------------------------------------------------------
+RETRIEVED EVIDENCE
 Included {context.get('included_chunk_count', 0)} of {context.get('retrieved_chunk_count', 0)} retrieved chunks; each excerpt is limited to 2,000 characters.
 {context['retrieved_chunks']}
 
-------------------------------------------------------------
-Request Processing Flow:
-------------------------------------------------------------
+REQUEST PROCESSING FLOW
 {processing_flow}
 """
 

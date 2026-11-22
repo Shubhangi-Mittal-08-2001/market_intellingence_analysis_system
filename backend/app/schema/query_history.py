@@ -24,6 +24,8 @@ class QueryHistorySummary(BaseModel):
     query_id: UUID
     session_id: UUID
     query: str
+    document_ids: list[UUID]
+    document_selection: dict[str, Any] | None = None
     normalized_query: str | None
     query_type: QueryType | None
     llm_provider: str | None

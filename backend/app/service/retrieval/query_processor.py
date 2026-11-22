@@ -100,6 +100,11 @@ _SEMANTIC_CUES = re.compile(
     r"monitoring frequency|affected segments?)\b",
     re.I,
 )
+_DEFINITION_QUERY_CUES = re.compile(
+    r"^(?:what is|define|definition of|meaning of)\s+"
+    r"(?:the\s+)?[\w][\w\s-]{1,100}\??$",
+    re.I,
+)
 _QUOTED_TEXT = re.compile(r'"([^"]+)"|\'([^\']+)\'')
 
 
@@ -227,6 +232,12 @@ def classify_query(normalized_query: str) -> QueryClassification:
             reason="Selected using deterministic query-intent rules.",
             exact_match=quoted_text
             or bool(re.search(r"\bexact(?: match| phrase)?\b", normalized_query)),
+        )
+
+    if _DEFINITION_QUERY_CUES.fullmatch(normalized_query):
+        return _classification_from_methods(
+            ["bm25"],
+            "A direct definition lookup uses BM25 to find passages containing the requested term.",
         )
 
     if len(normalized_query.split()) <= 2:

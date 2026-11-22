@@ -63,6 +63,7 @@ class SpecialistState(TypedDict, total=False):
     focus: str
     user_id: str
     top_k: int
+    document_ids: list[str]
     request_deadline: float | None
     shared_evidence: list[RetrievedEvidence]
     initial_retrieval_methods: list[RetrievalMethod]
@@ -97,6 +98,7 @@ class OrchestratorState(TypedDict, total=False):
     query: str
     user_id: str
     top_k: int
+    document_ids: list[str]
     request_deadline: float | None
     plan: RetrievalPlan
     evidence: list[RetrievedEvidence]

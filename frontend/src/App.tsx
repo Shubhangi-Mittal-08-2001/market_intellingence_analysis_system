@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useAuth0 } from '@auth0/auth0-react'
 import './App.css'
 
 type Role = 'admin' | 'user'
-type DocumentRow = { document_id: string; filename: string; content_type: string; status: string; created_at: string; size_bytes: number; chunks_created: number }
+type DocumentRow = { document_id: string; filename: string; content_type: string; status: string; active_status: boolean; created_at: string; size_bytes: number; chunks_created: number }
 type SessionRow = { session_id: string; user_id?: string; created_at: string; last_activity_at: string }
-type QueryRow = { query_id: string; session_id: string; query: string; answer: string | null; status: string; created_at: string; completed_at?: string | null; sources?: Citation[] }
+type QueryRow = { query_id: string; session_id: string; query: string; answer: string | null; status: string; created_at: string; completed_at?: string | null; sources?: Citation[]; document_selection?: { scope: 'all' | 'selected'; documents: { document_id: string; filename: string }[] } | null }
+type PendingReviewRow = { query_id: string; session_id: string; user_id: string; query: string; created_at: string; handoff_reason?: string | null; handoff_priority?: string | null; notification_status?: 'sent' | 'failed' | null }
+type ReviewEvidence = { evidence_id?: string; source_name?: string; text?: string; retrieval_phases?: string[] }
+type ReviewContext = { query_id: string; query: string; generated_answer: string; retrieved_evidence: ReviewEvidence[]; evaluation: { faithfulness?: number | null; relevance?: number | null; confidence?: number | null; handoff_reason?: string | null; rationale?: string | null; faithfulness_rationale?: string | null; relevance_rationale?: string | null } }
 type Citation = { citation_id: string; evidence_id?: string; source_name: string; publisher?: string | null; original_url?: string | null; publication_date?: string | null; page_number?: number | null; excerpt: string; evidence_origin?: string; evidence_type?: string; source_references?: string[] }
 type Answer = { query_id: string; session_id: string; query: string; answer?: string | null; answer_status?: string; handoff_reason?: string; citations?: Citation[]; retrieval_summary?: { cited_evidence_count: number; retrieved_evidence_count: number }; evaluation?: { confidence?: number | null; faithfulness?: number | null; relevance?: number | null } }
 type Page = 'overview' | 'knowledge' | 'conversations' | 'profile' | 'reviews'
@@ -50,78 +53,21 @@ function AnswerState({ message }: { message: Answer }) {
 }
 
 function FormattedAnswer({ text }: { text: string }) {
-  const inline = (value: string) => value.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g).map((part, index) => {
-    if (part.startsWith('**') && part.endsWith('**')) return <strong key={index}>{part.slice(2, -2)}</strong>
-    if (part.startsWith('*') && part.endsWith('*')) return <em key={index}>{part.slice(1, -1)}</em>
-    if (part.startsWith('`') && part.endsWith('`')) return <code key={index}>{part.slice(1, -1)}</code>
-    return part
-  })
-  const blocks: ReactNode[] = []
-  let paragraph: string[] = []
-  let listItems: string[] = []
-  let orderedList = false
-  let tableRows: string[][] = []
-
-  const flushParagraph = () => {
-    if (!paragraph.length) return
-    blocks.push(<p key={`p-${blocks.length}`}>{inline(paragraph.join(' '))}</p>)
-    paragraph = []
-  }
-  const flushList = () => {
-    if (!listItems.length) return
-    const List = orderedList ? 'ol' : 'ul'
-    blocks.push(<List key={`list-${blocks.length}`}>{listItems.map((item, index) => <li key={index}>{inline(item)}</li>)}</List>)
-    listItems = []
-  }
-  const flushTable = () => {
-    if (!tableRows.length) return
-    const [header, ...rows] = tableRows
-    blocks.push(<div className="answer-table-wrap" key={`table-${blocks.length}`}><table><thead><tr>{header.map((cell, index) => <th key={index}>{inline(cell)}</th>)}</tr></thead><tbody>{rows.map((row, rowIndex) => <tr key={rowIndex}>{header.map((_, cellIndex) => <td key={cellIndex}>{inline(row[cellIndex] || '')}</td>)}</tr>)}</tbody></table></div>)
-    tableRows = []
-  }
-  const flushText = () => {
-    flushParagraph()
-    flushList()
-    flushTable()
-  }
-  const tableCells = (line: string) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(cell => cell.trim())
-
-  for (const line of text.split(/\r?\n/)) {
+  const plainText = text.split(/\r?\n/).map(line => {
     const trimmed = line.trim()
-    if (!trimmed) {
-      flushText()
-      continue
-    }
-    const heading = /^(#{1,4})\s+(.+?)\s*#*$/.exec(trimmed)
-    if (heading) {
-      flushText()
-      const Heading = heading[1].length <= 2 ? 'h3' : 'h4'
-      blocks.push(<Heading key={`h-${blocks.length}`}>{inline(heading[2])}</Heading>)
-      continue
-    }
-    if (/^\|.*\|$/.test(trimmed)) {
-      flushParagraph()
-      flushList()
-      const cells = tableCells(trimmed)
-      if (!cells.every(cell => /^:?-{3,}:?$/.test(cell))) tableRows.push(cells)
-      continue
-    }
-    const listItem = /^(?:[-*+]\s+|\d+[.)]\s+)(.+)$/.exec(trimmed)
-    if (listItem) {
-      flushParagraph()
-      flushTable()
-      const isOrdered = /^\d/.test(trimmed)
-      if (listItems.length && orderedList !== isOrdered) flushList()
-      orderedList = isOrdered
-      listItems.push(listItem[1])
-      continue
-    }
-    flushList()
-    flushTable()
-    paragraph.push(trimmed)
-  }
-  flushText()
-  return <div className="answer-text">{blocks}</div>
+    if (/^\|?\s*:?-{3,}/.test(trimmed)) return ''
+    return trimmed
+      .replace(/^#{1,6}\s*/, '')
+      .replace(/^[-*+]\s+/, '• ')
+      .replace(/^\d+[.)]\s+/, '• ')
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '$1 ($2)')
+      .replace(/\*\*(.+?)\*\*|__(.+?)__/g, '$1$2')
+      .replace(/\*(.+?)\*|_(.+?)_/g, '$1$2')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/<[^>]*>/g, '')
+      .replace(/^\|/, '').replace(/\|$/, '').replace(/\s*\|\s*/g, ' · ')
+  }).filter((line, index, lines) => line || (index > 0 && lines[index - 1]))
+  return <div className="answer-text">{plainText.map((line, index) => line ? <p key={index}>{line}</p> : <br key={index}/>)}</div>
 }
 
 function SourceList({ citations }: { citations: Citation[] }) {
@@ -138,6 +84,52 @@ function SourceList({ citations }: { citations: Citation[] }) {
   </section>
 }
 
+function DocumentScopeSelector({ documents, selected, onChange }: { documents: DocumentRow[]; selected: string[]; onChange: (ids: string[]) => void }) {
+  const selectorRef = useRef<HTMLDetailsElement>(null)
+  const ready = documents.filter(document => document.status === 'processed' && document.active_status)
+  const summary = selected.length === 0 ? 'All documents' : `${selected.length} document${selected.length === 1 ? '' : 's'} selected`
+  useEffect(() => {
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (event.target instanceof Node && !selectorRef.current?.contains(event.target)) {
+        selectorRef.current?.removeAttribute('open')
+      }
+    }
+    document.addEventListener('pointerdown', closeOnOutsidePointer)
+    return () => document.removeEventListener('pointerdown', closeOnOutsidePointer)
+  }, [])
+  const changeSelection = (ids: string[]) => {
+    onChange(ids)
+    selectorRef.current?.removeAttribute('open')
+  }
+  return <details className="document-scope" ref={selectorRef}>
+    <summary><span>Search in</span><b>{summary}</b><span aria-hidden="true">⌄</span></summary>
+    <div className="document-scope-menu">
+      <label><input type="checkbox" checked={selected.length === 0} onChange={() => changeSelection([])}/> All documents</label>
+      {ready.length ? ready.map(document => <label key={document.document_id}><input type="checkbox" checked={selected.includes(document.document_id)} onChange={event => changeSelection(event.target.checked ? [...selected, document.document_id] : selected.filter(id => id !== document.document_id))}/><span title={document.filename}>{document.filename}</span></label>) : <p>{documents.length ? 'No processed documents are ready to search.' : 'Upload a document to search your library.'}</p>}
+    </div>
+  </details>
+}
+
+function PaginationControls({ page, pageCount, onPageChange, label }: { page: number; pageCount: number; onPageChange: (page: number) => void; label: string }) {
+  if (pageCount <= 1) return null
+  return <nav className="pagination-controls" aria-label={label}>
+    <button type="button" className="button secondary" onClick={() => onPageChange(page - 1)} disabled={page === 0}>Previous</button>
+    <span>Page {page + 1} of {pageCount}</span>
+    <button type="button" className="button secondary" onClick={() => onPageChange(page + 1)} disabled={page + 1 >= pageCount}>Next</button>
+  </nav>
+}
+
+function AdminSessionList({ sessions }: { sessions: SessionRow[] }) {
+  const [page, setPage] = useState(0)
+  const pageSize = 10
+  const pageCount = Math.max(1, Math.ceil(sessions.length / pageSize))
+  const visibleSessions = sessions.slice(page * pageSize, (page + 1) * pageSize)
+  return <>
+    <div className="admin-user-session-list">{visibleSessions.map(session => <div className="admin-user-session" key={session.session_id}><span className="session-dot"/><span className="session-label"><b>Conversation session</b><code>{session.session_id}</code></span><span className="session-dates"><small>Started {friendlyDate(session.created_at)}</small><small>Last active {friendlyDate(session.last_activity_at)}</small></span></div>)}</div>
+    <PaginationControls page={page} pageCount={pageCount} onPageChange={setPage} label="User conversation session pages"/>
+  </>
+}
+
 function App() {
   const auth = useAuth0()
   const { user, isAuthenticated, isLoading, loginWithRedirect, logout, getAccessTokenSilently } = auth
@@ -145,13 +137,27 @@ function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [documents, setDocuments] = useState<DocumentRow[]>([])
+  const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>([])
   const [sessions, setSessions] = useState<SessionRow[]>([])
+  const [sessionsHasMore, setSessionsHasMore] = useState(false)
+  const [loadingMoreSessions, setLoadingMoreSessions] = useState(false)
+  const [sessionsOffset, setSessionsOffset] = useState(0)
   const [queries, setQueries] = useState<QueryRow[]>([])
   const [activeSession, setActiveSession] = useState('')
   const [messages, setMessages] = useState<Answer[]>([])
+  const messageAreaRef = useRef<HTMLDivElement>(null)
+  const [messagesHasMore, setMessagesHasMore] = useState(false)
+  const [loadingOlderMessages, setLoadingOlderMessages] = useState(false)
   const [pendingPrompt, setPendingPrompt] = useState<string | null>(null)
   const [prompt, setPrompt] = useState('')
   const [search, setSearch] = useState('')
+  const [documentsPage, setDocumentsPage] = useState(0)
+  const [adminUsersPage, setAdminUsersPage] = useState(0)
+  const [pendingReviews, setPendingReviews] = useState<PendingReviewRow[]>([])
+  const [pendingReviewsHasMore, setPendingReviewsHasMore] = useState(false)
+  const [pendingReviewsOffset, setPendingReviewsOffset] = useState(0)
+  const [loadingMoreReviews, setLoadingMoreReviews] = useState(false)
+  const [conversationSessionsPage, setConversationSessionsPage] = useState(0)
   const [busy, setBusy] = useState(false)
   const [loadingData, setLoadingData] = useState(true)
   const [uploadStatus, setUploadStatus] = useState<UploadStatus | null>(null)
@@ -159,9 +165,10 @@ function App() {
   const [error, setError] = useState('')
   const [calibration, setCalibration] = useState<Record<string, unknown> | null>(null)
   const [serviceHealthy, setServiceHealthy] = useState<boolean | null>(null)
-  const [reviewContext, setReviewContext] = useState<{ query_id: string; query: string; generated_answer: string } | null>(null)
+  const [reviewContext, setReviewContext] = useState<ReviewContext | null>(null)
   const [reviewRelevance, setReviewRelevance] = useState('0.8')
   const [reviewFaithfulness, setReviewFaithfulness] = useState('0.8')
+  const [reviewContextPrecision, setReviewContextPrecision] = useState('0.8')
   const [reviewEvaluatorCorrect, setReviewEvaluatorCorrect] = useState('true')
   const [reviewComments, setReviewComments] = useState('')
 
@@ -206,7 +213,14 @@ function App() {
     if (!isAuthenticated) return
     try {
       const loadSessions = async () => {
-        if (role !== 'admin') return api<SessionRow[]>('/sessions?limit=20')
+        if (role !== 'admin') {
+          const firstPage = await api<SessionRow[]>('/sessions?limit=20&offset=0')
+          setSessionsHasMore(firstPage.length === 20)
+          setSessionsOffset(firstPage.length)
+          return firstPage
+        }
+        setSessionsHasMore(false)
+        setSessionsOffset(0)
         const allSessions: SessionRow[] = []
         for (let offset = 0; ; offset += 100) {
           const page = await api<SessionRow[]>(`/sessions?limit=100&offset=${offset}`)
@@ -214,8 +228,23 @@ function App() {
           if (page.length < 100) return allSessions
         }
       }
-      const [docs, chats, history] = await Promise.all([api<DocumentRow[]>('/documents?limit=20'), loadSessions(), api<QueryRow[]>('/queries?limit=20')])
+      const loadDocuments = async () => {
+        if (role === 'admin') return []
+        const allDocuments: DocumentRow[] = []
+        for (let offset = 0; ; offset += 20) {
+          const page = await api<DocumentRow[]>(`/documents?limit=20&offset=${offset}`)
+          allDocuments.push(...page)
+          if (page.length < 20) return allDocuments
+        }
+      }
+      const historyRequest = role === 'admin' ? Promise.resolve([] as QueryRow[]) : api<QueryRow[]>('/queries?limit=20')
+      const pendingReviewsRequest = role === 'admin'
+        ? api<PendingReviewRow[]>('/evaluation/pending-reviews?limit=50&offset=0')
+        : Promise.resolve([] as PendingReviewRow[])
+      const [docs, chats, history, pending] = await Promise.all([loadDocuments(), loadSessions(), historyRequest, pendingReviewsRequest])
       setDocuments(docs); setSessions(chats); setQueries(history)
+      setPendingReviews(pending); setPendingReviewsOffset(pending.length); setPendingReviewsHasMore(role === 'admin' && pending.length === 50)
+      setDocumentsPage(0); setConversationSessionsPage(0); setAdminUsersPage(0)
       if (!activeSession && chats.length) setActiveSession(chats[0].session_id)
     } catch (e) { setError(humanError(e)) } finally { setLoadingData(false) }
   }, [api, isAuthenticated, activeSession, role])
@@ -223,6 +252,9 @@ function App() {
   // The effect synchronizes the authenticated view with backend data; refresh updates state after its requests resolve.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void refresh() }, [refresh])
+  useEffect(() => {
+    if (role === 'admin' && page !== 'reviews' && page !== 'profile') setPage('reviews')
+  }, [role, page])
   useEffect(() => { void fetch(`${API}/health`).then(response => setServiceHealthy(response.ok)).catch(() => setServiceHealthy(false)) }, [])
   useEffect(() => {
     if (page !== 'reviews' || role !== 'admin') return
@@ -231,8 +263,44 @@ function App() {
 
   const startChat = async () => {
     setBusy(true); setError('')
-    try { const session = await api<SessionRow>('/sessions', { method: 'POST', body: '{}' }); setSessions(current => [session, ...current]); setActiveSession(session.session_id); setMessages([]); setPendingPrompt(null); setPage('conversations') }
+    try { const session = await api<SessionRow>('/sessions', { method: 'POST', body: '{}' }); setSessions(current => [session, ...current]); setSessionsOffset(offset => offset + 1); setActiveSession(session.session_id); setMessages([]); setMessagesHasMore(false); setPendingPrompt(null); setPage('conversations') }
     catch (e) { setError(humanError(e)) } finally { setBusy(false) }
+  }
+  const loadMoreSessions = async () => {
+    if (loadingMoreSessions || !sessionsHasMore) return
+    setLoadingMoreSessions(true)
+    try {
+      const page = await api<SessionRow[]>(`/sessions?limit=20&offset=${sessionsOffset}`)
+      setSessions(current => [...current, ...page.filter(item => !current.some(existing => existing.session_id === item.session_id))])
+      setSessionsOffset(offset => offset + page.length)
+      setSessionsHasMore(page.length === 20)
+    } catch (e) { setError(humanError(e)) } finally { setLoadingMoreSessions(false) }
+  }
+  const loadMorePendingReviews = async () => {
+    if (loadingMoreReviews || !pendingReviewsHasMore) return
+    setLoadingMoreReviews(true)
+    try {
+      const page = await api<PendingReviewRow[]>(`/evaluation/pending-reviews?limit=50&offset=${pendingReviewsOffset}`)
+      setPendingReviews(current => [...current, ...page.filter(item => !current.some(existing => existing.query_id === item.query_id))])
+      setPendingReviewsOffset(offset => offset + page.length)
+      setPendingReviewsHasMore(page.length === 50)
+    } catch (e) { setError(humanError(e)) } finally { setLoadingMoreReviews(false) }
+  }
+  const loadOlderMessages = async () => {
+    if (!activeSession || loadingOlderMessages || !messagesHasMore) return
+    setLoadingOlderMessages(true)
+    try {
+      const previousScrollHeight = messageAreaRef.current?.scrollHeight ?? 0
+      const history = await api<QueryRow[]>(`/queries?session_id=${encodeURIComponent(activeSession)}&limit=20&offset=${messages.length}`)
+      const details = await Promise.all(history.map(row => api<QueryRow>(`/queries/${row.query_id}`).catch(() => row)))
+      const olderMessages = details.reverse().map(row => ({ ...row, answer_status: historyAnswerStatus(row.status), citations: row.sources }))
+      setMessages(current => [...olderMessages, ...current])
+      setMessagesHasMore(history.length === 20)
+      requestAnimationFrame(() => {
+        const messageArea = messageAreaRef.current
+        if (messageArea) messageArea.scrollTop += messageArea.scrollHeight - previousScrollHeight
+      })
+    } catch (e) { setError(humanError(e)) } finally { setLoadingOlderMessages(false) }
   }
   const sendPrompt = async (event: FormEvent) => {
     event.preventDefault()
@@ -244,19 +312,19 @@ function App() {
     setBusy(true); setError('')
     try {
       let sessionId = activeSession
-      if (!sessionId) { const session = await api<SessionRow>('/sessions', { method: 'POST', body: '{}' }); sessionId = session.session_id; setSessions(current => [session, ...current]); setActiveSession(sessionId) }
-      const result = await api<Answer>('/query', { method: 'POST', body: JSON.stringify({ query: submittedQuery, session_id: sessionId }) })
+      if (!sessionId) { const session = await api<SessionRow>('/sessions', { method: 'POST', body: '{}' }); sessionId = session.session_id; setSessions(current => [session, ...current]); setSessionsOffset(offset => offset + 1); setActiveSession(sessionId) }
+      const result = await api<Answer>('/query', { method: 'POST', body: JSON.stringify({ query: submittedQuery, session_id: sessionId, document_ids: selectedDocumentIds }) })
       setMessages(current => [...current, result]); setPendingPrompt(null); await refresh()
     } catch (e) { setPendingPrompt(null); setPrompt(current => current || submittedQuery); setError(humanError(e)) } finally { setBusy(false) }
   }
   const loadConversation = async (sessionId: string) => {
     setActiveSession(sessionId); setPage('conversations'); setError('')
-    try { const history = await api<QueryRow[]>(`/queries?session_id=${encodeURIComponent(sessionId)}&limit=20`); const details = await Promise.all(history.map(row => api<QueryRow>(`/queries/${row.query_id}`).catch(() => row))); setMessages(details.map(row => ({ ...row, answer_status: historyAnswerStatus(row.status), citations: row.sources }))); setPendingPrompt(null) }
+    try { const history = await api<QueryRow[]>(`/queries?session_id=${encodeURIComponent(sessionId)}&limit=20&offset=0`); const details = await Promise.all(history.map(row => api<QueryRow>(`/queries/${row.query_id}`).catch(() => row))); setMessages(details.reverse().map(row => ({ ...row, answer_status: historyAnswerStatus(row.status), citations: row.sources }))); setMessagesHasMore(history.length === 20); setPendingPrompt(null) }
     catch (e) { setError(humanError(e)) }
   }
   const openReview = async (queryId: string) => {
     setError('')
-    try { setReviewContext(await api('/queries/' + queryId + '/evaluation-review')) }
+    try { setReviewContext(await api<ReviewContext>('/queries/' + queryId + '/evaluation-review')) }
     catch (e) { setError(humanError(e)) }
   }
   const saveReview = async (event: FormEvent) => {
@@ -264,9 +332,10 @@ function App() {
     if (!reviewContext) return
     setBusy(true); setError('')
     try {
-      await api(`/queries/${reviewContext.query_id}/evaluation-review`, { method: 'POST', body: JSON.stringify({ relevance: Number(reviewRelevance), faithfulness: Number(reviewFaithfulness), evaluator_correct: reviewEvaluatorCorrect === 'true', comments: reviewComments || null }) })
+      await api(`/queries/${reviewContext.query_id}/evaluation-review`, { method: 'POST', body: JSON.stringify({ relevance: Number(reviewRelevance), faithfulness: Number(reviewFaithfulness), context_precision: Number(reviewContextPrecision), evaluator_correct: reviewEvaluatorCorrect === 'true', comments: reviewComments || null }) })
       setNotice('Your review has been saved. Thank you for helping monitor answer quality.')
       setReviewContext(null)
+      setPendingReviews(current => current.filter(item => item.query_id !== reviewContext.query_id))
       const next = await api<Record<string, unknown>>('/evaluation/calibration'); setCalibration(next)
     } catch (e) { setError(humanError(e)) } finally { setBusy(false) }
   }
@@ -312,20 +381,31 @@ function App() {
     catch (e) { setError(humanError(e)) }
   }
   const filteredDocs = useMemo(() => documents.filter(doc => doc.filename.toLowerCase().includes(search.toLowerCase())), [documents, search])
+  const documentsPerPage = 10
+  const documentsPageCount = Math.max(1, Math.ceil(filteredDocs.length / documentsPerPage))
+  const pagedDocuments = filteredDocs.slice(documentsPage * documentsPerPage, (documentsPage + 1) * documentsPerPage)
+  const sessionsPerPage = 20
+  const visibleConversationSessions = role === 'admin'
+    ? sessions.slice(conversationSessionsPage * sessionsPerPage, (conversationSessionsPage + 1) * sessionsPerPage)
+    : sessions
+  const conversationSessionsPageCount = Math.max(1, Math.ceil(sessions.length / sessionsPerPage))
+  const adminUsersPerPage = 10
+  const adminUsersPageCount = Math.max(1, Math.ceil(adminUsers.length / adminUsersPerPage))
+  const pagedAdminUsers = adminUsers.slice(adminUsersPage * adminUsersPerPage, (adminUsersPage + 1) * adminUsersPerPage)
   const displayName = user?.name || user?.email?.split('@')[0] || 'there'
 
   if (isLoading) return <div className="auth-loading"><span className="brand-mark">M</span><p>Preparing your workspace…</p></div>
   if (!isAuthenticated) return <main className="welcome"><div className="welcome-card"><div className="brand"><span className="brand-mark">M</span><span>MarketLens</span></div><div className="welcome-art"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-core"><span>ML</span></div><div className="art-node node-one">↗</div><div className="art-node node-two">◎</div><div className="art-node node-three">✳</div></div><p className="eyebrow">MARKET AND COMPETITOR ANALYSIS</p><h1>Make your next<br/>move with <em>confidence.</em></h1><p className="welcome-copy">Bring your research together. Ask better questions. Find the signal in every source.</p><button className="button primary welcome-button" onClick={() => void loginWithRedirect()}>Sign in to your workspace <span>→</span></button><p className="secure-note"><Icon name="shield"/> Secure access powered by Auth0</p></div><div className="welcome-side"><div><p className="eyebrow">YOUR RESEARCH, IN CONTEXT</p><h2>From scattered information to clear decisions.</h2><p>Upload your market knowledge and get grounded answers that show their sources.</p><div className="side-points"><span><b>01</b> Bring your documents together</span><span><b>02</b> Ask questions in plain language</span><span><b>03</b> Trace every answer to its source</span></div></div><span className="side-footer">A thoughtful space for sharper decisions.</span></div></main>
 
-  return <div className={`app-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''} ${menuOpen ? 'menu-open' : ''}`}><button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMenuOpen(false)}/><aside className="sidebar"><a className="brand" href="#overview" onClick={e => { e.preventDefault(); setPage('overview') }}><span className="brand-mark">M</span><span>MarketLens</span></a><div className="workspace-label">WORKSPACE</div><nav className="nav-list" aria-label="Main navigation">{([['overview','grid','Overview'],['knowledge','book','Knowledge library'],['conversations','chat','Conversations'],['profile','user','My profile']] as [Page,string,string][]).map(([key,icon,label]) => <button key={key} className={`nav-item ${page === key ? 'active' : ''}`} onClick={() => { setPage(key); setMenuOpen(false) }}><Icon name={icon}/><span className="nav-label-desktop">{label}</span><span className="nav-label-mobile">{key === 'knowledge' ? 'Sources' : key === 'conversations' ? 'Chats' : key === 'profile' ? 'Profile' : label}</span>{key === 'knowledge' && <span className="nav-count">{documents.length}</span>}</button>)}{role === 'admin' && <><div className="workspace-label admin-label">ADMINISTRATION</div><button className={`nav-item ${page === 'reviews' ? 'active' : ''}`} onClick={() => { setPage('reviews'); setMenuOpen(false) }}><Icon name="shield"/><span className="nav-label-desktop">Quality & reviews</span><span className="nav-label-mobile">Review</span></button></>}</nav><div className="sidebar-bottom"><div className="help-card"><span className="help-icon">✳</span><p>Need a hand?</p><span>Your answers are grounded in your sources.</span></div><button className="account-mini" onClick={() => setPage('profile')}><span className="avatar">{displayName.slice(0,1).toUpperCase()}</span><span className="account-text"><b>{displayName}</b><small>{role === 'admin' ? 'Administrator' : 'Researcher'}</small></span><span className="dots">···</span></button></div></aside>
+  return <div className={`app-shell ${sidebarCollapsed ? 'sidebar-collapsed' : ''} ${menuOpen ? 'menu-open' : ''}`}><button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMenuOpen(false)}/><aside className="sidebar"><a className="brand" href={role === 'admin' ? '#reviews' : '#overview'} onClick={e => { e.preventDefault(); setPage(role === 'admin' ? 'reviews' : 'overview') }}><span className="brand-mark">M</span><span>MarketLens</span></a><div className="workspace-label">{role === 'admin' ? 'ADMINISTRATION' : 'WORKSPACE'}</div><nav className="nav-list" aria-label="Main navigation">{(role === 'admin' ? [['reviews','shield','Quality & reviews'],['profile','user','My profile']] : [['overview','grid','Overview'],['knowledge','book','Knowledge library'],['conversations','chat','Conversations'],['profile','user','My profile']]) .map(([key,icon,label]) => <button key={key} className={`nav-item ${page === key ? 'active' : ''}`} onClick={() => { setPage(key as Page); setMenuOpen(false) }}><Icon name={icon}/><span className="nav-label-desktop">{label}</span><span className="nav-label-mobile">{key === 'knowledge' ? 'Sources' : key === 'conversations' ? 'Chats' : key === 'profile' ? 'Profile' : key === 'reviews' ? 'Review' : label}</span>{key === 'knowledge' && <span className="nav-count">{documents.length}</span>}</button>)}</nav><div className="sidebar-bottom"><div className="help-card"><span className="help-icon">✳</span><p>Need a hand?</p><span>Your answers are grounded in your sources.</span></div><button className="account-mini" onClick={() => setPage('profile')}><span className="avatar">{displayName.slice(0,1).toUpperCase()}</span><span className="account-text"><b>{displayName}</b><small>{role === 'admin' ? 'Administrator' : 'Researcher'}</small></span><span className="dots">···</span></button></div></aside>
     <main className="main-area"><header className="topbar"><div className="topbar-leading"><button className="menu-toggle" aria-label="Toggle navigation" aria-expanded={menuOpen} onClick={() => { if (window.matchMedia('(max-width: 900px)').matches) setMenuOpen(value => !value); else setSidebarCollapsed(value => !value) }}><span/><span/><span/></button><div className="breadcrumbs">Workspace <span>/</span> <b>{page === 'overview' ? 'Overview' : page === 'knowledge' ? 'Knowledge library' : page === 'conversations' ? 'Conversations' : page === 'profile' ? 'My profile' : 'Quality & reviews'}</b></div></div><div className="top-actions"><span className="status-dot"/> <span className="system-status">All systems operational</span><span className="top-divider"/><button className="top-avatar" onClick={() => setPage('profile')}>{displayName.slice(0,1).toUpperCase()}</button><button className="icon-button" aria-label="Sign out" title="Sign out" onClick={() => logout({ logoutParams: { returnTo: window.location.origin } })}><Icon name="logout"/></button></div></header><section className="content">
       {uploadStatus && <div className="upload-status" role="status" aria-live="polite"><span className={`upload-status-symbol ${uploadStatus.phase === 'processing' ? 'processing' : ''}`}>{uploadStatus.phase === 'processing' ? '✳' : <Icon name="upload"/>}</span><div className="upload-status-content"><div className="upload-status-heading"><b>{uploadStatus.phase === 'preparing' ? 'Preparing your upload' : uploadStatus.phase === 'uploading' ? 'Uploading your document' : 'Getting your document ready'}</b><span>{uploadStatus.filename}</span></div>{uploadStatus.phase === 'uploading' ? <div className="upload-progress-track"><span style={{ width: `${uploadStatus.progress}%` }}/></div> : <div className="upload-progress-track indeterminate"><span/></div>}<small>{uploadStatus.phase === 'preparing' ? 'Connecting securely…' : uploadStatus.phase === 'uploading' ? `${uploadStatus.progress}% uploaded` : 'Upload sent. Checking the file and preparing searchable content…'}</small></div></div>}
       {loadingData && <div className="workspace-loading" role="status"><span className="loading-spinner"/>Loading your workspace and recent research…</div>}{error && <div className="alert error-alert" role="alert"><span>!</span><div><b>We hit a small snag</b><p>{error}</p></div><button aria-label="Dismiss" onClick={() => setError('')}>×</button></div>}{notice && <div className="alert success-alert" role="status"><span>✓</span><p>{notice}</p><button aria-label="Dismiss" onClick={() => setNotice('')}>×</button></div>}
-      {page === 'overview' && <><div className="page-heading"><div><p className="eyebrow">YOUR RESEARCH SPACE</p><h1>Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}, {displayName.split(' ')[0]} <span className="wave">✳</span></h1><p className="subheading">A clear view of what you know and what you’re exploring.</p></div><button className="button primary" onClick={() => void startChat()} disabled={busy}><Icon name="plus"/> Start a conversation</button></div><section className="overview-ask"><div className="overview-ask-heading"><span className="ask-overline">START WITH A QUESTION</span><h2>What would you like to understand?</h2><p>Ask about your market, competitors, or the research in your library. Answers include their sources.</p></div><form onSubmit={e => void sendPrompt(e)} className="overview-composer"><textarea aria-label="Ask a research question" placeholder="For example, what changed in the market this quarter?" value={prompt} onChange={e => setPrompt(e.target.value)} rows={2} maxLength={4000}/><div className="overview-composer-footer"><span>Use plain language · answers grounded in your sources</span><button className="button primary" disabled={busy || !prompt.trim()}>{busy ? "Thinking…" : "Ask MarketLens →"}</button></div></form><div className="quick-prompts"><span>Try asking</span><button type="button" onClick={() => setPrompt("What are the most important market trends in my research?")}>Key market trends</button><button type="button" onClick={() => setPrompt("Compare the competitors in my sources")}>Compare competitors</button><button type="button" onClick={() => setPrompt("Summarize the latest findings in my research")}>Summarize my findings</button></div></section><div className="stat-grid"><div className="stat-card"><div className="stat-head"><span>Knowledge sources</span><span className="stat-icon lilac"><Icon name="book"/></span></div><strong>{documents.length}</strong><small><i className="tiny-dot green-dot"/> {documents.filter(d => d.status === 'processed').length} ready to explore</small></div><div className="stat-card"><div className="stat-head"><span>Conversations</span><span className="stat-icon peach"><Icon name="chat"/></span></div><strong>{sessions.length}</strong><small>Research threads saved</small></div><div className="stat-card"><div className="stat-head"><span>Questions explored</span><span className="stat-icon blue"><Icon name="search"/></span></div><strong>{queries.length}</strong><small>Across your conversations</small></div></div><div className="dashboard-grid"><section className="panel activity-panel"><div className="panel-heading"><div><h2>Recent conversations</h2><p>Pick up where your research left off.</p></div><button className="text-link" onClick={() => setPage('conversations')}>View all <span>→</span></button></div>{sessions.length ? <div className="conversation-list">{sessions.slice(0,5).map((session,i) => { const first = queries.find(q => q.session_id === session.session_id); return <button className="conversation-row" key={session.session_id} onClick={() => void loadConversation(session.session_id)}><span className={`conversation-symbol tone-${i%4}`}><Icon name="chat"/></span><span className="row-main"><b>{first?.query || 'New research conversation'}</b><small>Updated {friendlyDate(session.last_activity_at)}</small></span><span className="row-arrow">↗</span></button> })}</div> : <div className="empty-state"><span className="empty-icon"><Icon name="chat"/></span><b>Your next insight starts with a question.</b><span>Start a conversation with your research sources.</span><button className="button secondary" onClick={() => void startChat()}>Start a conversation</button></div>}</section><section className="panel sources-panel"><div className="panel-heading"><div><h2>Your knowledge library</h2><p>The sources behind your answers.</p></div><button className="text-link" onClick={() => setPage('knowledge')}>Browse <span>→</span></button></div>{documents.length ? <div className="source-list">{documents.slice(0,4).map(doc => <button className="source-row" key={doc.document_id} onClick={() => void openDocument(doc)}><span className="file-icon">{doc.filename.split('.').pop()?.slice(0,4).toUpperCase()}</span><span className="row-main"><b>{doc.filename}</b><small>{fileSize(doc.size_bytes)} · {friendlyDate(doc.created_at)}</small></span><span className={`pill ${doc.status}`}>{doc.status === 'processed' ? 'Ready' : doc.status === 'processing' ? 'Processing' : 'Needs attention'}</span></button>)}</div> : <div className="empty-state compact"><span className="empty-icon"><Icon name="book"/></span><b>Your library is ready for its first source.</b><span>Add a report, presentation, or spreadsheet.</span><button className="button secondary" onClick={() => setPage('knowledge')}>Add a source</button></div>}</section></div>{loadingData && <div className="loading-line">Refreshing your workspace…</div>}</>}
-      {page === 'knowledge' && <><div className="page-heading"><div><p className="eyebrow">YOUR SOURCES</p><h1>Knowledge library</h1><p className="subheading">A trusted home for the information behind your decisions.</p></div><label className="button primary upload-button"><Icon name="upload"/> Add a source<input type="file" accept=".pdf,.docx,.txt,.xlsx" onChange={e => { void upload(e.target.files?.[0]); e.currentTarget.value = '' }} disabled={busy}/></label></div><div className="upload-callout"><div className="upload-visual"><Icon name="upload"/></div><div><b>Bring your research into focus.</b><p>Upload PDF, Word, text, or Excel files up to 200 MB. We’ll make them searchable for your conversations.</p></div><label className="button secondary">Choose a file<input type="file" accept=".pdf,.docx,.txt,.xlsx" onChange={e => { void upload(e.target.files?.[0]); e.currentTarget.value = '' }} disabled={busy}/></label></div><section className="panel library-panel"><div className="panel-heading library-heading"><div><h2>All sources <span className="subtle-count">{documents.length}</span></h2><p>Only you can access files in your library.</p></div><div className="search-box"><Icon name="search"/><input aria-label="Search sources" placeholder="Find a source…" value={search} onChange={e => setSearch(e.target.value)}/></div></div>{filteredDocs.length ? <div className="table-wrap"><table><thead><tr><th>NAME</th><th>STATUS</th><th>SIZE</th><th>ADDED</th><th></th></tr></thead><tbody>{filteredDocs.map(doc => <tr key={doc.document_id}><td><button className="file-cell" onClick={() => void openDocument(doc)}><span className="file-icon">{doc.filename.split('.').pop()?.slice(0,4).toUpperCase()}</span><span><b>{doc.filename}</b><small>{doc.chunks_created} searchable sections</small></span></button></td><td><span className={`pill ${doc.status}`}>{doc.status === 'processed' ? 'Ready' : doc.status === 'processing' ? 'Processing' : 'Needs attention'}</span></td><td>{fileSize(doc.size_bytes)}</td><td>{friendlyDate(doc.created_at)}</td><td><button className="row-arrow" aria-label={`Open ${doc.filename}`} onClick={() => void openDocument(doc)}>↗</button></td></tr>)}</tbody></table></div> : <div className="empty-state"><span className="empty-icon"><Icon name="book"/></span><b>{search ? 'No sources match that search.' : 'Your knowledge library is empty.'}</b><span>{search ? 'Try a different name.' : 'Upload your first document to get started.'}</span></div>}</section></>}
-      {page === 'conversations' && <><div className="page-heading"><div><p className="eyebrow">THINK WITH YOUR SOURCES</p><h1>Conversations</h1><p className="subheading">Ask a question. Get a clear answer with its sources.</p></div><button className="button primary" onClick={() => void startChat()} disabled={busy}><Icon name="plus"/> New conversation</button></div><div className="chat-layout"><section className="panel chat-panel"><div className="chat-top"><div><span className="chat-status"><i className="tiny-dot green-dot"/> Grounded in your knowledge</span><h2>{sessions.find(s => s.session_id === activeSession) ? `Research conversation` : 'A new line of inquiry'}</h2></div></div><div className="message-area">{messages.length || pendingPrompt ? <>{messages.map((message,i) => <div className="message-pair" key={`${message.query_id}-${i}`}><div className="user-message"><span className="avatar small-avatar">{displayName.slice(0,1).toUpperCase()}</span><div><span className="message-author">You</span><p>{message.query}</p></div></div><div className="assistant-message"><span className="assistant-mark">M</span><div className="answer-body"><span className="message-author">MarketLens <span className="grounded-tag">SOURCE-GROUNDED</span></span><AnswerState message={message}/>{message.citations?.length ? <SourceList citations={message.citations}/> : null}</div></div></div>)}</> : <div className="chat-welcome"><div className="chat-welcome-icon">✳</div><h3>What would you like to understand?</h3><p>Ask about your market, competitors, or the research in your library.</p><div className="suggestion-list">{['What are the biggest market trends in my research?', 'Compare the competitors mentioned in my sources', 'Summarize the most important findings'].map(question => <button key={question} onClick={() => setPrompt(question)}>{question}<span>↗</span></button>)}</div></div>}{pendingPrompt && <div className="message-pair pending-message"><div className="user-message"><span className="avatar small-avatar">{displayName.slice(0,1).toUpperCase()}</span><div><span className="message-author">You</span><p>{pendingPrompt}</p></div></div><div className="assistant-message" role="status"><span className="assistant-mark">M</span><div className="answer-body"><span className="message-author">MarketLens <span className="grounded-tag">SOURCE-GROUNDED</span></span><div className="searching-state"><span className="loading-spinner"/>Searching your sources and preparing an answer…</div></div></div></div>}</div><form className="composer" onSubmit={e => void sendPrompt(e)}><textarea aria-label="Ask a question" placeholder="Ask a question about your research…" value={prompt} onChange={e => setPrompt(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }} rows={2} maxLength={4000}/><div className="composer-footer"><span>Answers include links to supporting sources.</span><button className="button primary send-button" type="submit" disabled={busy || !prompt.trim()}>{busy ? 'Thinking…' : 'Ask MarketLens'} <span>↑</span></button></div></form></section><aside className="panel chat-history"><div className="panel-heading"><div><h2>Your conversations</h2><p>Private to your account</p></div></div>{sessions.length ? sessions.map((s,i) => <button className={`history-item ${activeSession === s.session_id ? 'selected' : ''}`} key={s.session_id} onClick={() => void loadConversation(s.session_id)}><span className={`conversation-symbol tone-${i%4}`}><Icon name="chat"/></span><span><b>{queries.find(q => q.session_id === s.session_id)?.query || 'New conversation'}</b><small>{friendlyDate(s.last_activity_at)}</small></span></button>) : <p className="history-empty">Your saved conversations will appear here.</p>}</aside></div></>}
+      {page === 'overview' && <><div className="page-heading"><div><p className="eyebrow">YOUR RESEARCH SPACE</p><h1>Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}, {displayName.split(' ')[0]} <span className="wave">✳</span></h1><p className="subheading">A clear view of what you know and what you’re exploring.</p></div><button className="button primary" onClick={() => void startChat()} disabled={busy}><Icon name="plus"/> Start a conversation</button></div><section className="overview-ask"><div className="overview-ask-heading"><span className="ask-overline">START WITH A QUESTION</span><h2>What would you like to understand?</h2><p>Ask about your market, competitors, or the research in your library. Answers include their sources.</p></div><form onSubmit={e => void sendPrompt(e)} className="overview-composer"><textarea aria-label="Ask a research question" placeholder="For example, what changed in the market this quarter?" value={prompt} onChange={e => setPrompt(e.target.value)} rows={2} maxLength={4000}/><DocumentScopeSelector documents={documents} selected={selectedDocumentIds} onChange={setSelectedDocumentIds}/><div className="overview-composer-footer"><span>Use plain language · answers grounded in your sources</span><button className="button primary" disabled={busy || !prompt.trim()}>{busy ? "Thinking…" : "Ask MarketLens →"}</button></div></form><div className="quick-prompts"><span>Try asking</span><button type="button" onClick={() => setPrompt("What are the most important market trends in my research?")}>Key market trends</button><button type="button" onClick={() => setPrompt("Compare the competitors in my sources")}>Compare competitors</button><button type="button" onClick={() => setPrompt("Summarize the latest findings in my research")}>Summarize my findings</button></div></section><div className="stat-grid"><div className="stat-card"><div className="stat-head"><span>Knowledge sources</span><span className="stat-icon lilac"><Icon name="book"/></span></div><strong>{documents.length}</strong><small><i className="tiny-dot green-dot"/> {documents.filter(d => d.status === 'processed').length} ready to explore</small></div><div className="stat-card"><div className="stat-head"><span>Conversations</span><span className="stat-icon peach"><Icon name="chat"/></span></div><strong>{sessions.length}</strong><small>Research threads saved</small></div><div className="stat-card"><div className="stat-head"><span>Questions explored</span><span className="stat-icon blue"><Icon name="search"/></span></div><strong>{queries.length}</strong><small>Across your conversations</small></div></div><div className="dashboard-grid"><section className="panel activity-panel"><div className="panel-heading"><div><h2>Recent conversations</h2><p>Pick up where your research left off.</p></div><button className="text-link" onClick={() => setPage('conversations')}>View all <span>→</span></button></div>{sessions.length ? <div className="conversation-list">{sessions.slice(0,5).map((session,i) => { const first = queries.find(q => q.session_id === session.session_id); return <button className="conversation-row" key={session.session_id} onClick={() => void loadConversation(session.session_id)}><span className={`conversation-symbol tone-${i%4}`}><Icon name="chat"/></span><span className="row-main"><b>{first?.query || 'New research conversation'}</b><small>Updated {friendlyDate(session.last_activity_at)}</small></span><span className="row-arrow">↗</span></button> })}</div> : <div className="empty-state"><span className="empty-icon"><Icon name="chat"/></span><b>Your next insight starts with a question.</b><span>Start a conversation with your research sources.</span><button className="button secondary" onClick={() => void startChat()}>Start a conversation</button></div>}</section><section className="panel sources-panel"><div className="panel-heading"><div><h2>Your knowledge library</h2><p>The sources behind your answers.</p></div><button className="text-link" onClick={() => setPage('knowledge')}>Browse <span>→</span></button></div>{documents.length ? <div className="source-list">{documents.slice(0,4).map(doc => <button className="source-row" key={doc.document_id} onClick={() => void openDocument(doc)}><span className="file-icon">{doc.filename.split('.').pop()?.slice(0,4).toUpperCase()}</span><span className="row-main"><b>{doc.filename}</b><small>{fileSize(doc.size_bytes)} · {friendlyDate(doc.created_at)}</small></span><span className={`pill ${doc.status}`}>{doc.status === 'processed' ? 'Ready' : doc.status === 'processing' ? 'Processing' : 'Needs attention'}</span></button>)}</div> : <div className="empty-state compact"><span className="empty-icon"><Icon name="book"/></span><b>Your library is ready for its first source.</b><span>Add a report, presentation, or spreadsheet.</span><button className="button secondary" onClick={() => setPage('knowledge')}>Add a source</button></div>}</section></div>{loadingData && <div className="loading-line">Refreshing your workspace…</div>}</>}
+      {page === 'knowledge' && <><div className="page-heading"><div><p className="eyebrow">YOUR SOURCES</p><h1>Knowledge library</h1><p className="subheading">A trusted home for the information behind your decisions.</p></div></div><div className="upload-callout"><div className="upload-visual"><Icon name="upload"/></div><div><b>Bring your research into focus.</b><p>Upload PDF, Word, text, or Excel files up to 200 MB. We’ll make them searchable for your conversations.</p></div><label className="button secondary">Choose a file<input type="file" accept=".pdf,.docx,.txt,.xlsx" onChange={e => { void upload(e.target.files?.[0]); e.currentTarget.value = '' }} disabled={busy}/></label></div><section className="panel library-panel"><div className="panel-heading library-heading"><div><h2>All sources <span className="subtle-count">{documents.length}</span></h2><p>Only you can access files in your library.</p></div><div className="search-box"><Icon name="search"/><input aria-label="Search sources" placeholder="Find a source…" value={search} onChange={e => { setSearch(e.target.value); setDocumentsPage(0) }}/></div></div>{filteredDocs.length ? <><div className="table-wrap"><table><thead><tr><th>NAME</th><th>STATUS</th><th>SIZE</th><th>ADDED</th><th></th></tr></thead><tbody>{pagedDocuments.map(doc => <tr key={doc.document_id}><td><button className="file-cell" onClick={() => void openDocument(doc)}><span className="file-icon">{doc.filename.split('.').pop()?.slice(0,4).toUpperCase()}</span><span><b>{doc.filename}</b><small>{doc.chunks_created} searchable sections</small></span></button></td><td><span className={`pill ${doc.status}`}>{doc.status === 'processed' ? 'Ready' : doc.status === 'processing' ? 'Processing' : 'Needs attention'}</span></td><td>{fileSize(doc.size_bytes)}</td><td>{friendlyDate(doc.created_at)}</td><td><button className="row-arrow" aria-label={`Open ${doc.filename}`} onClick={() => void openDocument(doc)}>↗</button></td></tr>)}</tbody></table></div><PaginationControls page={documentsPage} pageCount={documentsPageCount} onPageChange={setDocumentsPage} label="Knowledge library pages"/></> : <div className="empty-state"><span className="empty-icon"><Icon name="book"/></span><b>{search ? 'No sources match that search.' : 'Your knowledge library is empty.'}</b><span>{search ? 'Try a different name.' : 'Upload your first document to get started.'}</span></div>}</section></>}
+      {page === 'conversations' && <><div className="page-heading"><div><p className="eyebrow">THINK WITH YOUR SOURCES</p><h1>Conversations</h1><p className="subheading">Ask a question. Get a clear answer with its sources.</p></div><button className="button primary" onClick={() => void startChat()} disabled={busy}><Icon name="plus"/> New conversation</button></div><div className="chat-layout"><section className="panel chat-panel"><div className="chat-top"><div><span className="chat-status"><i className="tiny-dot green-dot"/> Grounded in your knowledge</span><h2>{sessions.find(s => s.session_id === activeSession) ? `Research conversation` : 'A new line of inquiry'}</h2></div></div><div className="message-area" ref={messageAreaRef}>{messages.length || pendingPrompt ? <>{messagesHasMore && <div className="load-more-control"><button className="button secondary" type="button" onClick={() => void loadOlderMessages()} disabled={loadingOlderMessages}>{loadingOlderMessages ? 'Loading older messages?' : 'Load older messages'}</button></div>}{messages.map((message,i) => <div className="message-pair" key={`${message.query_id}-${i}`}><div className="user-message"><span className="avatar small-avatar">{displayName.slice(0,1).toUpperCase()}</span><div><span className="message-author">You</span><p>{message.query}</p></div></div><div className="assistant-message"><span className="assistant-mark">M</span><div className="answer-body"><span className="message-author">MarketLens <span className="grounded-tag">SOURCE-GROUNDED</span></span><AnswerState message={message}/>{message.answer_status === 'ready' && message.answer && message.citations?.length ? <SourceList citations={message.citations}/> : null}</div></div></div>)}</> : <div className="chat-welcome"><div className="chat-welcome-icon">✳</div><h3>What would you like to understand?</h3><p>Ask about your market, competitors, or the research in your library.</p><div className="suggestion-list">{['What are the biggest market trends in my research?', 'Compare the competitors mentioned in my sources', 'Summarize the most important findings'].map(question => <button key={question} onClick={() => setPrompt(question)}>{question}<span>↗</span></button>)}</div></div>}{pendingPrompt && <div className="message-pair pending-message"><div className="user-message"><span className="avatar small-avatar">{displayName.slice(0,1).toUpperCase()}</span><div><span className="message-author">You</span><p>{pendingPrompt}</p></div></div><div className="assistant-message" role="status"><span className="assistant-mark">M</span><div className="answer-body"><span className="message-author">MarketLens <span className="grounded-tag">SOURCE-GROUNDED</span></span><div className="searching-state"><span className="loading-spinner"/>Searching your sources and preparing an answer…</div></div></div></div>}</div><form className="composer" onSubmit={e => void sendPrompt(e)}><textarea aria-label="Ask a question" placeholder="Ask a question about your research…" value={prompt} onChange={e => setPrompt(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }} rows={2} maxLength={4000}/><DocumentScopeSelector documents={documents} selected={selectedDocumentIds} onChange={setSelectedDocumentIds}/><div className="composer-footer"><span>Answers include links to supporting sources.</span><button className="button primary send-button" type="submit" disabled={busy || !prompt.trim()}>{busy ? 'Thinking…' : 'Ask MarketLens'} <span>↑</span></button></div></form></section><aside className="panel chat-history"><div className="panel-heading"><div><h2>Your conversations</h2><p>Private to your account</p></div></div>{sessions.length ? <>{visibleConversationSessions.map((s,i) => <button className={`history-item ${activeSession === s.session_id ? 'selected' : ''}`} key={s.session_id} onClick={() => void loadConversation(s.session_id)}><span className={`conversation-symbol tone-${i%4}`}><Icon name="chat"/></span><span><b>{queries.find(q => q.session_id === s.session_id)?.query || 'New conversation'}</b><small>{friendlyDate(s.last_activity_at)}</small></span></button>)}</> : <p className="history-empty">Your saved conversations will appear here.</p>}{role === 'admin' ? <PaginationControls page={conversationSessionsPage} pageCount={conversationSessionsPageCount} onPageChange={setConversationSessionsPage} label="Conversation pages"/> : sessionsHasMore ? <div className="load-more-control"><button className="button secondary" type="button" onClick={() => void loadMoreSessions()} disabled={loadingMoreSessions}>{loadingMoreSessions ? 'Loading conversations?' : 'Load more conversations'}</button></div> : null}</aside></div></>}
       {page === 'profile' && <><div className="page-heading"><div><p className="eyebrow">ACCOUNT</p><h1>Your profile</h1><p className="subheading">Your account details and personal workspace.</p></div></div><section className="panel profile-panel"><div className="profile-hero"><span className="profile-avatar">{displayName.slice(0,1).toUpperCase()}</span><div><h2>{displayName}</h2><p>{user?.email}</p><span className="role-badge"><Icon name={role === 'admin' ? 'shield' : 'user'}/>{role === 'admin' ? 'Administrator' : 'Researcher'}</span></div></div><div className="profile-details"><div><span>Full name</span><b>{user?.name || 'Not provided'}</b></div><div><span>Email address</span><b>{user?.email || 'Not provided'}</b></div><div><span>Workspace access</span><b>{role === 'admin' ? 'Administrator access' : 'Personal research workspace'}</b></div><div><span>Account security</span><b><i className="tiny-dot green-dot"/> Signed in securely with Auth0</b></div></div><div className="profile-note"><Icon name="shield"/><span>Your documents and conversations are tied to your account. Only you can access your personal research.</span></div><button className="button secondary signout-button" onClick={() => logout({ logoutParams: { returnTo: window.location.origin } })}><Icon name="logout"/> Sign out of your account</button></section></>}
-      {page === 'reviews' && role === 'admin' && <><div className="page-heading"><div><p className="eyebrow">ADMIN WORKSPACE</p><h1>Quality & reviews</h1><p className="subheading">Understand how answer quality checks align with reviewer feedback.</p></div><span className="role-badge admin-role"><Icon name="shield"/> Administrator</span></div><div className="stat-grid admin-stats"><div className="stat-card"><div className="stat-head"><span>Reviewed answers</span><span className="stat-icon lilac"><Icon name="shield"/></span></div><strong>{String(calibration?.reviewed_query_count ?? '—')}</strong><small>Human-reviewed responses</small></div><div className="stat-card"><div className="stat-head"><span>Evaluator version</span><span className="stat-icon peach">✳</span></div><strong className="version-number">{String(calibration?.evaluator_version ?? '—')}</strong><small>Current quality evaluator</small></div><div className="stat-card"><div className="stat-head"><span>Service health</span><span className="stat-icon blue">{serviceHealthy ? '✓' : '!'}</span></div><strong className="health-number">{serviceHealthy === null ? 'Checking…' : serviceHealthy ? 'Operational' : 'Unavailable'}</strong><small><i className={`tiny-dot ${serviceHealthy ? 'green-dot' : ''}`}/> {serviceHealthy ? 'API is responding' : serviceHealthy === null ? 'Checking connection' : 'Check the backend connection'}</small></div></div><section className="panel calibration-panel"><div className="panel-heading"><div><h2>Evaluator calibration</h2><p>Average difference between automated scores and reviewer labels. Lower is closer.</p></div></div>{calibration ? <div className="calibration-grid">{['faithfulness','relevance','context_precision'].map(metric => { const item = calibration[metric] as { sample_count?: number; mean_absolute_error?: number | null } | undefined; return <div className="calibration-card" key={metric}><span>{metric.replaceAll('_',' ')}</span><strong>{item?.mean_absolute_error == null ? 'Not enough reviews yet' : `${(item.mean_absolute_error*100).toFixed(1)}%`}</strong><small>{item?.sample_count || 0} reviewed answers</small></div> })}</div> : <div className="loading-line">Loading review insights…</div>}<div className="review-hint"><span>✳</span><p>Review a completed answer below to help monitor answer quality.</p></div></section><section className="panel admin-sessions"><div className="panel-heading"><div><h2>Users &amp; sessions</h2><p>Accounts with recent workspace activity. Expand a user to see their sessions.</p></div><span className="user-count">{adminUsers.length} users</span></div>{adminUsers.length ? <div className="admin-user-list">{adminUsers.map(account => <details className="admin-user-card" key={account.userId}><summary><span className="admin-user-avatar">{account.userId.slice(-1).toUpperCase()}</span><span className="admin-user-main"><b>User …{account.userId.slice(-8)}</b><small>Account ID: {account.userId}</small></span><span className="admin-user-meta"><b>{account.sessions.length} {account.sessions.length === 1 ? "session" : "sessions"}</b><small>Last active {friendlyDate(account.lastActivity)}</small></span><span className="expand-indicator">⌄</span></summary><div className="admin-user-session-list">{account.sessions.map(session => <div className="admin-user-session" key={session.session_id}><span className="session-dot"/><span className="session-label"><b>Conversation session</b><code>{session.session_id}</code></span><span className="session-dates"><small>Started {friendlyDate(session.created_at)}</small><small>Last active {friendlyDate(session.last_activity_at)}</small></span></div>)}</div></details>)}</div> : <div className="empty-state compact"><span className="empty-icon"><Icon name="user"/></span><b>No user sessions to show yet.</b><span>Sessions will appear here as people use MarketLens.</span></div>}</section><section className="panel admin-sessions"><div className="panel-heading"><div><h2>Completed answers</h2><p>Open an answer to submit a quality review.</p></div></div>{queries.filter(q => q.status === "completed").length ? <div className="table-wrap"><table><thead><tr><th>QUESTION</th><th>ANSWERED</th><th></th></tr></thead><tbody>{queries.filter(q => q.status === "completed").map(q => <tr key={q.query_id}><td className="admin-question">{q.query}</td><td>{friendlyDate(q.completed_at || q.created_at)}</td><td><button className="text-link" onClick={() => void openReview(q.query_id)}>Review answer →</button></td></tr>)}</tbody></table></div> : <div className="empty-state compact"><b>No completed answers available to review yet.</b></div>}</section>{reviewContext && <div className="modal-backdrop" role="presentation" onMouseDown={e => { if(e.target === e.currentTarget) setReviewContext(null) }}><section className="review-modal" role="dialog" aria-modal="true" aria-labelledby="review-title"><button className="modal-close" onClick={() => setReviewContext(null)} aria-label="Close">×</button><p className="eyebrow">ANSWER QUALITY</p><h2 id="review-title">Review this answer</h2><div className="review-quote"><b>Question</b><p>{reviewContext.query}</p><b>Answer</b><p>{reviewContext.generated_answer}</p></div><form onSubmit={e => void saveReview(e)}><label>How relevant was this answer? <select value={reviewRelevance} onChange={e=>setReviewRelevance(e.target.value)}>{[1,.8,.6,.4,.2,0].map(n=><option key={n} value={n}>{Math.round(n*100)}%</option>)}</select></label><label>How well supported was it by evidence? <select value={reviewFaithfulness} onChange={e=>setReviewFaithfulness(e.target.value)}>{[1,.8,.6,.4,.2,0].map(n=><option key={n} value={n}>{Math.round(n*100)}%</option>)}</select></label><label>Did the automated evaluator get the answer right? <select value={reviewEvaluatorCorrect} onChange={e=>setReviewEvaluatorCorrect(e.target.value)}><option value="true">Yes</option><option value="false">No</option></select></label><label>Notes for the review record<textarea value={reviewComments} onChange={e=>setReviewComments(e.target.value)} maxLength={4000} placeholder="Optional feedback" rows={3}/></label><div className="modal-actions"><button type="button" className="button secondary" onClick={()=>setReviewContext(null)}>Cancel</button><button className="button primary" disabled={busy}>{busy ? 'Saving…' : 'Save review'}</button></div></form></section></div>}</>}
+      {page === 'reviews' && role === 'admin' && <><div className="page-heading"><div><p className="eyebrow">ADMIN WORKSPACE</p><h1>Quality & reviews</h1><p className="subheading">Understand how answer quality checks align with reviewer feedback.</p></div><span className="role-badge admin-role"><Icon name="shield"/> Administrator</span></div><div className="stat-grid admin-stats"><div className="stat-card"><div className="stat-head"><span>Reviewed answers</span><span className="stat-icon lilac"><Icon name="shield"/></span></div><strong>{String(calibration?.reviewed_query_count ?? '—')}</strong><small>Human-reviewed responses</small></div><div className="stat-card"><div className="stat-head"><span>Evaluator version</span><span className="stat-icon peach">✳</span></div><strong className="version-number">{String(calibration?.evaluator_version ?? '—')}</strong><small>Current quality evaluator</small></div><div className="stat-card"><div className="stat-head"><span>Service health</span><span className="stat-icon blue">{serviceHealthy ? '✓' : '!'}</span></div><strong className="health-number">{serviceHealthy === null ? 'Checking…' : serviceHealthy ? 'Operational' : 'Unavailable'}</strong><small><i className={`tiny-dot ${serviceHealthy ? 'green-dot' : ''}`}/> {serviceHealthy ? 'API is responding' : serviceHealthy === null ? 'Checking connection' : 'Check the backend connection'}</small></div></div><section className="panel calibration-panel"><div className="panel-heading"><div><h2>Evaluator calibration</h2><p>Average difference between automated scores and reviewer labels. Lower is closer.</p></div></div>{calibration ? <div className="calibration-grid">{['faithfulness','relevance','context_precision'].map(metric => { const item = calibration[metric] as { sample_count?: number; mean_absolute_error?: number | null } | undefined; return <div className="calibration-card" key={metric}><span>{metric.replaceAll('_',' ')}</span><strong>{item?.mean_absolute_error == null ? 'Not enough reviews yet' : `${(item.mean_absolute_error*100).toFixed(1)}%`}</strong><small>{item?.sample_count || 0} reviewed answers</small></div> })}</div> : <div className="loading-line">Loading review insights…</div>}<div className="review-hint"><span>✳</span><p>Review handed-off answers to monitor quality and evaluator agreement.</p></div></section><section className="panel admin-sessions"><div className="panel-heading"><div><h2>Users &amp; sessions</h2><p>Accounts with recent workspace activity. Expand a user to see their sessions.</p></div><span className="user-count">{adminUsers.length} users</span></div>{adminUsers.length ? <><div className="admin-user-list">{pagedAdminUsers.map(account => <details className="admin-user-card" key={account.userId}><summary><span className="admin-user-avatar">{account.userId.slice(-1).toUpperCase()}</span><span className="admin-user-main"><b>User …{account.userId.slice(-8)}</b><small>Account ID: {account.userId}</small></span><span className="admin-user-meta"><b>{account.sessions.length} {account.sessions.length === 1 ? "session" : "sessions"}</b><small>Last active {friendlyDate(account.lastActivity)}</small></span><span className="expand-indicator">⌄</span></summary><AdminSessionList sessions={account.sessions}/></details>)}</div><PaginationControls page={adminUsersPage} pageCount={adminUsersPageCount} onPageChange={setAdminUsersPage} label="Admin user pages"/></> : <div className="empty-state compact"><span className="empty-icon"><Icon name="user"/></span><b>No user sessions to show yet.</b><span>Sessions will appear here as people use MarketLens.</span></div>}</section><section className="panel admin-sessions pending-review-panel"><div className="panel-heading"><div><h2>Queries awaiting review</h2><p>Human handoffs waiting for administrator inspection.</p></div><span className="user-count">{pendingReviews.length} pending</span></div>{pendingReviews.length ? <><div className="table-wrap"><table><thead><tr><th>QUERY</th><th>USER</th><th>HANDOFF REASON</th><th>NOTIFICATION</th><th>SUBMITTED</th><th></th></tr></thead><tbody>{pendingReviews.map(item => <tr key={item.query_id}><td className="admin-question" title={item.query}>{item.query}</td><td title={item.user_id}>User ...{item.user_id.slice(-8)}</td><td>{item.handoff_reason || 'Quality review required'}</td><td><span className={`pill ${item.notification_status === 'failed' ? 'failed' : 'processing'}`}>{item.notification_status === 'failed' ? 'Notification failed' : 'Notified'}</span></td><td>{friendlyDate(item.created_at)}</td><td><button className="text-link" onClick={() => void openReview(item.query_id)}>Inspect and review</button></td></tr>)}</tbody></table></div>{pendingReviewsHasMore && <div className="load-more-control"><button className="button secondary" type="button" onClick={() => void loadMorePendingReviews()} disabled={loadingMoreReviews}>{loadingMoreReviews ? 'Loading handoffs...' : 'Load more handoffs'}</button></div>}</> : <div className="empty-state compact"><b>No handed-off queries are waiting for review.</b><span>New handoffs will appear here when an answer needs human inspection.</span>{pendingReviewsHasMore && <div className="load-more-control"><button className="button secondary" type="button" onClick={() => void loadMorePendingReviews()} disabled={loadingMoreReviews}>{loadingMoreReviews ? 'Loading handoffs...' : 'Load more handoffs'}</button></div>}</div>}</section>{reviewContext && <div className="modal-backdrop" role="presentation" onMouseDown={e => { if(e.target === e.currentTarget) setReviewContext(null) }}><section className="review-modal" role="dialog" aria-modal="true" aria-labelledby="review-title"><button className="modal-close" onClick={() => setReviewContext(null)} aria-label="Close">×</button><p className="eyebrow">ANSWER QUALITY</p><h2 id="review-title">Review this answer</h2><div className="review-quote"><b>Question</b><p>{reviewContext.query}</p>{reviewContext.evaluation.handoff_reason && <><b>Handoff reason</b><p>{reviewContext.evaluation.handoff_reason}</p></>}<b>Draft answer for inspection</b><FormattedAnswer text={reviewContext.generated_answer || 'No draft answer was saved.'}/>{reviewContext.evaluation.rationale && <><b>Evaluator rationale</b><p>{reviewContext.evaluation.rationale}</p></>}</div>{reviewContext.retrieved_evidence.length > 0 && <div className="review-evidence"><b>Retrieved evidence ({reviewContext.retrieved_evidence.length})</b>{reviewContext.retrieved_evidence.map((evidence, index) => <details key={evidence.evidence_id || index}><summary>{evidence.evidence_id || `Evidence ${index + 1}`} : {evidence.source_name || 'Source'}</summary><p>{evidence.text || 'No evidence excerpt available.'}</p></details>)}</div>}<form onSubmit={e => void saveReview(e)}><label>How relevant was this answer? <select value={reviewRelevance} onChange={e=>setReviewRelevance(e.target.value)}>{[1,.8,.6,.4,.2,0].map(n=><option key={n} value={n}>{Math.round(n*100)}%</option>)}</select></label><label>How well supported was it by evidence? <select value={reviewFaithfulness} onChange={e=>setReviewFaithfulness(e.target.value)}>{[1,.8,.6,.4,.2,0].map(n=><option key={n} value={n}>{Math.round(n*100)}%</option>)}</select></label><label>How relevant was the retrieved evidence? <select value={reviewContextPrecision} onChange={e=>setReviewContextPrecision(e.target.value)}>{[1,.8,.6,.4,.2,0].map(n=><option key={n} value={n}>{Math.round(n*100)}%</option>)}</select></label><label>Did the automated evaluator get the answer right? <select value={reviewEvaluatorCorrect} onChange={e=>setReviewEvaluatorCorrect(e.target.value)}><option value="true">Yes</option><option value="false">No</option></select></label><label>Notes for the review record<textarea value={reviewComments} onChange={e=>setReviewComments(e.target.value)} maxLength={4000} placeholder="Optional feedback" rows={3}/></label><div className="modal-actions"><button type="button" className="button secondary" onClick={()=>setReviewContext(null)}>Cancel</button><button className="button primary" disabled={busy}>{busy ? 'Saving…' : 'Save review'}</button></div></form></section></div>}</>}
     </section></main></div>
 }
 
