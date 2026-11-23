@@ -60,7 +60,11 @@ def initialize_azure_openai_client() -> Any:
     )
 
 
-def get_llama_index_llm(json_output: bool = True) -> Any:
+def get_llama_index_llm(
+    json_output: bool = True,
+    *,
+    cache: bool = True,
+) -> Any:
     """Return the LlamaIndex LLM adapter for the configured provider."""
     timeout_seconds = math.floor(
         request_timeout(
@@ -76,11 +80,20 @@ def get_llama_index_llm(json_output: bool = True) -> Any:
         timeout_seconds,
         remaining_seconds(),
     )
-    return _get_llama_index_llm(json_output, timeout_seconds)
+    if cache:
+        return _get_llama_index_llm(json_output, timeout_seconds)
+    return _build_llama_index_llm(json_output, timeout_seconds)
 
 
 @lru_cache(maxsize=64)
 def _get_llama_index_llm(
+    json_output: bool,
+    timeout_seconds: float,
+) -> Any:
+    return _build_llama_index_llm(json_output, timeout_seconds)
+
+
+def _build_llama_index_llm(
     json_output: bool,
     timeout_seconds: float,
 ) -> Any:

@@ -174,6 +174,7 @@ class GeneratedAnswer(BaseModel):
     """Validated grounded answer returned to the query orchestrator."""
 
     answer: str
+    validation_answer: str | None = Field(default=None, exclude=True)
     evidence_sufficient: bool
     citations: list[str]
     quality: AnswerQuality | None = None

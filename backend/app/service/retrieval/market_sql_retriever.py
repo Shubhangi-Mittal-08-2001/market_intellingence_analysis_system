@@ -109,6 +109,7 @@ class _ReadOnlyMarketSQLDatabase(SQLDatabase):
     """Validate generated SQL and execute it in a read-only transaction."""
 
     def run_sql(self, command: str) -> tuple[str, dict[str, Any]]:
+        """Validate and execute one market query in a read-only transaction."""
         safe_command, table_names = _validate_market_query(command)
         logger.debug(
             "Executing validated market SQL tables=%s.",
@@ -143,6 +144,7 @@ class _ReadOnlyMarketSQLDatabase(SQLDatabase):
 
 @lru_cache(maxsize=1)
 def _create_market_query_engine() -> NLSQLTableQueryEngine:
+    """Create a schema-limited NL-to-SQL engine for market-intelligence data."""
     engine = get_document_engine()
     if engine.dialect.name != "postgresql":
         raise RuntimeError("Market NL-to-SQL requires a PostgreSQL database.")
@@ -531,6 +533,7 @@ def retrieve_market_data(
 
 
 def _requested_market_metrics(query: str) -> list[str]:
+    """Identify requested market-data dimensions that evidence should cover."""
     normalized = query.casefold()
     metrics = []
     if re.search(r"\bmarket\s+share\b", normalized):
@@ -799,6 +802,7 @@ def _rank_numeric_rows(
 
 
 def _metric_rank_direction(query: str, metric: str) -> str:
+    """Return the explicitly requested ordering for a market metric."""
     metric_pattern = {
         "market_share": r"\bmarket\s+share\b",
         "monthly_price": r"\b(?:monthly\s+)?price\b",
@@ -925,6 +929,7 @@ def _market_schema_columns() -> frozenset[str]:
 
 @lru_cache(maxsize=1)
 def _market_schema_primary_keys() -> dict[str, tuple[str, ...]]:
+    """Return primary-key metadata for the allowlisted market tables."""
     inspector = inspect(get_document_engine())
     return {
         table: tuple(
@@ -936,6 +941,7 @@ def _market_schema_primary_keys() -> dict[str, tuple[str, ...]]:
 
 @lru_cache(maxsize=1)
 def _market_columns_by_table() -> dict[str, frozenset[str]]:
+    """Return available columns for each allowlisted market table."""
     inspector = inspect(get_document_engine())
     return {
         table: frozenset(

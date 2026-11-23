@@ -4,7 +4,7 @@ from datetime import datetime
 import mimetypes
 import re
 
-from app.schema.retrieval import RetrievalPlan, StructuredQuerySpec
+from app.schema.retrieval import RetrievalMethod, RetrievalPlan, StructuredQuerySpec
 from app.service.retrieval.errors import InvalidQueryError
 from app.service.retrieval.query_processor import (
     classify_query,
@@ -24,37 +24,69 @@ _METHOD_DESCRIPTIONS = {
 }
 
 
-def build_retrieval_plan(query: str) -> RetrievalPlan:
+def build_retrieval_plan(
+    query: str,
+    *,
+    selected_methods: list[RetrievalMethod] | None = None,
+) -> RetrievalPlan:
     """Normalize a user query and construct its validated retrieval plan."""
     normalized_query = normalize_query(query)
-    classification = classify_query(normalized_query)
-    structured_query = (
-        _build_structured_query(normalized_query)
-        if "sql" in classification.retrieval_methods
-        else None
-    )
-    methods = sorted(
-        classification.retrieval_methods,
-        key=("semantic", "bm25", "sql").index,
-    )
+    if selected_methods is not None:
+        methods = sorted(
+            set(selected_methods),
+            key=("semantic", "bm25", "sql").index,
+        )
+        if not methods:
+            raise ValueError("A retrieval plan requires at least one method.")
+        structured_query = (
+            _build_structured_query(normalized_query)
+            if "sql" in methods
+            else None
+        )
+        query_type = (
+            "hybrid"
+            if len(methods) > 1
+            else "semantic"
+            if methods == ["semantic"]
+            else "keyword"
+            if methods == ["bm25"]
+            else "structured"
+        )
+        reason = "Retrieval methods selected by the ReAct supervisor."
+        exact_match = False
+    else:
+        classification = classify_query(normalized_query)
+        methods = sorted(
+            classification.retrieval_methods,
+            key=("semantic", "bm25", "sql").index,
+        )
+        query_type = classification.query_type
+        structured_query = (
+            _build_structured_query(normalized_query)
+            if "sql" in methods
+            else None
+        )
+        reason = classification.reason
+        exact_match = classification.exact_match
     return RetrievalPlan(
         query=query,
         normalized_query=normalized_query,
-        query_type=classification.query_type,
+        query_type=query_type,
         retrieval_methods=methods,
         sql_required="sql" in methods,
         semantic_search_required="semantic" in methods,
         keyword_search_required="bm25" in methods,
-        reason=classification.reason,
+        reason=reason,
         execution_plan=[
             _METHOD_DESCRIPTIONS[method] for method in methods
         ],
         structured_query=structured_query,
-        exact_match=classification.exact_match,
+        exact_match=exact_match,
     )
 
 
 def _build_structured_query(query: str) -> StructuredQuerySpec:
+    """Extract safe document filters and select the allowlisted SQL target."""
     operation = "count" if re.search(
         r"\b(?:how many|count|number of)\b", query
     ) else "list"

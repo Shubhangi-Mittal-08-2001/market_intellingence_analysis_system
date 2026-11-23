@@ -3,6 +3,7 @@
 import hashlib
 import json
 import logging
+import math
 from datetime import datetime
 from functools import lru_cache
 from typing import Any
@@ -33,6 +34,29 @@ from app.service.query_management.session_repository import (
 from app.service.query_budget import set_local_statement_timeout
 
 logger = logging.getLogger(__name__)
+
+
+def _json_safe(value: Any) -> Any:
+    """Normalize values that PostgreSQL JSONB does not accept as JSON."""
+    if isinstance(value, str):
+        return value.replace("\x00", "\uFFFD")
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, dict):
+        return {
+            key.replace("\x00", "\uFFFD")
+            if isinstance(key, str)
+            else str(key): _json_safe(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple, set)):
+        return [_json_safe(item) for item in value]
+    return value
+
+
+def _json_dumps(value: Any) -> str:
+    """Serialize strict JSON after normalizing PostgreSQL-incompatible values."""
+    return json.dumps(_json_safe(value), default=str, allow_nan=False)
 
 
 def initialize_query_history_storage() -> None:
@@ -127,7 +151,7 @@ def complete_query_log(
     human_handoff: dict[str, Any],
     conversation_context_used: dict[str, Any] | None = None,
 ) -> None:
-    """Atomically persist the answer and its query-scoped execution context."""
+    """Persist the answer first, then save query-scoped execution details."""
     engine, quoted_table = _query_table()
     _ensure_query_log_table(engine, quoted_table)
     quoted_execution_table = engine.dialect.identifier_preparer.quote(
@@ -163,11 +187,11 @@ def complete_query_log(
         "user_id": user_id,
         "normalized_query": plan.normalized_query,
         "query_type": plan.query_type,
-        "retrieval_methods": json.dumps(plan.retrieval_methods),
-        "retrieval_plan": json.dumps(plan.model_dump(mode="json")),
+        "retrieval_methods": _json_dumps(plan.retrieval_methods),
+        "retrieval_plan": _json_dumps(plan.model_dump(mode="json")),
         "llm_provider": primary_llm_provider,
         "llm_model": llm_deployment,
-        "human_handoff": json.dumps(human_handoff, default=str),
+        "human_handoff": _json_dumps(human_handoff),
         "answer": response.answer,
         "response_kind": (
             response.answer_status
@@ -181,7 +205,7 @@ def complete_query_log(
             else "answer"
         ),
         "evidence_sufficient": response.evidence_status == "sufficient",
-        "sources": json.dumps(
+        "sources": _json_dumps(
             [citation.model_dump(mode="json") for citation in response.citations]
         ),
     }
@@ -190,19 +214,15 @@ def complete_query_log(
         orchestration.specialist_evidence,
     )
     execution_data = {
-        "retrieval_plan": json.dumps(plan.model_dump(mode="json")),
-        "retrieval_summary": json.dumps(
+        "retrieval_plan": _json_dumps(plan.model_dump(mode="json")),
+        "retrieval_summary": _json_dumps(
             response.retrieval_summary.model_dump(mode="json")
         ),
-        "retrieved_evidence": json.dumps(retrieved_evidence, default=str),
-        "orchestration": json.dumps(
+        "retrieved_evidence": _json_dumps(retrieved_evidence),
+        "orchestration": _json_dumps(
             {
-                "routing_pattern": orchestration.routing_pattern,
                 "delegation_reason": orchestration.delegation_reason,
                 "specialist_tasks": orchestration.specialist_tasks,
-                "controlled_capabilities": (
-                    orchestration.controlled_capabilities
-                ),
                 "agent_findings": orchestration.agent_findings,
                 "human_handoff": human_handoff,
                 **(
@@ -227,10 +247,9 @@ def complete_query_log(
                     else None
                 ),
             },
-            default=str,
         ),
         "answer_quality": (
-            json.dumps(orchestration.generated_answer.quality.model_dump(mode="json"))
+            _json_dumps(orchestration.generated_answer.quality.model_dump(mode="json"))
             if orchestration.generated_answer.quality is not None
             else None
         ),
@@ -239,7 +258,7 @@ def complete_query_log(
         ),
         "llm_provider": primary_llm_provider,
         "llm_model": llm_deployment,
-        "human_handoff": json.dumps(human_handoff, default=str),
+            "human_handoff": _json_dumps(human_handoff),
     }
     execution_statement = text(
         f"""
@@ -291,6 +310,21 @@ def complete_query_log(
                     query_table_name,
                 )
                 raise QueryLogPersistenceError()
+    except QueryLogPersistenceError:
+        raise
+    except SQLAlchemyError as error:
+        logger.error(
+            "Could not persist completed query answer query_id=%s "
+            "table=%s error_type=%s.",
+            query_id,
+            query_table_name,
+            type(error).__name__,
+        )
+        raise QueryLogPersistenceError() from error
+
+    try:
+        with engine.begin() as connection:
+            set_local_statement_timeout(connection)
             detail_result = connection.execute(
                 execution_statement,
                 execution_parameters,
@@ -298,23 +332,34 @@ def complete_query_log(
             if detail_result.rowcount != 1:
                 logger.error(
                     "Query execution detail write affected row_count=%s "
-                    "query_id=%s table=%s.",
+                    "query_id=%s table=%s; completed answer remains persisted.",
                     detail_result.rowcount,
                     query_id,
                     query_execution_table_name,
                 )
-                raise QueryLogPersistenceError()
-    except QueryLogPersistenceError:
-        raise
+                return
     except SQLAlchemyError as error:
+        original = error.orig
+        diagnostic = getattr(original, "diag", None)
+        sqlstate = (
+            getattr(original, "sqlstate", None)
+            or getattr(original, "pgcode", None)
+        )
+        database_message = (
+            getattr(diagnostic, "message_primary", None)
+            or str(original)
+        )[:500]
         logger.error(
             "Could not persist query execution context query_id=%s "
-            "table=%s error_type=%s.",
+            "table=%s error_type=%s sqlstate=%s database_message=%s; "
+            "completed answer remains persisted.",
             query_id,
             query_execution_table_name,
             type(error).__name__,
+            sqlstate or "unknown",
+            database_message,
         )
-        raise QueryLogPersistenceError() from error
+        return
     logger.info(
         "Persisted query execution context query_id=%s session_id=%s "
         "table=%s retrieved_evidence_count=%d specialist_evidence_count=%d "

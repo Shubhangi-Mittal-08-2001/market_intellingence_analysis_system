@@ -13,34 +13,20 @@ from app.schema.retrieval import (
     RetrievedEvidence,
 )
 
-AgentName = Literal["competitor_intelligence", "market_trends"]
+AgentName = Literal[
+    "competitor_intelligence",
+    "market_trends",
+    "pricing_analysis",
+]
 ExecutionStatus = Literal["completed", "partial"]
-RoutingPattern = Literal["hierarchical", "sequential", "parallel", "controlled"]
 
 
 class SpecialistTask(BaseModel):
     """A bounded assignment from the central orchestrator."""
-    # model_config = ConfigDict(extra="forbid") 
-    # means that any extra fields not defined in the model will raise a validation error.
-    #  This ensures that only the specified fields are allowed in the SpecialistTask model,
-    #  providing strict validation and preventing unexpected data from being included.
     model_config = ConfigDict(extra="forbid")
 
     agent: AgentName
     objective: str = Field(min_length=1)
-
-
-class SpecialistQuality(BaseModel):
-    """Agent self-assessment that is independently checked by the graph."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    relevance: bool
-    completeness: bool
-    evidence_sufficiency: bool
-    source_traceability: bool
-    output_quality: bool
-    evidence_gaps: list[str] = Field(default_factory=list)
 
 
 class SpecialistDraft(BaseModel):
@@ -50,11 +36,29 @@ class SpecialistDraft(BaseModel):
 
     finding: str = Field(min_length=1)
     evidence_ids: list[str] = Field(default_factory=list)
-    quality: SpecialistQuality
-    external_research_needed: bool = False
-    external_research_query: str | None = None
-    external_entities: list[str] = Field(default_factory=list)
-    industry_research_query: str | None = None
+
+
+class SpecialistPlan(BaseModel):
+    """Context sufficiency and retrieval choices for one specialist attempt."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    context_sufficient: bool
+    missing_evidence: list[str] = Field(default_factory=list)
+    retrieval_methods: list[RetrievalMethod] = Field(default_factory=list)
+    external_search_needed: bool = False
+    external_search_query: str | None = None
+
+
+class SpecialistCheck(BaseModel):
+    """Prompt judged checks for a specialist draft."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    answer_complete: bool
+    answer_relevant: bool
+    answer_faithful: bool
+    refinement_reasons: list[str] = Field(default_factory=list)
 
 
 class SpecialistState(TypedDict, total=False):
@@ -69,28 +73,27 @@ class SpecialistState(TypedDict, total=False):
     initial_retrieval_methods: list[RetrievalMethod]
     prior_findings: list[dict[str, Any]]
     target_query: str
+    planned_retrieval_methods: list[RetrievalMethod]
+    planning_gaps: list[str]
+    planned_external_search: bool
+    external_search_query: str | None
     working_evidence: list[RetrievedEvidence]
     attempt_draft: dict[str, Any] | None
     best_draft: dict[str, Any] | None
-    best_quality_score: int
+    best_attempt_score: int
     best_evidence_references: list[str]
     best_cited_evidence_keys: list[str]
-    quality_result: dict[str, Any]
+    check_result: dict[str, Any]
     retrieval_retry_reason: str | None
     retrieval_attempted: bool
-    external_research_attempted: bool
-    external_research_needed: bool
-    external_research_query: str | None
-    external_entities: list[str]
-    industry_research_query: str | None
     external_research_status: str
     refinement_count: int
     status: str
     action_error: str | None
-    selected_tools: Annotated[list[str], operator.add]
+    planned_tools: Annotated[list[str], operator.add]
     actions: Annotated[list[str], operator.add]
     status_history: Annotated[list[str], operator.add]
-    quality_results: Annotated[list[dict[str, Any]], operator.add]
+    check_history: Annotated[list[dict[str, Any]], operator.add]
     final_finding: dict[str, Any]
 
 
@@ -104,9 +107,10 @@ class OrchestratorState(TypedDict, total=False):
     plan: RetrievalPlan
     evidence: list[RetrievedEvidence]
     specialist_tasks: list[dict[str, Any]]
-    controlled_capabilities: list[str]
     external_research_requested: bool
-    routing_pattern: RoutingPattern
+    external_research_query: str | None
+    external_research_status: str
+    supervisor_selected_tools: list[str]
     delegation_reason: str
     agent_findings: Annotated[list[dict[str, Any]], operator.add]
     specialist_evidence: Annotated[list[dict[str, Any]], operator.add]
@@ -120,9 +124,8 @@ class OrchestrationResult:
     plan: RetrievalPlan
     evidence: list[RetrievedEvidence]
     generated_answer: GeneratedAnswer
-    routing_pattern: str
     delegation_reason: str
-    controlled_capabilities: list[str]
     specialist_tasks: list[dict[str, Any]]
+    supervisor_selected_tools: list[str]
     agent_findings: list[dict[str, Any]]
     specialist_evidence: list[dict[str, Any]]

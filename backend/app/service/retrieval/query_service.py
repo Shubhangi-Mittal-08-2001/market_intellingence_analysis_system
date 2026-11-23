@@ -29,19 +29,11 @@ from app.service.query_management.repository import (
 )
 from app.service.document_management.repository import (
     get_selectable_user_documents,
-    has_searchable_user_documents,
 )
 from app.service.retrieval.errors import InvalidDocumentSelectionError
-from app.service.retrieval.query_processor import (
-    is_database_source_request,
-    is_document_source_request,
-)
 from app.service.query_budget import QUERY_DEADLINE_SECONDS, query_budget
 from app.service.retrieval.query_engines import evidence_trace_details
-from app.service.retrieval.conversation_memory import (
-    load_session_context,
-    route_conversation_query,
-)
+from app.service.retrieval.conversation_memory import classify_query_scope
 from app.service.orchestration.query_orchestrator import run_orchestration
 from app.service.evaluation.answer_evaluation_service import evaluate_final_answer
 from app.human_handoff.handoff_service import (
@@ -79,12 +71,14 @@ def _execute_query(
     user_id: str,
     user_email: str | None = None,
 ) -> RAGQueryResponse:
+    """Orchestrate retrieval and persist the response."""
     started_at = perf_counter()
     query_id = uuid4()
     session_id = request.session_id
+    scope = classify_query_scope(request.query)
     selected_document_ids = [str(value) for value in request.document_ids]
     selected_document_names: dict[str, str] = {}
-    if selected_document_ids:
+    if selected_document_ids and scope.disposition == "in_scope":
         selected_document_names = get_selectable_user_documents(
             user_id,
             selected_document_ids,
@@ -96,7 +90,10 @@ def _execute_query(
         "documents": [
             {
                 "document_id": document_id,
-                "filename": selected_document_names[document_id],
+                "filename": selected_document_names.get(
+                    document_id,
+                    "Not checked for out-of-scope query",
+                ),
             }
             for document_id in selected_document_ids
         ],
@@ -134,26 +131,17 @@ def _execute_query(
         if span is not None:
             span.update(output={"status": "started"})
     try:
-        context_bundle = load_session_context(session_id, user_id)
-        intent = route_conversation_query(request.query, context_bundle)
-        if intent.disposition in {"clarify", "out_of_scope"}:
-            # The intent router uses "clarify" internally, while the public
-            # response contract and persisted conversation history use
-            # "clarification". Keep that vocabulary boundary explicit.
-            response_kind = (
-                "clarification"
-                if intent.disposition == "clarify"
-                else "out_of_scope"
-            )
-            assistant_message = intent.response or (
-                "What market, company, product, or document are you asking about?"
+        if scope.disposition == "out_of_scope":
+            response_text = scope.response or (
+                "I can help with market-entry and product-launch research, "
+                "including markets, customers, competitors, and related trends."
             )
             response = RAGQueryResponse(
                 query_id=query_id,
                 session_id=session_id,
                 query=request.query,
-                answer=assistant_message,
-                answer_status=response_kind,
+                answer=response_text,
+                answer_status="out_of_scope",
                 evidence_status="insufficient",
                 citations=[],
                 retrieval_summary=RetrievalSummary(
@@ -163,99 +151,36 @@ def _execute_query(
                     cited_evidence_count=0,
                 ),
             )
-            complete_nonretrieval_query_log(
-                query_id=query_id,
-                session_id=session_id,
-                user_id=user_id,
-                query=request.query,
-                answer=assistant_message,
-                response_kind=response_kind,
-            )
+            with observation(
+                "query.scope.out_of_scope.complete",
+                as_type="chain",
+                input={"query_id": str(query_id)},
+            ) as scope_span:
+                complete_nonretrieval_query_log(
+                    query_id=query_id,
+                    session_id=session_id,
+                    user_id=user_id,
+                    query=request.query,
+                    answer=response_text,
+                    response_kind="out_of_scope",
+                )
+                if scope_span is not None:
+                    scope_span.update(
+                        output={"status": "completed", "scope": scope.disposition}
+                    )
             update_current_observation(
-                output={
-                    "answer_status": response_kind,
-                    "answer": assistant_message,
-                    "follow_up_context_used": intent.is_follow_up,
-                }
+                output={"scope": scope.disposition, "answer": response_text}
             )
             logger.info(
-                "Query answered before retrieval query_id=%s session_id=%s "
-                "answer_status=%s follow_up=%s.",
+                "Out-of-scope query returned before retrieval query_id=%s.",
                 query_id,
-                session_id,
-                response_kind,
-                intent.is_follow_up,
             )
             return response
 
-        effective_query = intent.resolved_query or request.query
-        conversation_context_used = (
-            {
-                "is_follow_up": True,
-                "resolved_query": effective_query,
-                "context_query_ids": [
-                    turn.get("query_id")
-                    for turn in context_bundle.get("recent_turns", [])[-3:]
-                    if turn.get("query_id")
-                ],
-            }
-            if intent.is_follow_up
-            else None
-        )
-        if (
-            is_document_source_request(request.query)
-            and not is_database_source_request(request.query)
-            and not has_searchable_user_documents(
-                user_id,
-                document_ids=selected_document_ids or None,
-            )
-        ):
-            no_documents_message = (
-                "I couldn't find any uploaded documents that have been "
-                "processed and indexed for this account. Upload and process "
-                "the relevant research documents, then ask again."
-            )
-            no_documents_response = RAGQueryResponse(
-                query_id=query_id,
-                session_id=session_id,
-                query=request.query,
-                answer=no_documents_message,
-                answer_status="no_evidence",
-                evidence_status="insufficient",
-                citations=[],
-                retrieval_summary=RetrievalSummary(
-                    query_type=None,
-                    retrieval_methods=[],
-                    retrieved_evidence_count=0,
-                    cited_evidence_count=0,
-                ),
-            )
-            complete_nonretrieval_query_log(
-                query_id=query_id,
-                session_id=session_id,
-                user_id=user_id,
-                query=request.query,
-                answer=no_documents_message,
-                response_kind="no_evidence",
-            )
-            update_current_observation(
-                output={
-                    "answer_status": "no_evidence",
-                    "answer": no_documents_message,
-                    "follow_up_context_used": intent.is_follow_up,
-                    "retrieval_skipped_reason": "no_searchable_user_documents",
-                }
-            )
-            logger.info(
-                "Document-only request answered before orchestration because "
-                "the user has no searchable documents query_id=%s "
-                "session_id=%s follow_up=%s.",
-                query_id,
-                session_id,
-                intent.is_follow_up,
-            )
-            return no_documents_response
-
+        logger.info("In-scope query entering ReAct orchestration query_id=%s.", query_id)
+        effective_query = request.query
+        conversation_context_used = None
+        follow_up_context_used = False
         with observation(
             "query.retrieval",
             as_type="chain",
@@ -285,12 +210,11 @@ def _execute_query(
                         "retrieval_methods": plan.retrieval_methods,
                         "evidence_count": len(evidence),
                         "evidence": evidence_trace_details(evidence),
-                        "routing_pattern": orchestration.routing_pattern,
+                        "supervisor_selected_tools": (
+                            orchestration.supervisor_selected_tools
+                        ),
                         "delegation_reason": orchestration.delegation_reason,
                         "specialist_tasks": orchestration.specialist_tasks,
-                        "controlled_capabilities": (
-                            orchestration.controlled_capabilities
-                        ),
                         "agent_findings": orchestration.agent_findings,
                         "specialist_evidence_count": len(
                             orchestration.specialist_evidence
@@ -371,7 +295,7 @@ def _execute_query(
                 output={
                     "answer_status": "no_evidence",
                     "answer": no_evidence_message,
-                    "follow_up_context_used": intent.is_follow_up,
+                    "follow_up_context_used": follow_up_context_used,
                 }
             )
             logger.info(
@@ -384,11 +308,30 @@ def _execute_query(
             return no_evidence_response
 
         # Judge only after existing answer repair and citation validation finish.
-        evaluation = evaluate_final_answer(
-            effective_query,
-            generated.answer,
-            evidence,
-        )
+        with observation(
+            "query.answer.evaluate",
+            as_type="chain",
+            input={
+                "query_id": str(query_id),
+                "evidence_count": len(evidence),
+                "answer_length": len(generated.answer),
+            },
+        ) as evaluation_span:
+            evaluation = evaluate_final_answer(
+                effective_query,
+                generated.validation_answer or generated.answer,
+                evidence,
+            )
+            if evaluation_span is not None:
+                evaluation_span.update(
+                    output={
+                        "faithfulness": evaluation.faithfulness,
+                        "relevance": evaluation.relevance,
+                        "confidence": evaluation.confidence,
+                        "context_precision": evaluation.context_precision,
+                        "evaluation_status": evaluation.faithfulness_status,
+                    }
+                )
         handoff = evaluate_score(
             faithfulness=evaluation.faithfulness,
             relevance=evaluation.relevance,
@@ -397,8 +340,6 @@ def _execute_query(
             faithfulness_status=evaluation.faithfulness_status,
             relevance_status=evaluation.relevance_status,
             confidence_status=evaluation.confidence_status,
-            context_precision_status=evaluation.context_precision_status,
-            context_precision=evaluation.context_precision,
         )
         evaluation = evaluation.model_copy(
             update={
@@ -467,7 +408,6 @@ def _execute_query(
                     "evaluation_rationales": {
                         "faithfulness": evaluation.faithfulness_rationale,
                         "relevance": evaluation.relevance_rationale,
-                        "context_precision": evaluation.context_precision_rationale,
                         "confidence": evaluation.confidence_rationale,
                     },
                     "retrieved_chunks": "\n\n".join(
@@ -642,6 +582,7 @@ def _execute_query(
 
 
 def _source_citation(index: int, evidence: RetrievedEvidence) -> SourceCitation:
+    """Build the public citation record for one retrieved evidence item."""
     metadata = {
         key: value
         for key, value in evidence.metadata.items()
@@ -687,6 +628,7 @@ def _source_citation(index: int, evidence: RetrievedEvidence) -> SourceCitation:
 
 
 def _page_number(metadata: dict[str, Any]) -> int | None:
+    """Extract a one-based page number from evidence metadata when available."""
     page_number = metadata.get("page_number")
     if isinstance(page_number, int):
         return page_number

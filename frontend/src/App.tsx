@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useAuth0 } from '@auth0/auth0-react'
 import './App.css'
 
@@ -10,7 +10,7 @@ type PendingReviewRow = { query_id: string; session_id: string; user_id: string;
 type ReviewEvidence = { evidence_id?: string; source_name?: string; text?: string; retrieval_phases?: string[] }
 type ReviewContext = { query_id: string; query: string; generated_answer: string; retrieved_evidence: ReviewEvidence[]; evaluation: { faithfulness?: number | null; relevance?: number | null; confidence?: number | null; handoff_reason?: string | null; rationale?: string | null; faithfulness_rationale?: string | null; relevance_rationale?: string | null } }
 type Citation = { citation_id: string; evidence_id?: string; source_name: string; publisher?: string | null; original_url?: string | null; publication_date?: string | null; page_number?: number | null; excerpt: string; evidence_origin?: string; evidence_type?: string; source_references?: string[] }
-type Answer = { query_id: string; session_id: string; query: string; answer?: string | null; answer_status?: string; response_kind?: string; human_handoff?: { notification_status?: string } | null; handoff_reason?: string; citations?: Citation[]; retrieval_summary?: { cited_evidence_count: number; retrieved_evidence_count: number }; evaluation?: { confidence?: number | null; faithfulness?: number | null; relevance?: number | null } }
+type Answer = { query_id: string; session_id: string; query: string; answer?: string | null; answer_status?: string; failure_message?: string; response_kind?: string; human_handoff?: { notification_status?: string } | null; handoff_reason?: string; citations?: Citation[]; retrieval_summary?: { cited_evidence_count: number; retrieved_evidence_count: number }; evaluation?: { confidence?: number | null; faithfulness?: number | null; relevance?: number | null } }
 type Page = 'overview' | 'knowledge' | 'conversations' | 'profile' | 'reviews'
 type UploadStatus = { filename: string; phase: 'preparing' | 'uploading' | 'processing'; progress: number }
 
@@ -49,25 +49,61 @@ function AnswerState({ message }: { message: Answer }) {
   if (message.answer_status === 'processing') return <div className="searching-state" role="status"><span className="loading-spinner"/>Preparing your answer…</div>
   if (message.answer_status === 'pending_human_review') return <div className="handoff-note"><b>Your question has been escalated for human review.</b><p>A human evaluator has been notified and will take it from here. Your question is now with our review team.</p></div>
   if (message.answer_status === 'handoff_notification_failed') return <div className="handoff-note"><b>We couldn’t complete the automated review.</b><p>We couldn’t confirm that a human evaluator was notified. Please try again later or contact support for help.</p></div>
-  return <div className="answer-failure"><b>We couldn’t complete this answer.</b><p>Please try again in a moment. Your question is still in the conversation.</p></div>
+  return <div className="answer-failure"><b>We couldn’t complete this answer.</b><p>{message.failure_message || 'Please try again in a moment.'} Your question is still in the conversation.</p></div>
 }
 
 function FormattedAnswer({ text }: { text: string }) {
-  const plainText = text.split(/\r?\n/).map(line => {
-    const trimmed = line.trim()
-    if (/^\|?\s*:?-{3,}/.test(trimmed)) return ''
-    return trimmed
-      .replace(/^#{1,6}\s*/, '')
-      .replace(/^[-*+]\s+/, '• ')
-      .replace(/^\d+[.)]\s+/, '• ')
-      .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '$1 ($2)')
-      .replace(/\*\*(.+?)\*\*|__(.+?)__/g, '$1$2')
-      .replace(/\*(.+?)\*|_(.+?)_/g, '$1$2')
-      .replace(/`([^`]+)`/g, '$1')
-      .replace(/<[^>]*>/g, '')
-      .replace(/^\|/, '').replace(/\|$/, '').replace(/\s*\|\s*/g, ' · ')
-  }).filter((line, index, lines) => line || (index > 0 && lines[index - 1]))
-  return <div className="answer-text">{plainText.map((line, index) => line ? <p key={index}>{line}</p> : <br key={index}/>)}</div>
+  const inline = (value: string, keyPrefix: string): ReactNode[] => {
+    const token = /(\*\*.+?\*\*|__.+?__|\*[^*]+\*|_[^_]+_|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)]+\))/g
+    return value.split(token).filter(Boolean).map((part, index) => {
+      const key = `${keyPrefix}-${index}`
+      if ((part.startsWith('**') && part.endsWith('**')) || (part.startsWith('__') && part.endsWith('__'))) return <strong key={key}>{part.slice(2, -2)}</strong>
+      if ((part.startsWith('*') && part.endsWith('*')) || (part.startsWith('_') && part.endsWith('_'))) return <em key={key}>{part.slice(1, -1)}</em>
+      if (part.startsWith('`') && part.endsWith('`')) return <code key={key}>{part.slice(1, -1)}</code>
+      const link = /^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/.exec(part)
+      if (link) return <a key={key} href={link[2]} target="_blank" rel="noreferrer">{link[1]}</a>
+      return part
+    })
+  }
+  const blocks: ReactNode[] = []
+  const lines = text.split(/\r?\n/)
+  let index = 0
+  while (index < lines.length) {
+    const line = lines[index].trim()
+    if (!line) { index += 1; continue }
+    const heading = /^(#{1,4})\s+(.+)$/.exec(line)
+    if (heading) {
+      const Heading = heading[1].length <= 2 ? 'h3' : 'h4'
+      blocks.push(<Heading key={`h-${index}`}>{inline(heading[2], `h-${index}`)}</Heading>)
+      index += 1
+      continue
+    }
+    if (line.startsWith('|') && index + 1 < lines.length && /^\|?\s*:?-{3,}/.test(lines[index + 1].trim())) {
+      const rows: string[][] = []
+      while (index < lines.length && lines[index].trim().startsWith('|')) {
+        const row = lines[index].trim()
+        if (!/^\|?\s*:?-{3,}/.test(row)) rows.push(row.replace(/^\||\|$/g, '').split('|').map(cell => cell.trim()))
+        index += 1
+      }
+      const [headers = [], ...bodyRows] = rows
+      blocks.push(<div className="answer-table-wrap" key={`table-${index}`}><table className="answer-table"><thead><tr>{headers.map((cell, cellIndex) => <th key={cellIndex}>{inline(cell, `th-${index}-${cellIndex}`)}</th>)}</tr></thead><tbody>{bodyRows.map((row, rowIndex) => <tr key={rowIndex}>{headers.map((_, cellIndex) => <td key={cellIndex}>{inline(row[cellIndex] || '', `td-${index}-${rowIndex}-${cellIndex}`)}</td>)}</tr>)}</tbody></table></div>)
+      continue
+    }
+    if (/^(?:[-*+]\s+|\d+[.)]\s+)/.test(line)) {
+      const ordered = /^\d+[.)]\s+/.test(line)
+      const items: string[] = []
+      while (index < lines.length && /^(?:\s*[-*+]\s+|\s*\d+[.)]\s+)/.test(lines[index])) {
+        items.push(lines[index].trim().replace(/^(?:[-*+]\s+|\d+[.)]\s+)/, ''))
+        index += 1
+      }
+      const List = ordered ? 'ol' : 'ul'
+      blocks.push(<List key={`list-${index}`}>{items.map((item, itemIndex) => <li key={itemIndex}>{inline(item, `li-${index}-${itemIndex}`)}</li>)}</List>)
+      continue
+    }
+    blocks.push(<p key={`p-${index}`}>{inline(line, `p-${index}`)}</p>)
+    index += 1
+  }
+  return <div className="answer-text">{blocks}</div>
 }
 
 function SourceList({ citations }: { citations: Citation[] }) {
@@ -220,6 +256,15 @@ function App() {
       let detail = ''
       try { const data = await response.json(); detail = typeof data.detail === 'string' ? data.detail : '' } catch { /* use a friendly fallback */ }
       const messages: Record<number, string> = { 401: 'Your session has expired. Please sign in again.', 403: 'You don’t have access to this area.', 404: 'We couldn’t find that item.', 413: 'That file is too large to upload.', 422: 'Please check the information and try again.', 502: 'The service is temporarily unavailable. Please try again shortly.' }
+      Object.assign(messages, {
+        400: 'The request could not be processed. Check it and try again.',
+        408: 'The request took too long. Please try again.',
+        409: 'This request conflicts with the current state. Refresh and try again.',
+        429: 'Too many requests were sent. Wait a moment and try again.',
+        500: 'The service hit an unexpected error. Please try again shortly.',
+        503: 'The service is temporarily unavailable. Please try again shortly.',
+        504: 'The service took too long to respond. Please try again shortly.',
+      })
       const safeDetailStatus = [400, 404, 409, 413, 422].includes(response.status)
       throw new Error(safeDetailStatus && detail ? detail : messages[response.status] || 'We couldn’t complete that request. Please try again.')
     }
@@ -325,12 +370,27 @@ function App() {
     setPendingPrompt(submittedQuery)
     setPage('conversations')
     setBusy(true); setError('')
+    let requestSessionId = activeSession || 'unavailable'
     try {
       let sessionId = activeSession
-      if (!sessionId) { const session = await api<SessionRow>('/sessions', { method: 'POST', body: '{}' }); sessionId = session.session_id; setSessions(current => [session, ...current]); setSessionsOffset(offset => offset + 1); setActiveSession(sessionId) }
+      if (!sessionId) { const session = await api<SessionRow>('/sessions', { method: 'POST', body: '{}' }); sessionId = session.session_id; requestSessionId = sessionId; setSessions(current => [session, ...current]); setSessionsOffset(offset => offset + 1); setActiveSession(sessionId) }
       const result = await api<Answer>('/query', { method: 'POST', body: JSON.stringify({ query: submittedQuery, session_id: sessionId, document_ids: selectedDocumentIds }) })
+      if (!result || typeof result !== 'object' || typeof result.answer !== 'string' || !result.answer.trim()) {
+        throw new Error('The service did not return an answer. Please try again.')
+      }
       setMessages(current => [...current, result]); setPendingPrompt(null); await refresh()
-    } catch (e) { setPendingPrompt(null); setPrompt(current => current || submittedQuery); setError(humanError(e)) } finally { setBusy(false) }
+    } catch (e) {
+      const message = humanError(e)
+      setMessages(current => [...current, {
+        query_id: `failed-${Date.now()}`,
+        session_id: requestSessionId,
+        query: submittedQuery,
+        answer_status: 'failed',
+        failure_message: message,
+      }])
+      setPendingPrompt(null)
+      setError(message)
+    } finally { setBusy(false) }
   }
   const loadConversation = async (sessionId: string) => {
     setActiveSession(sessionId); setPage('conversations'); setError('')

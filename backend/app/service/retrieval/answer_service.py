@@ -246,10 +246,10 @@ _DOCUMENT_SUMMARY_PROMPT = PromptTemplate(
     "to the sentence using its supplied [S#] ID. If excerpts do not cover the "
     "whole document or leave an important gap, say the summary is based on "
     "the retrieved sections and describe the gap; do not imply full-document "
-    "coverage. Format the answer in plain text only, without Markdown or "
-    "HTML syntax. Start with the label 'Summary'. When useful, add 'Key "
-    "findings' or 'Limitations' section labels; omit empty sections. Put "
-    "distinct findings in separate short paragraphs without list markers. Return "
+    "coverage. Format the answer as professional Markdown. Start with a "
+    "'Summary' heading. When useful, add 'Key findings' sections; omit "
+    "empty sections and generic disclaimers. Put "
+    "distinct findings in concise paragraphs or bullets, whichever reads best. Return "
     "only valid JSON with keys answer (string), quality (object with boolean "
     "fields relevance, completeness, evidence_sufficiency, source_traceability, "
     "output_quality, and evidence_gaps (array of strings)), and citations "
@@ -282,14 +282,15 @@ _ANSWER_PROMPT = PromptTemplate(
     "explicitly supports a causal relationship; keep descriptive developments "
     "and competitive signals separate. For general trend or development "
     "questions, do not force a driver classification. Do not infer causation "
-    "from co-occurrence. Preserve relevant source disclaimers and their scope. "
+    "from co-occurrence. Preserve material source qualifications in the relevant "
+    "claim, but do not add generic warnings or disclaimers. "
     "Retain exact source terminology, segment definitions, statistics, units, "
     "time periods, and qualifiers; do not round, convert, or relabel them. "
     "For competitor comparisons, verify every ranking from comparable values "
     "for the same metric, segment, unit, and time period; do not claim a rank "
     "when the evidence does not establish one. For market-share comparisons, "
     "cite the value for each named company and preserve its reported period, "
-    "scope, and methodology disclaimer; do not treat share as revenue or infer "
+    "scope, and methodology; do not treat share as revenue or infer "
     "leadership from incomplete records. For pricing, preserve the exact tier, "
     "billing period, currency, customer segment, and whether a value is listed, "
     "starting, or representative; do not compare unlike plans or infer pricing "
@@ -300,7 +301,8 @@ _ANSWER_PROMPT = PromptTemplate(
     "named entity and claim. Label reported values as reported facts and label "
     "rankings, strategic implications, and recommendations as derived "
     "interpretations with the comparison method or reasoning stated. Preserve "
-    "source disclaimers alongside the claims they qualify. "
+    "source qualifications alongside the claims they qualify without adding "
+    "boilerplate warnings. "
     "Keep product and company names exactly as present in original SQL rows or "
     "report passages; do not substitute a parent company, product line, or "
     "similarly named product. A matching name alone does not establish "
@@ -329,13 +331,15 @@ _ANSWER_PROMPT = PromptTemplate(
     "affected segments, monitoring frequency, period, and qualifiers when "
     "those details appear in the evidence. Distinguish industry-wide trends "
     "from individual product features and company-specific actions. "
-    "Return user-facing answer text in plain text only, with no Markdown or "
-    "HTML syntax: do not use # headings, asterisks, underscores for emphasis, "
-    "backticks, Markdown tables, or Markdown link syntax. Start with a short "
-    "descriptive title on its own line without a prefix. For multi-part "
-    "answers, use concise section labels on their own lines, followed by "
-    "short paragraphs. Put distinct findings in separate short paragraphs "
-    "without list markers. For comparisons, use clearly labeled entries in prose, "
+    "Return a professionally formatted Markdown answer using a concise title "
+    "as an H1, meaningful section headings, short paragraphs, and bullets or "
+    "tables when they improve readability. Use **bold** for key takeaways and "
+    "*italics* sparingly for emphasis. Do not add generic warnings or "
+    "disclaimers. State material missing evidence briefly under a relevant "
+    "section only when it affects the answer. Never fill gaps with invented facts, estimates, or "
+    "outside knowledge. "
+    "Put distinct findings in separate short paragraphs or bullets, whichever "
+    "is easier to scan. For comparisons, use clearly labeled entries in prose, "
     "one entry per company, rather than a table. Keep each paragraph to at "
     "most three sentences. Do not create empty sections. For document "
     "summaries, start with 'Summary' and use 'Key findings' or 'Limitations' "
@@ -380,8 +384,8 @@ _ANSWER_PROMPT = PromptTemplate(
     "without treating it as proof that the internal answer is insufficient. "
     "Before finalizing, assess relevance, completeness, evidence sufficiency, "
     "source traceability, and output quality separately. If a requested "
-    "dimension is not covered by the sources, mark completeness false and state "
-    "a source-coverage limitation. Evidence may still be sufficient for a "
+    "dimension is not covered by the sources, mark completeness false and "
+    "describe the missing dimension briefly in the relevant section. Evidence may still be sufficient for a "
     "qualified partial answer when its factual claims and core conclusion are "
     "supported. Mark evidence sufficiency false only when evidence does not "
     "support the answer's claims or central conclusion; assess source "
@@ -389,14 +393,15 @@ _ANSWER_PROMPT = PromptTemplate(
     "fails. Cite factual claims "
     "with source IDs such as [S1], and only cite IDs present in the evidence "
     "context. Explicitly address every requested query dimension with "
-    "supported evidence or a concise, clearly labeled evidence gap. Do not "
+    "supported evidence or a concise statement of the missing dimension. Do not "
     "leave an unfinished heading or sentence. Use complete descriptive "
-    "plain-text labels without Markdown markers; do not emit a "
+    "labels; do not emit a "
     "parenthetical heading suffix as a standalone line. Return only valid JSON "
     "with keys answer (string), quality (object with boolean fields relevance, "
     "completeness, evidence_sufficiency, source_traceability, output_quality, "
     "evidence_gaps as an array of strings), and citations (array of source "
-    "IDs used).\n\n"
+    "IDs used). Citation markers such as [S1] are required only for internal "
+    "grounding validation and will be removed from the user-facing answer.\n\n"
     "Context:\n{context_str}\n\nQuery: {query_str}\n"
 )
 
@@ -410,6 +415,7 @@ class _AnswerEvidenceRetriever(BaseRetriever):
         self,
         evidence: list[tuple[int, RetrievedEvidence]],
     ) -> None:
+        """Wrap already-ranked evidence as nodes for the answer query engine."""
         super().__init__(callback_manager=None)
         self._nodes = [
             NodeWithScore(
@@ -422,11 +428,13 @@ class _AnswerEvidenceRetriever(BaseRetriever):
         ]
 
     def _retrieve(self, query_bundle: QueryBundle) -> list[NodeWithScore]:
+        """Return the supplied nodes without triggering another search."""
         del query_bundle
         return self._nodes
 
 
 class _CitationSentenceReview(BaseModel):
+    """Structured grounding judgment for one answer sentence."""
     sentence_index: int
     factual_claim: bool
     directly_supported: bool
@@ -434,6 +442,7 @@ class _CitationSentenceReview(BaseModel):
 
 
 class _CitationReview(BaseModel):
+    """Sentence-level citation review returned by the grounding evaluator."""
     sentences: list[_CitationSentenceReview]
 
 
@@ -448,13 +457,13 @@ def generate_answer(
     if not evidence:
         logger.info("Answer synthesis skipped because no evidence was retrieved.")
         gaps = _agent_quality_gaps(agent_findings or [])
-        limitation = "No source evidence was retrieved."
-        if gaps:
-            limitation += " Specialist quality gaps: " + "; ".join(gaps[:3])
         quality_gaps = ["No source evidence was retrieved.", *gaps]
         return GeneratedAnswer(
-            answer=f"I could not find supporting evidence to answer this query. "
-            f"Evidence limitation: {limitation}",
+            answer=(
+                "## No supporting evidence\n\n"
+                "I couldn't find relevant information for this request. "
+                "Try specifying the market, company, or time period."
+            ),
             evidence_sufficient=False,
             citations=[],
             quality=AnswerQuality(
@@ -700,11 +709,6 @@ def generate_answer(
             evidence_gaps.append(
                 "No source ID was attached to a claim in the answer."
             )
-    answer, citations = _preserve_source_disclaimers(
-        answer,
-        citations,
-        evidence,
-    )
     answer = _deduplicate_citation_markers(answer)
     evidence_registry = {
         f"S{index}": item
@@ -815,39 +819,8 @@ def generate_answer(
         )
     )
 
-    if not sufficient:
-        reasons = evidence_gaps or [
-            "One or more answer quality checks did not pass."
-        ]
-        if coverage_gaps:
-            reasons = [
-                "Requested coverage gaps: " + "; ".join(coverage_gaps),
-                *[
-                    reason
-                    for reason in reasons
-                    if not reason.startswith("Requested coverage gaps:")
-                ],
-            ]
-        answer += (
-            "\n\nEvidence support limitation: "
-            + "; ".join(reasons[:4])
-            + (" ..." if len(reasons) > 4 else "")
-        )
-    elif not quality.completeness:
-        coverage_gaps = [
-            gap
-            for gap in evidence_gaps
-            if not gap.startswith("Answer quality check failed:")
-        ]
-        answer += (
-            "\n\nSource coverage limitation: "
-            + (
-            "; ".join(coverage_gaps)
-                if coverage_gaps
-                else "Some requested dimensions are not covered by the supplied sources."
-            )
-        )
-
+    validation_answer = answer
+    answer = _prepare_user_answer(answer)
     logger.info(
         "Answer synthesized evidence_count=%d cited_source_count=%d "
         "evidence_sufficient=%s answer_length=%d elapsed_ms=%.1f.",
@@ -859,6 +832,7 @@ def generate_answer(
     )
     return GeneratedAnswer(
         answer=answer,
+        validation_answer=validation_answer,
         evidence_sufficient=sufficient,
         citations=citations,
         quality=quality,
@@ -932,10 +906,13 @@ def _sanitize_citations(
 
 
 def _deduplicate_citation_markers(answer: str) -> str:
+    """Keep only the first occurrence of each citation in a sentence."""
     def deduplicate(segment: str) -> str:
+        """Keep the first copy of each source marker in one sentence."""
         seen: set[str] = set()
 
         def keep_first(match: re.Match[str]) -> str:
+            """Retain a citation marker only when it has not appeared yet."""
             citation_id = match.group(1)
             if citation_id in seen:
                 return ""
@@ -954,6 +931,7 @@ def _validate_citation_support(
     answer: str,
     evidence_registry: dict[str, RetrievedEvidence],
 ) -> tuple[str, list[str]]:
+    """Remove unsupported citation markers and report sentences lacking support."""
     answer = _attach_orphan_citations_to_claims(answer)
     sentences = [
         sentence.strip()
@@ -1134,7 +1112,9 @@ def _validate_citation_support(
 
 
 def _normalize_citation_labels(answer: str) -> str:
+    """Normalize citation groups into one marker per source identifier."""
     def normalize(match: re.Match[str]) -> str:
+        """Convert one grouped citation marker into normalized source labels."""
         citation_ids = list(
             dict.fromkeys(re.findall(r"\bS\d+\b", match.group(1)))
         )
@@ -1146,6 +1126,7 @@ def _normalize_citation_labels(answer: str) -> str:
 
 
 def _attach_orphan_citations_to_claims(answer: str) -> str:
+    """Attach citation-only lines to the preceding claim or bullet group."""
     lines = answer.splitlines()
     for index, line in enumerate(lines):
         if not re.fullmatch(r"(?:\s*\[[A-Za-z]+\d+\])+", line):
@@ -1184,6 +1165,7 @@ def _attach_orphan_citations_to_claims(answer: str) -> str:
 
 
 def _join_unclosed_parenthetical_lines(answer: str) -> str:
+    """Join adjacent lines when a parenthetical citation or phrase spans lines."""
     lines = answer.splitlines()
     merged: list[str] = []
     pending = ""
@@ -1208,6 +1190,7 @@ def _join_unclosed_parenthetical_lines(answer: str) -> str:
 
 
 def _remove_empty_answer_headings(answer: str) -> str:
+    """Drop headings that have no answer content beneath them."""
     lines = answer.splitlines()
     retained = []
     for index, line in enumerate(lines):
@@ -1233,7 +1216,7 @@ def _evidence_excerpt_fallback(
     *,
     agent_findings: list[dict[str, Any]] | None = None,
 ) -> GeneratedAnswer:
-    """Return complete exact excerpts rather than silently dropping evidence."""
+    """Return source excerpts in a clean format when synthesis is unavailable."""
     excerpts = []
     citations = []
     for index, item in enumerate(evidence, start=1):
@@ -1241,19 +1224,15 @@ def _evidence_excerpt_fallback(
         citation_id = f"S{index}"
         if not excerpt or not item.source_references:
             continue
-        excerpts.append(f'> "{excerpt}" [{citation_id}]')
+        excerpts.append(f'> {excerpt} [{citation_id}]')
         citations.append(citation_id)
     gaps = list(dict.fromkeys([
         reason,
         *_agent_quality_gaps(agent_findings or []),
     ]))
     answer = (
-        "A complete synthesized answer could not be produced. The following "
-        "are verbatim excerpts from "
-        "retrieved sources, not a complete analysis:\n\n"
-        + ("\n\n".join(excerpts) if excerpts else "No citable excerpts were available.")
-        + "\n\nEvidence limitations: "
-        + "; ".join(gaps)
+        "## Retrieved findings\n\n"
+        + ("\n\n".join(excerpts) if excerpts else "No source excerpts are available.")
     )
     quality = AnswerQuality(
         relevance=False,
@@ -1264,7 +1243,8 @@ def _evidence_excerpt_fallback(
         evidence_gaps=gaps,
     )
     return GeneratedAnswer(
-        answer=answer,
+        answer=_prepare_user_answer(answer),
+        validation_answer=answer,
         evidence_sufficient=False,
         citations=citations,
         quality=quality,
@@ -1272,10 +1252,32 @@ def _evidence_excerpt_fallback(
     )
 
 
+_USER_BOILERPLATE_LINE = re.compile(
+    r"^\s*(?:evidence support limitation|evidence limitation|"
+    r"source coverage limitation|source disclaimer|disclaimer|warning)\s*:",
+    re.I,
+)
+
+
+def _prepare_user_answer(answer: str) -> str:
+    """Remove internal citation IDs and automatically added boilerplate."""
+    cleaned_lines = []
+    for line in answer.splitlines():
+        if _USER_BOILERPLATE_LINE.match(line):
+            continue
+        line = _CITATION_PATTERN.sub("", line)
+        if re.fullmatch(r"\s*[-*+]?\s*", line):
+            continue
+        cleaned_lines.append(line.rstrip())
+    cleaned = re.sub(r"\n{3,}", "\n\n", "\n".join(cleaned_lines)).strip()
+    return cleaned or "I couldn’t prepare a complete answer from the available sources."
+
+
 def _append_agent_findings(
     query: str,
     findings: list[dict[str, Any]],
 ) -> str:
+    """Add specialist findings as analysis notes that the answer model must verify."""
     usable_findings = [
         finding
         for finding in findings
@@ -1314,32 +1316,27 @@ def _append_agent_findings(
 
 
 def _agent_quality_gaps(findings: list[dict[str, Any]]) -> list[str]:
+    """Collect material specialist check failures for final-answer limitations."""
     gaps = []
     for finding in findings:
         agent = finding.get("agent", "Specialist")
         agent_gaps = finding.get("evidence_gaps", [])
-        checks = finding.get("quality_checks", {})
-        material_failure = (
-            checks.get("evidence_sufficiency") is False
-            or checks.get("source_traceability") is False
+        checks = finding.get("answer_checks", {})
+        material_failure = any(
+            checks.get(name) is False
+            for name in (
+                "answer_complete",
+                "answer_relevant",
+                "answer_faithful",
+            )
         )
-        if material_failure and agent_gaps:
+        if agent_gaps and (
+            material_failure or finding.get("status") == "partial"
+        ):
             gaps.extend(f"{agent}: {gap}" for gap in agent_gaps)
         elif finding.get("status") == "partial" and not finding.get("finding"):
             gaps.append(
                 f"{agent} did not produce an answerable finding."
-            )
-        if (
-            any(
-                "Grounded analysis failed" in action
-                for action in finding.get("actions", [])
-            )
-            and "tavily_search" in finding.get("selected_tools", [])
-            and finding.get("external_research_status") == "not_requested"
-        ):
-            gaps.append(
-                f"{agent}: analysis failed before determining whether "
-                "external research was needed."
             )
     return gaps
 
@@ -1349,6 +1346,7 @@ def _preserve_source_disclaimers(
     citation_ids: list[str],
     evidence: list[RetrievedEvidence],
 ) -> tuple[str, list[str]]:
+    """Retain limitations from cited sources and attach their source citations."""
     cited_items = [
         evidence[int(citation_id[1:]) - 1]
         for citation_id in citation_ids
@@ -1403,6 +1401,7 @@ def _preserve_source_disclaimers(
 
 
 def _extract_source_disclaimers(text: str) -> list[str]:
+    """Extract disclaimer statements from evidence text blocks."""
     disclaimers: list[str] = []
     for block in re.split(r"\n\s*\n", text):
         block = block.strip()
@@ -1423,6 +1422,7 @@ def _extract_source_disclaimers(text: str) -> list[str]:
 
 
 def _format_answer_evidence(index: int, evidence: RetrievedEvidence) -> str:
+    """Format one evidence item with its citation and source-type safeguards."""
     citation_id = f"S{index}"
     page_number = evidence.metadata.get("page_number")
     is_sql = bool(
@@ -1497,6 +1497,7 @@ def _format_answer_evidence(index: int, evidence: RetrievedEvidence) -> str:
 
 
 def _requested_answer_dimensions(query: str) -> list[str]:
+    """List answer dimensions explicitly requested by a query or draft answer."""
     return [
         label
         for label, cue in _ANSWER_DIMENSION_CUES
@@ -1508,6 +1509,7 @@ def _format_dimension_evidence_checklist(
     dimensions: list[str],
     evidence: list[RetrievedEvidence],
 ) -> str:
+    """Show which evidence IDs mention each requested answer dimension."""
     lines = []
     for dimension in dimensions:
         cue = _DIMENSION_EVIDENCE_CUES.get(dimension)
@@ -1524,6 +1526,7 @@ def _format_dimension_evidence_checklist(
 
 
 def _requested_dimension_gaps(answer: str, query: str) -> list[str]:
+    """Identify requested dimensions omitted from both the answer and its gaps."""
     answer_dimensions = _requested_answer_dimensions(answer)
     return [
         f"Requested dimension '{dimension}' was not addressed in the answer "
@@ -1537,6 +1540,7 @@ def _market_entry_coverage_plan(
     query: str,
     evidence: list[RetrievedEvidence],
 ) -> dict[str, Any] | None:
+    """Build entity and segment coverage requirements for market-entry questions."""
     segments_requested = bool(
         _SEGMENT_QUERY_CUE.search(query)
         and _SEGMENT_ENTRY_QUERY_CUE.search(query)
@@ -1596,6 +1600,7 @@ def _evidence_field_values(
     evidence: list[RetrievedEvidence],
     field: str,
 ) -> list[str]:
+    """Collect unique values for a market field from evidence text and metadata."""
     pattern = _MARKET_FIELD_VALUE_PATTERNS[field]
     values = []
     seen = set()
@@ -1625,6 +1630,7 @@ def _market_entity_evidence_ids(
     values: list[str],
     evidence: list[RetrievedEvidence],
 ) -> dict[str, list[str]]:
+    """Map each named segment or competitor to its supporting evidence IDs."""
     evidence_ids: dict[str, list[str]] = {}
     for value in values:
         matching_ids = []
@@ -1639,6 +1645,7 @@ def _evidence_mentions_entity(
     entity: str,
     item: RetrievedEvidence,
 ) -> bool:
+    """Check whether normalized evidence text or metadata names an entity."""
     normalized_entity = _normalize_coverage_name(entity)
     searchable_text = _normalize_coverage_name(
         item.text
@@ -1653,6 +1660,7 @@ def _market_segment_competitors(
     competitors: list[str],
     evidence: list[RetrievedEvidence],
 ) -> dict[str, list[str]]:
+    """Group competitors under segments that co-occur in source evidence."""
     segment_competitors: dict[str, list[str]] = {}
     for segment in segments:
         associated = []
@@ -1671,6 +1679,7 @@ def _market_competitor_pricing_records(
     competitors: list[str],
     evidence: list[RetrievedEvidence],
 ) -> dict[str, list[dict[str, str]]]:
+    """Collect deduplicated, source-addressable pricing facts by competitor."""
     records: dict[str, list[dict[str, str]]] = {}
     for competitor in competitors:
         competitor_records = []
@@ -1724,6 +1733,7 @@ def _market_competitor_market_shares(
     competitors: list[str],
     evidence: list[RetrievedEvidence],
 ) -> dict[str, list[dict[str, str]]]:
+    """Collect distinct market-share values and their source IDs by competitor."""
     records: dict[str, list[dict[str, str]]] = {}
     for competitor in competitors:
         competitor_records = []
@@ -1756,6 +1766,7 @@ def _market_competitor_profile_records(
     competitors: list[str],
     evidence: list[RetrievedEvidence],
 ) -> dict[str, list[dict[str, str]]]:
+    """Collect profile fields stated in evidence for each competitor."""
     records: dict[str, list[dict[str, str]]] = {}
     unavailable_values = {"unavailable", "unknown", "none", "null", "n a"}
     for competitor in competitors:
@@ -1790,6 +1801,7 @@ def _requested_market_entity_count(
     query: str,
     entity_kind: str,
 ) -> int | None:
+    """Read an explicitly requested exhaustive count of segments or competitors."""
     for match in _EXHAUSTIVE_COUNT_PATTERN.finditer(query):
         kind = match.group("kind").casefold()
         is_segment = kind in {"segment", "segments"}
@@ -1801,6 +1813,7 @@ def _requested_market_entity_count(
 
 
 def _format_market_entry_coverage_plan(plan: dict[str, Any]) -> str:
+    """Render evidence-led instructions for complete segment and competitor coverage."""
     instructions = [
         "Do not let the 700-word concision target omit requested coverage; "
         "use enough space for complete segment and competitor treatment.",
@@ -1998,6 +2011,7 @@ def _market_entry_coverage_gaps(
     answer: str,
     plan: dict[str, Any] | None,
 ) -> list[str]:
+    """Check that requested entities and their retrieved evidence appear in the answer."""
     if plan is None:
         return []
     normalized_answer = _normalize_coverage_name(answer)
@@ -2353,6 +2367,7 @@ def _answer_coverage_gaps(
     query: str,
     market_coverage_plan: dict[str, Any] | None,
 ) -> list[str]:
+    """Combine missing requested dimensions, market coverage, and incomplete prose gaps."""
     return [
         *_requested_dimension_gaps(answer, query),
         *_market_entry_coverage_gaps(answer, market_coverage_plan),
@@ -2364,6 +2379,7 @@ def _answer_field_values(
     text: str,
     label_pattern: str,
 ) -> list[str]:
+    """Extract values following a labeled answer field."""
     return [
         match.group(1).strip()
         for match in re.finditer(
@@ -2388,6 +2404,7 @@ def _pricing_value_is_present(
     *,
     numeric: bool,
 ) -> bool:
+    """Check whether an answer preserves a source value, including numeric values."""
     if numeric:
         source_numbers = _normalized_numbers(source_value)
         answer_numbers = _normalized_numbers(answer_value)
@@ -2399,6 +2416,7 @@ def _pricing_value_is_present(
 
 
 def _normalized_numbers(value: str) -> set[Decimal]:
+    """Parse normalized decimal values for exact source-to-answer comparison."""
     numbers = set()
     for token in re.findall(
         r"(?<![\w])(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?",
@@ -2412,6 +2430,7 @@ def _normalized_numbers(value: str) -> set[Decimal]:
 
 
 def _unfinished_answer_gaps(answer: str) -> list[str]:
+    """Find placeholder text or unfinished clauses left in the answer."""
     answer_without_citations = _CITATION_PATTERN.sub("", answer).strip()
     if not answer_without_citations:
         return ["The answer is empty after citation cleanup."]
@@ -2440,6 +2459,7 @@ def _unfinished_answer_gaps(answer: str) -> list[str]:
 
 
 def _entity_answer_lines(answer: str, entity: str) -> list[str]:
+    """Select answer lines that mention one normalized entity name."""
     normalized_entity = _normalize_coverage_name(entity)
     return [
         line
@@ -2519,4 +2539,5 @@ def _competitor_answer_lines(answer: str, competitor: str) -> list[str]:
 
 
 def _normalize_coverage_name(value: str) -> str:
+    """Normalize names for matching across source records and answer prose."""
     return " ".join(re.sub(r"[\W_]+", " ", value.casefold()).split())

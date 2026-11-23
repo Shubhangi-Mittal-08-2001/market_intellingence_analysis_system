@@ -14,7 +14,7 @@ from app.service.orchestration.graph_diagram import save_langgraph_png
 logger = logging.getLogger(__name__)
 _FOCUS = (
     "competitor positioning and market position, target customers, product "
-    "capabilities, pricing, funding, roadmaps, go-to-market evidence, "
+    "capabilities, funding, roadmaps, go-to-market evidence, "
     "strengths, weaknesses, and supported company-specific growth signals"
 )
 _WORKFLOW = build_specialist_workflow()

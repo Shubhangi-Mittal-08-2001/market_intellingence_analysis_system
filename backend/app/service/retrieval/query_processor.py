@@ -275,6 +275,7 @@ def _has_positive_source(query: str, cue: re.Pattern[str]) -> bool:
 
 
 def _classify_ambiguous_query(normalized_query: str) -> QueryClassification:
+    """Use the configured LLM only when deterministic retrieval cues are inconclusive."""
     logger.debug(
         "Using the configured LLM to classify an ambiguous query (length=%d).",
         len(normalized_query),
@@ -344,6 +345,7 @@ def _classification_from_methods(
     reason: str,
     exact_match: bool = False,
 ) -> QueryClassification:
+    """Build a validated retrieval classification from selected search methods."""
     method_set = set(methods)
     if len(method_set) > 1:
         query_type: QueryType = "hybrid"

@@ -1,6 +1,7 @@
 """Render compiled LangGraph graphs to local PNG images."""
 
 import logging
+import os
 from pathlib import Path
 import re
 from threading import Lock
@@ -15,11 +16,18 @@ _DIAGRAM_LOCK = Lock()
 
 
 def save_langgraph_png(graph: Any, diagram_name: str) -> None:
-    """Render a compiled graph to PNG once per process using local rendering."""
+    """Render a compiled graph to PNG when opt-in rendering is enabled."""
     if not _DIAGRAM_NAME_PATTERN.fullmatch(diagram_name):
         raise ValueError(
             "Diagram names must contain lowercase letters and underscores."
         )
+    if os.environ.get("LANGGRAPH_RENDER_DIAGRAMS", "false").strip().lower() not in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }:
+        return
 
     with _DIAGRAM_LOCK:
         if diagram_name in _GENERATED_DIAGRAMS:
@@ -31,11 +39,13 @@ def save_langgraph_png(graph: Any, diagram_name: str) -> None:
             output_path.parent.mkdir(parents=True, exist_ok=True)
             with output_path.open("wb") as image_file:
                 image_file.write(graph_image)
-        except OSError:
-            logger.exception(
-                "Could not save LangGraph diagram name=%s path=%s.",
+        except Exception as error:
+            logger.warning(
+                "Could not render optional LangGraph diagram name=%s path=%s; "
+                "application startup will continue error_type=%s.",
                 diagram_name,
                 output_path,
+                type(error).__name__,
             )
             return
 

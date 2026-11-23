@@ -71,25 +71,40 @@ class SemanticChunker:
             return []
 
         base_metadata = {**(metadata or {}), "content_type": "text"}
-        chunks: List[TextNode] = []
-        for section_path, section_text in self._split_markdown_sections(text):
-            document = Document(text=section_text, metadata=base_metadata.copy())
-            semantic_nodes = self.parser.get_nodes_from_documents([document])
-            for semantic_node in semantic_nodes:
-                content = semantic_node.get_content().strip()
-                if not content:
-                    continue
-                node_metadata = {**base_metadata, **semantic_node.metadata}
-                excluded_keys: List[str] = []
-                if section_path:
-                    node_metadata["section_path"] = section_path
-                    excluded_keys.append("section_path")
-                    content = f"{section_path}\n\n{content}"
-                chunks.append(TextNode(
-                    text=content,
-                    metadata=node_metadata,
-                    excluded_embed_metadata_keys=excluded_keys,
-                ))
+
+        # Experiment: pass the full input through the semantic parser in one call.
+        # This avoids splitting text into heading sections before semantic chunking.
+        document = Document(text=text, metadata=metadata or {})
+        semantic_nodes = self.parser.get_nodes_from_documents([document])
+        chunks = [
+            TextNode(
+                text=node.get_content().strip(),
+                metadata={**base_metadata, **node.metadata},
+            )
+            for node in semantic_nodes
+            if node.get_content().strip()
+        ]
+
+        # Previous heading-section behavior, retained here for easy rollback:
+        # chunks: List[TextNode] = []
+        # for section_path, section_text in self._split_markdown_sections(text):
+        #     document = Document(text=section_text, metadata=base_metadata.copy())
+        #     semantic_nodes = self.parser.get_nodes_from_documents([document])
+        #     for semantic_node in semantic_nodes:
+        #         content = semantic_node.get_content().strip()
+        #         if not content:
+        #             continue
+        #         node_metadata = {**base_metadata, **semantic_node.metadata}
+        #         excluded_keys: List[str] = []
+        #         if section_path:
+        #             node_metadata["section_path"] = section_path
+        #             excluded_keys.append("section_path")
+        #             content = f"{section_path}\n\n{content}"
+        #         chunks.append(TextNode(
+        #             text=content,
+        #             metadata=node_metadata,
+        #             excluded_embed_metadata_keys=excluded_keys,
+        #         ))
 
         logger.info(
             "Created %d semantic chunk(s) for page %s.",

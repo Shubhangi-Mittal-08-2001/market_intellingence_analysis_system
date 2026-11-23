@@ -45,9 +45,6 @@ from app.service.retrieval.errors import (
     RetrievalPipelineError,
 )
 from app.service.retrieval.query_service import execute_query
-from app.service.retrieval.conversation_memory import (
-    update_session_memory_after_response,
-)
 from app.observability.tracing import (
     observation,
     request_id_context,
@@ -224,15 +221,17 @@ async def query_documents(
                 str(current_user.get("user_id", "anonymous")),
                 user_email,
             )
-            if result.answer_status in {
-                "ready", "clarification", "out_of_scope", "no_evidence"
-            }:
-                background_tasks.add_task(
-                    update_session_memory_after_response,
-                    request.session_id,
-                    str(current_user.get("user_id", "anonymous")),
-                    result.query_id,
-                )
+            # Session memory writes are temporarily disabled. Restore this block
+            # to resume updating memory for ongoing session_id queries.
+            # if result.answer_status in {
+            #     "ready", "clarification", "out_of_scope", "no_evidence"
+            # }:
+            #     background_tasks.add_task(
+            #         update_session_memory_after_response,
+            #         request.session_id,
+            #         str(current_user.get("user_id", "anonymous")),
+            #         result.query_id,
+            #     )
             http_response.status_code = (
                 200
                 if result.answer_status in {

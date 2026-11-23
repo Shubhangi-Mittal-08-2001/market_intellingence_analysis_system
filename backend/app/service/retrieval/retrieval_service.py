@@ -73,6 +73,7 @@ def retrieve(
     top_k: int,
     *,
     excluded_methods: set[RetrievalMethod] | None = None,
+    selected_methods: list[RetrievalMethod] | None = None,
     document_ids: list[str] | None = None,
 ) -> tuple[RetrievalPlan, list[RetrievedEvidence]]:
     """Trace and run retrieval planning, source searches, and result fusion."""
@@ -91,6 +92,7 @@ def retrieve(
             user_id,
             top_k,
             excluded_methods=excluded_methods,
+            selected_methods=selected_methods,
             document_ids=document_ids,
         )
         if pipeline_span is not None:
@@ -123,6 +125,7 @@ def _retrieve(
     top_k: int,
     *,
     excluded_methods: set[RetrievalMethod] | None = None,
+    selected_methods: list[RetrievalMethod] | None = None,
     document_id: str | None = None,
     document_ids: list[str] | None = None,
 ) -> tuple[RetrievalPlan, list[RetrievedEvidence]]:
@@ -133,7 +136,7 @@ def _retrieve(
         as_type="chain",
         input={"query": query},
     ) as plan_span:
-        plan = build_retrieval_plan(query)
+        plan = build_retrieval_plan(query, selected_methods=selected_methods)
         if plan_span is not None:
             plan_span.update(
                 output={

@@ -5,7 +5,6 @@ import re
 from typing import Any
 
 from langgraph.graph import END, START, StateGraph
-from langgraph.types import Send
 
 from app.observability.tracing import observation
 from app.schema.agent_orchestration import (
@@ -18,16 +17,10 @@ from app.schema.retrieval import (
     RetrievedEvidence,
     evidence_registry_key,
 )
-from app.service.agents.competitor_intelligence_agent import (
-    run_competitor_intelligence,
-)
-from app.service.agents.market_trends_agent import run_market_trends
-from app.service.mcp.tavily_client import (
-    requested_research_dimensions,
-    research_with_tavily,
-)
+from app.service.agents.react_supervisor import run_react_supervisor
+from app.service.mcp.tavily_client import requested_research_dimensions
 from app.service.retrieval.answer_service import generate_answer
-from app.service.retrieval.retrieval_service import retrieve
+from app.service.retrieval.retrieval_planner import build_retrieval_plan
 from app.service.orchestration.graph_diagram import save_langgraph_png
 from app.service.query_budget import current_query_budget
 
@@ -38,8 +31,21 @@ _COMPETITOR_CUES = re.compile(
     r"feature comparison|market positioning|competitive landscape|"
     r"product roadmaps?|go[- ]to[- ]market|gtm|customer segments?|"
     r"competitive advantages?|strengths and weaknesses|"
-    r"announcements?|product launches?|feature updates?|pricing|price changes?|"
+    r"announcements?|product launches?|feature updates?|"
     r"funding|acquisitions?|partnerships?)\b"
+)
+_PRICING_CUES = re.compile(
+    r"\b(?:pricing|prices?|price changes?|monthly price|pricing models?|"
+    r"pricing tiers?|pricing strateg(?:y|ies)|pricing changes?|"
+    r"competitive pricing|price comparison|price point)\b",
+    re.I,
+)
+_NON_PRICING_COMPETITOR_CUES = re.compile(
+    r"\b(?:feature comparison|positioning|product roadmaps?|go[- ]to[- ]market|"
+    r"gtm|customer segments?|competitive advantages?|strengths and weaknesses|"
+    r"announcements?|product launches?|feature updates?|funding|acquisitions?|"
+    r"partnerships?|market share|product capabilities?)\b",
+    re.I,
 )
 _TRENDS_CUES = re.compile(
     r"\b(?:market trends?|industry trends?|emerging|forecast|outlook|"
@@ -72,95 +78,64 @@ _DEFINITION_QUERY_CUES = re.compile(
     r"(?:the\s+)?[\w][\w\s-]{1,100}\??$",
     re.I,
 )
-_CONTROLLED_CAPABILITY_CUES: tuple[tuple[str, re.Pattern[str]], ...] = (
-    (
-        "customer_insights",
-        re.compile(r"\b(?:customer insights?|customer needs?|buyer behavior)\b"),
-    ),
-    (
-        "pricing_analysis",
-        re.compile(r"\b(?:pricing analysis|pricing strategy|price analysis)\b"),
-    ),
-    (
-        "swot_strategic_analysis",
-        re.compile(r"\b(?:swot|strategic analysis|strategic implications?)\b"),
-    ),
-)
-
-
 def _build_routing_decision(
     query: str,
     plan: RetrievalPlan,
 ) -> dict[str, Any]:
-    """Select specialists and collaboration pattern for the user query."""
+    """Build deterministic specialist and external-research fallbacks for ReAct."""
     normalized_query = " ".join(query.casefold().split())
-    controlled_capabilities = [
-        capability
-        for capability, cue in _CONTROLLED_CAPABILITY_CUES
-        if cue.search(normalized_query)
-    ]
+    wants_pricing = bool(_PRICING_CUES.search(normalized_query))
     direct_structured_lookup = (
         plan.query_type == "structured"
         and plan.retrieval_methods == ["sql"]
         and not _ANALYTICAL_CUES.search(normalized_query)
         and not _CURRENT_RESEARCH_CUES.search(normalized_query)
+        and not wants_pricing
     )
     if direct_structured_lookup:
-        decision = {
-            "specialist_tasks": [],
-            "controlled_capabilities": controlled_capabilities,
-            "routing_pattern": "controlled",
-            "delegation_reason": (
-                "The request is a direct structured-data lookup; the retrieved "
-                "SQL evidence can be synthesized without specialist LLM calls."
-            ),
-        }
         logger.info(
-            "Query delegation selected pattern=controlled agents=[] "
-            "reason=direct_structured_lookup."
+            "No specialist fallback selected for direct structured-data lookup."
         )
-        return decision
+        return {"specialist_tasks": []}
 
-    if _CURRENT_RESEARCH_CUES.search(normalized_query):
-        decision = {
+    if _CURRENT_RESEARCH_CUES.search(normalized_query) and not wants_pricing:
+        logger.info(
+            "Marked explicit current or recent query for external-search fallback."
+        )
+        return {
             "specialist_tasks": [],
-            "controlled_capabilities": controlled_capabilities,
             "external_research_requested": True,
-            "routing_pattern": "controlled",
-            "delegation_reason": (
-                "The query explicitly asks for current or recent external "
-                "developments; retrieve and validate external sources before "
-                "synthesis without an extra specialist decision call."
-            ),
         }
-        logger.info(
-            "Query delegation selected pattern=controlled agents=[] "
-            "external_research_requested=true reason=explicit_current_research."
-        )
-        return decision
 
-    if _DEFINITION_QUERY_CUES.fullmatch(normalized_query) or (
-        plan.query_type == "keyword"
-        and not _ANALYTICAL_CUES.search(normalized_query)
-    ):
-        decision = {
-            "specialist_tasks": [],
-            "controlled_capabilities": controlled_capabilities,
-            "routing_pattern": "controlled",
-            "delegation_reason": (
-                "A direct definition or keyword lookup needs retrieval and "
-                "answer synthesis, not specialist analysis."
-            ),
-        }
-        logger.info(
-            "Query delegation selected pattern=controlled agents=[] "
-            "reason=direct_definition_or_keyword_lookup."
+    if (
+        _DEFINITION_QUERY_CUES.fullmatch(normalized_query)
+        or (
+            plan.query_type == "keyword"
+            and not _ANALYTICAL_CUES.search(normalized_query)
         )
-        return decision
+    ) and not wants_pricing:
+        logger.info(
+            "No specialist fallback selected for direct definition or keyword lookup."
+        )
+        return {"specialist_tasks": []}
 
     wants_competitor = bool(_COMPETITOR_CUES.search(normalized_query))
     wants_trends = bool(_TRENDS_CUES.search(normalized_query))
+    if wants_pricing and not _NON_PRICING_COMPETITOR_CUES.search(normalized_query):
+        wants_competitor = False
     tasks: list[SpecialistTask] = []
+    if wants_pricing:
+        tasks.append(
+            SpecialistTask(
+                agent="pricing_analysis",
+                objective=(
+                    "Analyze source-backed product prices, tiers, pricing models, "
+                    "target customer segments, pricing strategies, and stated "
+                    "update dates. Compare only like-for-like values and make "
+                    "recommendations conditional on the supplied evidence."
+                ),
+            )
+        )
     if wants_competitor:
         tasks.append(
             SpecialistTask(
@@ -185,7 +160,7 @@ def _build_routing_decision(
             )
         )
 
-    if len(tasks) == 2:
+    if wants_competitor and wants_trends and not wants_pricing:
         combined_task = SpecialistTask(
             agent="competitor_intelligence",
             objective=(
@@ -198,254 +173,34 @@ def _build_routing_decision(
                 "cross-impact conclusions with source evidence."
             ),
         )
-        decision = {
-            "specialist_tasks": [combined_task.model_dump()],
-            "controlled_capabilities": controlled_capabilities,
-            "routing_pattern": "hierarchical",
-            "delegation_reason": (
-                "The query spans competitor and market-trend objectives; one "
-                "specialist performs the integrated analysis to avoid duplicate "
-                "provider calls while final synthesis retains the full evidence."
-            ),
-        }
+        specialist_tasks = [combined_task.model_dump()]
     elif tasks:
-        decision = {
-            "specialist_tasks": [task.model_dump() for task in tasks],
-            "controlled_capabilities": controlled_capabilities,
-            "routing_pattern": "hierarchical",
-            "delegation_reason": (
-                "One relevant specialist was selected for the requested "
-                "market-intelligence objective."
-            ),
-        }
+        specialist_tasks = [task.model_dump() for task in tasks]
     else:
-        decision = {
-            "specialist_tasks": [],
-            "controlled_capabilities": controlled_capabilities,
-            "routing_pattern": "controlled",
-            "delegation_reason": (
-                "No autonomous specialist is needed; use the existing RAG "
-                "answer path and any explicitly requested capabilities."
-            ),
-        }
+        specialist_tasks = []
     logger.info(
-        "Query delegation selected pattern=%s agents=%s capabilities=%s.",
-        decision["routing_pattern"],
-        [task["agent"] for task in decision["specialist_tasks"]],
-        decision["controlled_capabilities"],
+        "Prepared deterministic specialist fallback agents=%s.",
+        [task["agent"] for task in specialist_tasks],
     )
-    return decision
-
-
-def _run_specialist(
-    task: dict[str, Any],
-    query: str,
-    user_id: str,
-    top_k: int,
-    evidence: list[RetrievedEvidence],
-    prior_findings: list[dict[str, Any]],
-    initial_retrieval_methods: list[str],
-    request_deadline: float | None,
-    document_ids: list[str] | None = None,
-) -> dict[str, Any]:
-    specialist_task = SpecialistTask.model_validate(task)
-    runners = {
-        "competitor_intelligence": run_competitor_intelligence,
-        "market_trends": run_market_trends,
-    }
-    return runners[specialist_task.agent](
-        task=specialist_task.model_dump(),
-        query=query,
-        user_id=user_id,
-        top_k=top_k,
-        evidence=evidence,
-        prior_findings=prior_findings,
-        initial_retrieval_methods=initial_retrieval_methods,
-        request_deadline=request_deadline,
-        document_ids=document_ids,
-    )
-
-
-def _route_initial(state: OrchestratorState) -> str | list[Send]:
-    pattern = state["routing_pattern"]
-    if pattern == "parallel":
-        return [
-            Send(
-                "specialist_runner",
-                {
-                    "task": task,
-                    "query": state["query"],
-                    "user_id": state["user_id"],
-                    "top_k": state["top_k"],
-                    "document_ids": state.get("document_ids", []),
-                    "evidence": state["evidence"],
-                    "prior_findings": [],
-                    "initial_retrieval_methods": state["plan"].retrieval_methods,
-                    "request_deadline": state.get("request_deadline"),
-                },
-            )
-            for task in state["specialist_tasks"]
-        ]
-    if pattern == "sequential":
-        return "run_sequential_competitor"
-    if pattern == "hierarchical":
-        return "run_single_specialist"
-    return "synthesize"
-
-
-def _specialist_runner(state: dict[str, Any]) -> dict[str, Any]:
-    finding = _run_specialist(
-        task=state["task"],
-        query=state["query"],
-        user_id=state["user_id"],
-        top_k=state["top_k"],
-        evidence=state.get("evidence", []),
-        prior_findings=state.get("prior_findings", []),
-        initial_retrieval_methods=state.get("initial_retrieval_methods", []),
-        request_deadline=state.get("request_deadline"),
-        document_ids=state.get("document_ids", []),
-    )
-    specialist_evidence = finding.pop("_retrieved_evidence", [])
-    return {
-        "agent_findings": [finding],
-        "specialist_evidence": specialist_evidence,
-    }
-
-
-def _run_sequential_competitor(state: OrchestratorState) -> dict[str, Any]:
-    task = next(
-        item
-        for item in state["specialist_tasks"]
-        if item["agent"] == "competitor_intelligence"
-    )
-    finding = _run_specialist(
-        task=task,
-        query=state["query"],
-        user_id=state["user_id"],
-        top_k=state["top_k"],
-        evidence=state["evidence"],
-        prior_findings=[],
-        initial_retrieval_methods=state["plan"].retrieval_methods,
-        request_deadline=state.get("request_deadline"),
-        document_ids=state.get("document_ids", []),
-    )
-    specialist_evidence = finding.pop("_retrieved_evidence", [])
-    return {
-        "agent_findings": [finding],
-        "specialist_evidence": specialist_evidence,
-    }
-
-
-def _run_sequential_trends(state: OrchestratorState) -> dict[str, Any]:
-    task = next(
-        item
-        for item in state["specialist_tasks"]
-        if item["agent"] == "market_trends"
-    )
-    finding = _run_specialist(
-        task=task,
-        query=state["query"],
-        user_id=state["user_id"],
-        top_k=state["top_k"],
-        evidence=_merge_specialist_evidence(
-            state["evidence"],
-            state.get("specialist_evidence", []),
-        ),
-        prior_findings=state.get("agent_findings", []),
-        initial_retrieval_methods=state["plan"].retrieval_methods,
-        request_deadline=state.get("request_deadline"),
-        document_ids=state.get("document_ids", []),
-    )
-    specialist_evidence = finding.pop("_retrieved_evidence", [])
-    return {
-        "agent_findings": [finding],
-        "specialist_evidence": specialist_evidence,
-    }
-
-
-def _run_single_specialist(state: OrchestratorState) -> dict[str, Any]:
-    return _specialist_runner(
-        {
-            "task": state["specialist_tasks"][0],
-            "query": state["query"],
-            "user_id": state["user_id"],
-            "top_k": state["top_k"],
-            "document_ids": state.get("document_ids", []),
-            "evidence": state["evidence"],
-            "prior_findings": [],
-            "initial_retrieval_methods": state["plan"].retrieval_methods,
-            "request_deadline": state.get("request_deadline"),
-        }
-    )
+    return {"specialist_tasks": specialist_tasks}
 
 
 def _synthesize(state: OrchestratorState) -> dict[str, Any]:
+    """Merge supervisor evidence and findings, then create the grounded answer."""
     query = state["plan"].normalized_query
-    capabilities = state.get("controlled_capabilities", [])
-    if capabilities:
-        query += (
-            "\nAddress these controlled analysis lenses only where supported "
-            "by the evidence: " + ", ".join(capabilities) + "."
-        )
     evidence = _merge_specialist_evidence(
         state["evidence"], state.get("specialist_evidence", [])
     )
-    external_evidence: list[RetrievedEvidence] = []
+    external_evidence = [
+        item for item in evidence
+        if item.metadata.get("evidence_origin") == "MCP"
+    ]
     if state.get("external_research_requested"):
-        normalized_query = " ".join(query.casefold().split())
-        entities = sorted({
-            company_name
-            for item in evidence
-            for company_name in [item.metadata.get("company_name")]
-            if isinstance(company_name, str)
-            and company_name.strip()
-            and company_name.casefold() in normalized_query
-        })
-        entity_context = [
-            item
-            for item in evidence
-            if entities
-            and isinstance(item.metadata.get("company_name"), str)
-            and item.metadata["company_name"].casefold()
-            in {entity.casefold() for entity in entities}
-        ][:3]
-        industry_context = [
-            item
-            for item in evidence
-            if item.metadata.get("evidence_origin") == "SQL"
-            or "sql" in item.retrieval_methods
-        ][:3]
-        context_candidates = [
-            *entity_context,
-            *industry_context,
-            *evidence[:3],
-        ]
-        internal_context = []
-        seen_context_ids: set[str] = set()
-        for item in context_candidates:
-            if item.evidence_id in seen_context_ids:
-                continue
-            internal_context.append(
-                {
-                    "source": item.source,
-                    "evidence_id": item.evidence_id,
-                    "text": item.text,
-                }
-            )
-            seen_context_ids.add(item.evidence_id)
-        external_evidence, external_status = research_with_tavily(
-            query=query,
-            industry_query=query,
-            entities=entities,
-            user_query=query,
-            internal_context=internal_context,
+        external_query = state.get("external_research_query") or query
+        external_status = state.get("external_research_status", "unavailable")
+        requested_external_dimensions = requested_research_dimensions(
+            external_query
         )
-        known_evidence = {evidence_registry_key(item) for item in evidence}
-        for item in external_evidence:
-            if evidence_registry_key(item) not in known_evidence:
-                evidence.append(item)
-                known_evidence.add(evidence_registry_key(item))
-        requested_external_dimensions = requested_research_dimensions(query)
         covered_external_dimensions = {
             dimension
             for item in external_evidence
@@ -460,36 +215,33 @@ def _synthesize(state: OrchestratorState) -> dict[str, Any]:
             for dimension in requested_external_dimensions
             if dimension not in covered_external_dimensions
         ]
-        logger.info(
-            "Direct current-research retrieval completed status=%s "
-            "entity_count=%d evidence_count=%d requested_dimensions=%s "
-            "missing_dimensions=%s.",
-            external_status,
-            len(entities),
-            len(external_evidence),
-            ",".join(requested_external_dimensions) or "none",
-            ",".join(missing_external_dimensions) or "none",
-        )
         if external_status == "unavailable":
             query += (
                 "\n\nSystem evidence status (not user-provided): external "
-                "research was unavailable. Use the supplied internal evidence "
-                "only, state that current external verification could not be "
-                "completed, and do not describe this status as user-provided."
+                "research was unavailable. Use supplied internal evidence only, "
+                "state that current external research could not be completed, "
+                "and do not describe this status as user-provided."
+            )
+        elif external_status == "identity_unverified":
+            query += (
+                "\n\nSystem evidence status: external research could not verify "
+                "the identity of the named organization. Use accepted sources "
+                "only for industry-level context and state that "
+                "competitor-specific external verification is unavailable."
             )
         elif not external_evidence:
             query += (
-                "\n\nSystem evidence status: external research completed but "
-                "returned no accepted sources. State this source-coverage "
+                "\n\nSystem evidence status: external research completed "
+                "but returned no accepted sources. State this source-coverage "
                 "limitation without treating it as proof that no external "
                 "information exists."
             )
         if missing_external_dimensions:
             query += (
-                "\n\nSystem evidence coverage gap: targeted external research "
+                "\n\nSystem evidence coverage gap: external research "
                 "returned no accepted source for "
                 + ", ".join(missing_external_dimensions)
-                + ". State that gap explicitly. Do not treat internal or "
+                + ". State that gap explicitly; do not treat internal or "
                 "synthetic report statements as current external verification."
             )
     evidence, omitted_evidence_count = _limit_answer_evidence(
@@ -601,83 +353,67 @@ def _merge_specialist_evidence(
 
 
 def _build_orchestrator_graph():
+    """Build the plan → ReAct tools → synthesis graph used for each in-scope query."""
     graph = StateGraph(OrchestratorState)
 
-    def retrieve_evidence(state: OrchestratorState) -> dict[str, Any]:
+    def plan_query(state: OrchestratorState) -> dict[str, Any]:
+        """Classify retrieval intent and prepare the supervisor's initial plan."""
         with observation(
-            "orchestration.retrieve_evidence",
+            "orchestration.plan",
             as_type="chain",
-            input={"query": state["query"]},
-            metadata={"top_k": state["top_k"]},
+            input={"query_id": state.get("query_id"), "query": state["query"]},
         ) as span:
-            plan, evidence = retrieve(
-                query=state["query"],
-                user_id=state["user_id"],
-                top_k=state["top_k"],
-                document_ids=state.get("document_ids", []),
-            )
+            plan = build_retrieval_plan(state["query"])
+            if span is not None:
+                span.update(output=plan.model_dump(mode="json"))
+        logger.info(
+            "Retrieval plan created query_id=%s query_type=%s methods=%s.",
+            state.get("query_id"),
+            plan.query_type,
+            ",".join(plan.retrieval_methods),
+        )
+        return {"plan": plan}
+
+    def react_supervisor(state: OrchestratorState) -> dict[str, Any]:
+        """Run ReAct with deterministic specialist and external-search fallbacks."""
+        fallback = _build_routing_decision(state["query"], state["plan"])
+        result = run_react_supervisor(
+            query=state["query"],
+            plan=state["plan"],
+            user_id=state["user_id"],
+            top_k=state["top_k"],
+            document_ids=state.get("document_ids", []),
+            request_deadline=state.get("request_deadline"),
+            fallback_tasks=fallback["specialist_tasks"],
+            fallback_external_research=bool(
+                fallback.get("external_research_requested")
+                or _CURRENT_RESEARCH_CUES.search(state["query"])
+            ),
+        )
+        with observation(
+            "orchestration.react_supervisor",
+            as_type="chain",
+            input={"query": state["query"], "plan": state["plan"].model_dump(mode="json")},
+        ) as span:
             if span is not None:
                 span.update(
                     output={
-                        "query_type": plan.query_type,
-                        "retrieval_methods": plan.retrieval_methods,
-                        "evidence_count": len(evidence),
+                        "selected_tools": result["supervisor_selected_tools"],
+                        "specialist_tasks": result["specialist_tasks"],
+                        "external_research_status": result["external_research_status"],
+                        "evidence_count": len(result["evidence"]),
                     }
                 )
-            return {"plan": plan, "evidence": evidence}
+        return result
 
-    def decide(state: OrchestratorState) -> dict[str, Any]:
-        with observation(
-            "orchestration.retrieval_routing",
-            as_type="chain",
-            input={
-                "query": state["query"],
-                "query_type": state["plan"].query_type,
-                "retrieval_methods": state["plan"].retrieval_methods,
-            },
-        ) as span:
-            decision = _build_routing_decision(state["query"], state["plan"])
-            if span is not None:
-                span.update(
-                    output={
-                        "routing_pattern": decision["routing_pattern"],
-                        "specialist_agents": [
-                            task["agent"]
-                            for task in decision["specialist_tasks"]
-                        ],
-                        "external_research_requested": decision.get(
-                            "external_research_requested", False
-                        ),
-                    }
-                )
-            return decision
-
-    graph.add_node("retrieve", retrieve_evidence)
-    graph.add_node("decide", decide)
-    graph.add_node("specialist_runner", _specialist_runner)
-    graph.add_node("run_single_specialist", _run_single_specialist)
-    graph.add_node("run_sequential_competitor", _run_sequential_competitor)
-    graph.add_node("run_sequential_trends", _run_sequential_trends)
+    graph.add_node("plan_query", plan_query)
+    graph.add_node("react_supervisor", react_supervisor)
     graph.add_node("synthesize", _synthesize)
-    graph.add_edge(START, "retrieve")
-    graph.add_edge("retrieve", "decide")
-    graph.add_conditional_edges(
-        "decide",
-        _route_initial,
-        {
-            "parallel": "specialist_runner",
-            "run_single_specialist": "run_single_specialist",
-            "run_sequential_competitor": "run_sequential_competitor",
-            "synthesize": "synthesize",
-        },
-    )
-    graph.add_edge("specialist_runner", "synthesize")
-    graph.add_edge("run_single_specialist", "synthesize")
-    graph.add_edge("run_sequential_competitor", "run_sequential_trends")
-    graph.add_edge("run_sequential_trends", "synthesize")
+    graph.add_edge(START, "plan_query")
+    graph.add_edge("plan_query", "react_supervisor")
+    graph.add_edge("react_supervisor", "synthesize")
     graph.add_edge("synthesize", END)
     return graph.compile()
-
 
 _ORCHESTRATOR_GRAPH = _build_orchestrator_graph()
 save_langgraph_png(_ORCHESTRATOR_GRAPH, "query_orchestrator")
@@ -706,18 +442,16 @@ def run_orchestration(
         }
     )
     logger.info(
-        "Query orchestration completed pattern=%s agent_count=%d.",
-        state["routing_pattern"],
+        "Query orchestration completed agent_count=%d.",
         len(state.get("agent_findings", [])),
     )
     return OrchestrationResult(
         plan=state["plan"],
         evidence=state["evidence"],
         generated_answer=state["generated_answer"],
-        routing_pattern=state["routing_pattern"],
         delegation_reason=state["delegation_reason"],
-        controlled_capabilities=state["controlled_capabilities"],
         specialist_tasks=state.get("specialist_tasks", []),
+        supervisor_selected_tools=state.get("supervisor_selected_tools", []),
         agent_findings=state.get("agent_findings", []),
         specialist_evidence=state.get("specialist_evidence", []),
     )

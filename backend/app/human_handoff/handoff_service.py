@@ -4,13 +4,14 @@ import smtplib
 import datetime
 import secrets
 import re
+import html
 from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
 from typing import Dict, Any, Optional
 from app.config.settings import (
     faithfulness_threshold as FAITHFULNESS_THRESHOLD,
     relevance_threshold as RELEVANCE_THRESHOLD,
     confidence_threshold as CONFIDENCE_THRESHOLD,
-    context_precision_threshold as CONTEXT_PRECISION_THRESHOLD,
     evaluation_threshold_tolerance as EVALUATION_THRESHOLD_TOLERANCE,
     smtp_host as SMTP_HOST,
     smtp_port as SMTP_PORT,
@@ -19,6 +20,7 @@ from app.config.settings import (
     email_from as EMAIL_FROM,
     email_to as EMAIL_TO,
 )
+from app.observability.tracing import observation
 
 
 
@@ -48,6 +50,98 @@ def _plain_text_answer(value: Any) -> str:
     return "\n".join(lines).strip() or "Unavailable"
 
 
+def _inline_markdown_html(value: str) -> str:
+    """Render common inline Markdown safely for the handoff email."""
+    escaped = html.escape(value, quote=True)
+    escaped = re.sub(
+        r"\[([^\]]+)\]\((https?://[^)]+)\)",
+        r'<a href="\2">\1</a>',
+        escaped,
+    )
+    escaped = re.sub(r"\*\*(.+?)\*\*|__(.+?)__", r"<strong>\1\2</strong>", escaped)
+    escaped = re.sub(r"\*(.+?)\*|_(.+?)_", r"<em>\1\2</em>", escaped)
+    escaped = re.sub(r"`([^`]+)`", r"<code>\1</code>", escaped)
+    return escaped
+
+
+def _markdown_email_html(value: Any) -> str:
+    """Render headings, paragraphs, and lists in an answer as safe email HTML."""
+    rendered: list[str] = []
+    list_tag: str | None = None
+    lines = str(value or "Unavailable").splitlines()
+    index = 0
+    while index < len(lines):
+        line = lines[index].strip()
+        if not line:
+            if list_tag:
+                rendered.append(f"</{list_tag}>")
+                list_tag = None
+            index += 1
+            continue
+        heading = re.match(r"^(#{1,3})\s+(.+)$", line)
+        bullet = re.match(r"^[-*+]\s+(.+)$", line)
+        numbered = re.match(r"^\d+[.)]\s+(.+)$", line)
+        if line.startswith("|") and index + 1 < len(lines) and re.match(
+            r"^\|?\s*:?-{3,}", lines[index + 1].strip()
+        ):
+            if list_tag:
+                rendered.append(f"</{list_tag}>")
+                list_tag = None
+            rows: list[list[str]] = []
+            while index < len(lines) and lines[index].strip().startswith("|"):
+                row = lines[index].strip()
+                if not re.match(r"^\|?\s*:?-{3,}", row):
+                    rows.append([
+                        cell.strip()
+                        for cell in row.strip("|").split("|")
+                    ])
+                index += 1
+            if rows:
+                headers, *body_rows = rows
+                rendered.append("<table><thead><tr>")
+                rendered.extend(
+                    f"<th>{_inline_markdown_html(cell)}</th>"
+                    for cell in headers
+                )
+                rendered.append("</tr></thead><tbody>")
+                for row in body_rows:
+                    rendered.append("<tr>")
+                    rendered.extend(
+                        f"<td>{_inline_markdown_html(cell)}</td>"
+                        for cell in row
+                    )
+                    rendered.append("</tr>")
+                rendered.append("</tbody></table>")
+        elif heading:
+            if list_tag:
+                rendered.append(f"</{list_tag}>")
+                list_tag = None
+            level = min(len(heading.group(1)) + 1, 4)
+            rendered.append(
+                f"<h{level}>{_inline_markdown_html(heading.group(2))}</h{level}>"
+            )
+            index += 1
+        elif bullet or numbered:
+            desired_tag = "ul" if bullet else "ol"
+            if list_tag != desired_tag:
+                if list_tag:
+                    rendered.append(f"</{list_tag}>")
+                rendered.append(f"<{desired_tag}>")
+                list_tag = desired_tag
+            content = (bullet or numbered).group(1)
+            rendered.append(f"<li>{_inline_markdown_html(content)}</li>")
+            index += 1
+        else:
+            if list_tag:
+                rendered.append(f"</{list_tag}>")
+                list_tag = None
+            rendered.append(f"<p>{_inline_markdown_html(line)}</p>")
+            index += 1
+    if list_tag:
+        rendered.append(f"</{list_tag}>")
+    return "".join(rendered)
+
+
 def generate_handoff_reference_id(now: Optional[datetime.datetime] = None) -> str:
     """Generate a unique handoff reference ID in format: HO-YYYYMMDD-HHMMSS-HEXCODE"""
     now = now or datetime.datetime.now(datetime.UTC)
@@ -62,8 +156,6 @@ def evaluate_score(
     faithfulness_status: str = "scored",
     relevance_status: str = "scored",
     confidence_status: str = "scored",
-    context_precision_status: str = "not_applicable",
-    context_precision: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Determines if the system should escalate based on evaluation scores."""
     # Check triggers in order and return {"trigger": bool, "reason": str}:
@@ -74,7 +166,6 @@ def evaluate_score(
         ("faithfulness", faithfulness, faithfulness_status),
         ("answer relevance", relevance, relevance_status),
         ("LLM judge confidence", confidence, confidence_status),
-        ("context precision", context_precision, context_precision_status),
     ):
         if metric_status in {"unavailable", "partial"} or (
             value is None and metric_status != "not_applicable"
@@ -101,15 +192,6 @@ def evaluate_score(
         < max(0.0, CONFIDENCE_THRESHOLD - EVALUATION_THRESHOLD_TOLERANCE)
     ):
         return {"trigger": True, "reason": "LLM judge confidence below threshold"}
-    if (
-        context_precision is not None
-        and context_precision
-        < max(
-            0.0,
-            CONTEXT_PRECISION_THRESHOLD - EVALUATION_THRESHOLD_TOLERANCE,
-        )
-    ):
-        return {"trigger": True, "reason": "context precision below threshold"}
     return {"trigger": False, "reason": "no escalation needed"}
 
 
@@ -214,7 +296,6 @@ Relevance: {context['evaluation_scores']['relevance']}
 LLM judge confidence (uncalibrated): {context['evaluation_scores']['confidence']}
 Faithfulness rationale: {context['evaluation_rationales'].get('faithfulness') or 'Unavailable'}
 Relevance rationale: {context['evaluation_rationales'].get('relevance') or 'Unavailable'}
-Context precision rationale: {context['evaluation_rationales'].get('context_precision') or 'Unavailable'}
 Confidence rationale: {context['evaluation_rationales'].get('confidence') or 'Unavailable'}
 
 RETRIEVED EVIDENCE
@@ -225,19 +306,71 @@ REQUEST PROCESSING FLOW
 {processing_flow}
 """
 
-    msg = MIMEText(body, "plain", "utf-8")
+    msg = MIMEMultipart("alternative")
     msg["From"] = EMAIL_FROM
     msg["To"] = EMAIL_TO
     msg["Subject"] = subject
+    msg.attach(MIMEText(body, "plain", "utf-8"))
+    before_answer, _, answer_and_after = body.partition(
+        "GENERATED ANSWER (PLAIN TEXT)\n"
+    )
+    _, answer_separator, after_answer = answer_and_after.partition(
+        "\n\nEVALUATION\n"
+    )
+    if answer_separator:
+        html_sections = (
+            html.escape(before_answer, quote=True).replace("\n", "<br>\n")
+            + "<h2>Answer</h2>"
+            + _markdown_email_html(context.get("generated_answer"))
+            + "<h2>Evaluation</h2>"
+            + html.escape(after_answer, quote=True).replace("\n", "<br>\n")
+        )
+    else:
+        html_sections = html.escape(body, quote=True).replace("\n", "<br>\n")
+    html_body = (
+        '<html><body style="font-family:Arial,sans-serif;color:#222;'
+        'line-height:1.6;max-width:760px;margin:auto">'
+        f"{html_sections}</body></html>"
+    )
+    msg.attach(MIMEText(html_body, "html", "utf-8"))
 
     try:
-        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as server:
-            server.starttls()
-            server.login(SMTP_USERNAME, SMTP_PASSWORD)
-            server.sendmail(EMAIL_FROM, EMAIL_TO, msg.as_string())
-        logger.info("Human handoff email sent successfully.")
-        return True
-    except Exception as e:
-        logger.error(f"Failed to send handoff email: {e}")
+        with observation(
+            "human_handoff.email.send",
+            as_type="tool",
+            input={
+                "reference_id": context.get("reference_id"),
+                "query_id": context.get("query_id"),
+                "priority": context.get("priority"),
+            },
+        ) as span:
+            logger.info(
+                "Sending human handoff email reference_id=%s query_id=%s.",
+                context.get("reference_id"),
+                context.get("query_id"),
+            )
+            try:
+                with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as server:
+                    server.starttls()
+                    server.login(SMTP_USERNAME, SMTP_PASSWORD)
+                    server.sendmail(EMAIL_FROM, EMAIL_TO, msg.as_string())
+            except Exception as error:
+                if span is not None:
+                    span.update(
+                        level="ERROR",
+                        status_message=type(error).__name__,
+                        output={"notification_status": "failed"},
+                    )
+                logger.exception(
+                    "Failed to send human handoff email reference_id=%s.",
+                    context.get("reference_id"),
+                )
+                return False
+            if span is not None:
+                span.update(output={"notification_status": "sent"})
+            logger.info("Human handoff email sent successfully.")
+            return True
+    except Exception:
+        logger.exception("Could not initialize human handoff email trace.")
         return False
 

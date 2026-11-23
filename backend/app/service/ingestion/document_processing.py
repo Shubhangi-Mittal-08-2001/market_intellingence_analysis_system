@@ -245,18 +245,14 @@ def process_document(
             ],
         },
     ) as span:
+        text_parts: List[str] = []
         for page_number, page_text in parsed_pages:
             page_metadata = {**metadata, "page_number": page_number}
             markdown_tables = find_markdown_tables(page_text)
             text_without_tables = remove_markdown_tables(page_text, markdown_tables)
 
             if text_without_tables.strip():
-                all_nodes.extend(
-                    _semantic_chunker.process(
-                        text=text_without_tables,
-                        metadata=page_metadata,
-                    )
-                )
+                text_parts.append(text_without_tables)
 
             for _, _, table_markdown in markdown_tables:
                 all_nodes.extend(
@@ -270,6 +266,29 @@ def process_document(
                     )
                 )
                 table_index += 1
+
+        # Experiment: semantic chunking receives the text from all pages at once.
+        # Text chunks therefore no longer have a reliable single page_number.
+        if text_parts:
+            all_nodes.extend(
+                _semantic_chunker.process(
+                    text="\n\n".join(text_parts),
+                    metadata=metadata,
+                )
+            )
+
+        # Previous page-wise text chunking, retained for easy rollback:
+        # for page_number, page_text in parsed_pages:
+        #     page_metadata = {**metadata, "page_number": page_number}
+        #     markdown_tables = find_markdown_tables(page_text)
+        #     text_without_tables = remove_markdown_tables(page_text, markdown_tables)
+        #     if text_without_tables.strip():
+        #         all_nodes.extend(
+        #             _semantic_chunker.process(
+        #                 text=text_without_tables,
+        #                 metadata=page_metadata,
+        #             )
+        #         )
         if span is not None:
             span.update(
                 output={
