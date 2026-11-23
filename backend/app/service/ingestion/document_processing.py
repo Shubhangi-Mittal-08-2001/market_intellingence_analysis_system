@@ -28,9 +28,7 @@ from app.config.embeddings import (
 from app.config.vector_store import create_vector_store
 from app.service.ingestion.captioning import generate_caption
 from app.service.ingestion.image_extraction import extract_images_from_document
-from app.service.ingestion.recursive_character_chunking import (
-    RecursiveCharacterChunker,
-)
+from app.service.ingestion.semantic_chunking import SemanticChunker
 from app.service.ingestion.table_extraction import (
     find_markdown_tables,
     remove_markdown_tables,
@@ -40,18 +38,29 @@ from app.observability.tracing import observation
 
 logger = logging.getLogger(__name__)
 
+_TRACE_PREVIEW_CHARACTERS = 500
+_TRACE_PREVIEW_ITEMS = 3
+
+
+def _trace_preview(text: str, limit: int = _TRACE_PREVIEW_CHARACTERS) -> str:
+    """Return a compact preview for traces without recording full documents."""
+    normalized = " ".join((text or "").split())
+    if len(normalized) <= limit:
+        return normalized
+    return f"{normalized[:limit].rstrip()}…"
+
 _embed_model: Optional[EmbeddingModel] = None
-_recursive_character_chunker: Optional[RecursiveCharacterChunker] = None
+_semantic_chunker: Optional[SemanticChunker] = None
 
 
 def initialize_services() -> None:
     """Initialize the embedding model and text chunker once per process."""
-    global _embed_model, _recursive_character_chunker
+    global _embed_model, _semantic_chunker
 
-    if _embed_model is not None and _recursive_character_chunker is not None:
+    if _embed_model is not None and _semantic_chunker is not None:
         return
     _embed_model = get_embedding_model()
-    _recursive_character_chunker = RecursiveCharacterChunker()
+    _semantic_chunker = SemanticChunker(_embed_model)
 
 
 def load_documents(file_path: str) -> List[Tuple[int, str]]:
@@ -173,7 +182,7 @@ def process_document(
 ) -> Dict[str, Any]:
     """Parse, chunk, enrich, embed, and persist a document's nodes."""
     initialize_services()
-    if _recursive_character_chunker is None:
+    if _semantic_chunker is None:
         raise RuntimeError("Document processing services were not initialized.")
 
     source_name = original_filename or Path(file_path).name
@@ -187,20 +196,53 @@ def process_document(
     logger.info("Parsing uploaded document: %s", source_name)
     with observation(
         "ingestion.parse",
-        input={"file_type": metadata["file_type"]},
-        metadata={"file_type": metadata["file_type"]},
+        input={
+            "filename": source_name,
+            "document_id": source_document_id,
+            "file_type": metadata["file_type"],
+        },
+        metadata={
+            "filename": source_name,
+            "document_id": source_document_id,
+            "file_type": metadata["file_type"],
+        },
     ) as span:
         parsed_pages = load_documents(file_path)
         if span is not None:
-            span.update(output={"pages": len(parsed_pages)})
+            span.update(
+                output={
+                    "pages": len(parsed_pages),
+                    "total_text_characters": sum(
+                        len(page_text) for _, page_text in parsed_pages
+                    ),
+                    "page_previews": [
+                        {
+                            "page_number": page_number,
+                            "characters": len(page_text),
+                            "preview": _trace_preview(page_text),
+                        }
+                        for page_number, page_text in parsed_pages[
+                            :_TRACE_PREVIEW_ITEMS
+                        ]
+                    ],
+                }
+            )
     all_nodes: List[BaseNode] = []
     table_index = 0
 
     with observation(
         "ingestion.chunk_and_extract_tables",
         input={
+            "filename": source_name,
             "file_type": metadata["file_type"],
             "pages": len(parsed_pages),
+            "page_previews": [
+                {
+                    "page_number": page_number,
+                    "preview": _trace_preview(page_text, 250),
+                }
+                for page_number, page_text in parsed_pages[:_TRACE_PREVIEW_ITEMS]
+            ],
         },
     ) as span:
         for page_number, page_text in parsed_pages:
@@ -210,7 +252,7 @@ def process_document(
 
             if text_without_tables.strip():
                 all_nodes.extend(
-                    _recursive_character_chunker.process(
+                    _semantic_chunker.process(
                         text=text_without_tables,
                         metadata=page_metadata,
                     )
@@ -229,7 +271,23 @@ def process_document(
                 )
                 table_index += 1
         if span is not None:
-            span.update(output={"chunks_and_tables": len(all_nodes), "tables": table_index})
+            span.update(
+                output={
+                    "chunks_and_tables": len(all_nodes),
+                    "tables": table_index,
+                    "chunk_previews": [
+                        {
+                            "content_type": node.metadata.get(
+                                "content_type", "text"
+                            ),
+                            "page_number": node.metadata.get("page_number"),
+                            "table_index": node.metadata.get("table_index"),
+                            "preview": _trace_preview(node.text),
+                        }
+                        for node in all_nodes[:_TRACE_PREVIEW_ITEMS]
+                    ],
+                }
+            )
 
     image_captions_generated = 0
     with observation(
@@ -251,7 +309,20 @@ def process_document(
                 all_nodes.append(TextNode(text=caption, metadata=caption_metadata))
                 image_captions_generated += 1
         if span is not None:
-            span.update(output={"images": image_captions_generated})
+            span.update(
+                output={
+                    "images": image_captions_generated,
+                    "caption_previews": [
+                        {
+                            "image_index": node.metadata.get("image_index"),
+                            "page_number": node.metadata.get("page_number"),
+                            "caption": _trace_preview(node.text),
+                        }
+                        for node in all_nodes
+                        if node.metadata.get("content_type") == "image_caption"
+                    ][:_TRACE_PREVIEW_ITEMS],
+                }
+            )
 
     if not all_nodes:
         raise ValueError(
@@ -299,9 +370,37 @@ def process_document(
 
     return {
         "filename": source_name,
+        "pages_processed": len(parsed_pages),
+        "tables_processed": table_index,
         "chunks_created": len(all_nodes),
         "content_types": content_types,
         "image_captions_generated": image_captions_generated,
         "embeddings_generated": embeddings_generated,
         "size_bytes": os.path.getsize(file_path),
+        "page_previews": [
+            {
+                "page_number": page_number,
+                "characters": len(page_text),
+                "preview": _trace_preview(page_text),
+            }
+            for page_number, page_text in parsed_pages[:_TRACE_PREVIEW_ITEMS]
+        ],
+        "chunk_previews": [
+            {
+                "content_type": node.metadata.get("content_type", "text"),
+                "page_number": node.metadata.get("page_number"),
+                "table_index": node.metadata.get("table_index"),
+                "preview": _trace_preview(node.text),
+            }
+            for node in all_nodes[:_TRACE_PREVIEW_ITEMS]
+        ],
+        "image_caption_previews": [
+            {
+                "image_index": node.metadata.get("image_index"),
+                "page_number": node.metadata.get("page_number"),
+                "caption": _trace_preview(node.text),
+            }
+            for node in all_nodes
+            if node.metadata.get("content_type") == "image_caption"
+        ][:_TRACE_PREVIEW_ITEMS],
     }

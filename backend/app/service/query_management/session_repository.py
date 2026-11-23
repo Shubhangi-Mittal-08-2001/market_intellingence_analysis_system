@@ -163,9 +163,14 @@ def _ensure_session_table(engine: Engine, quoted_table: str) -> None:
             session_id UUID PRIMARY KEY,
             user_id TEXT NOT NULL,
             created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            last_activity_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+            last_activity_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            context_summary JSONB NOT NULL DEFAULT '{{}}'::JSONB
         )
     """
+    add_context_summary = (
+        f"ALTER TABLE {quoted_table} ADD COLUMN IF NOT EXISTS "
+        "context_summary JSONB NOT NULL DEFAULT '{}'::JSONB"
+    )
     create_index = (
         f"CREATE INDEX IF NOT EXISTS {index_name} ON {quoted_table} "
         "(user_id, created_at, session_id)"
@@ -174,6 +179,7 @@ def _ensure_session_table(engine: Engine, quoted_table: str) -> None:
         with engine.begin() as connection:
             set_local_statement_timeout(connection)
             connection.exec_driver_sql(statement)
+            connection.exec_driver_sql(add_context_summary)
             connection.exec_driver_sql(create_index)
     except SQLAlchemyError as error:
         logger.error(

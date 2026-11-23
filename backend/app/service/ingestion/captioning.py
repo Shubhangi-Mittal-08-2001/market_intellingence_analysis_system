@@ -17,6 +17,8 @@ client = initialize_azure_openai_client()
 
 logger = logging.getLogger(__name__)
 
+_TRACE_CAPTION_CHARACTERS = 700
+
 
 def generate_caption(image_path: str, prompt: Optional[str] = None) -> str:
     """
@@ -70,7 +72,11 @@ def generate_caption(image_path: str, prompt: Optional[str] = None) -> str:
     )
     with observation(
         "llm.image_caption",
-        input={"image_bytes": len(image_bytes), "mime_type": mime_type},
+        input={
+            "image_bytes": len(image_bytes),
+            "mime_type": mime_type,
+            "caption_instructions": prompt[:500],
+        },
         metadata={"deployment": llm_deployment},
         as_type="generation",
         model=llm_deployment,
@@ -94,7 +100,12 @@ def generate_caption(image_path: str, prompt: Optional[str] = None) -> str:
         )
         caption_text = response.choices[0].message.content
         if span is not None:
-            span.update(output={"caption_characters": len(caption_text or "")})
+            span.update(
+                output={
+                    "caption_characters": len(caption_text or ""),
+                    "caption": (caption_text or "")[:_TRACE_CAPTION_CHARACTERS],
+                }
+            )
     
     if not caption_text:
         raise RuntimeError("The vision model returned an empty image caption.")

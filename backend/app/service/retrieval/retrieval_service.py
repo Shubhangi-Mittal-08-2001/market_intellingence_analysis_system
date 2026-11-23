@@ -12,6 +12,9 @@ from app.schema.retrieval import (
     RetrievedEvidence,
 )
 from app.observability.tracing import observation
+from app.service.document_management.repository import (
+    has_searchable_user_documents,
+)
 from app.service.retrieval.errors import RetrievalMethodError
 from app.service.retrieval.keyword_retriever import create_keyword_retriever
 from app.service.retrieval.market_sql_retriever import retrieve_market_data
@@ -158,10 +161,31 @@ def _retrieve(
         for method in plan.retrieval_methods
         if method not in excluded_methods
     ]
+    if (
+        any(method in {"semantic", "bm25"} for method in selected_methods)
+        and not has_searchable_user_documents(
+            user_id,
+            document_ids=document_ids,
+            document_id=document_id,
+        )
+    ):
+        skipped_document_methods = [
+            method for method in selected_methods if method in {"semantic", "bm25"}
+        ]
+        selected_methods = [
+            method for method in selected_methods if method not in {"semantic", "bm25"}
+        ]
+        logger.info(
+            "Skipped user-document retrieval because no active processed "
+            "documents with embedded chunks exist user_id=%s "
+            "skipped_methods=%s.",
+            user_id,
+            ",".join(skipped_document_methods),
+        )
     if not selected_methods:
         logger.info(
-            "Retrieval skipped because all planned methods were already run or "
-            "excluded methods=%s.",
+            "Retrieval skipped because no runnable methods remain "
+            "excluded_methods=%s.",
             ",".join(sorted(excluded_methods)),
         )
         return plan, []

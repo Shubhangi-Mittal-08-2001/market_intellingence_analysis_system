@@ -32,6 +32,7 @@ class QueryHistorySummary(BaseModel):
     llm_model: str | None
     human_handoff: dict[str, Any] | None
     answer: str | None
+    response_kind: str = "answer"
     evidence_sufficient: bool | None
     status: QueryStatus
     error_stage: str | None

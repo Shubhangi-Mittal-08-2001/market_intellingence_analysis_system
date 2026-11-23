@@ -9,6 +9,7 @@ from typing import Any
 
 from llama_index.core import SQLDatabase
 from llama_index.core.query_engine import NLSQLTableQueryEngine
+from openai import APIConnectionError
 from sqlalchemy import text
 from sqlalchemy import inspect
 from sqlglot import exp, parse
@@ -82,9 +83,26 @@ _COMPETITIVE_COVERAGE_REQUEST = re.compile(
     r"customer segments?|go[- ]to[- ]market|gtm)\b",
     re.I,
 )
+_EXPLICIT_MARKET_DATA_SOURCE = re.compile(
+    r"\b(?:persisted|saved|stored|available|existing|internal|market|"
+    r"structured)\s+(?:market\s+)?"
+    r"(?:data|records?|dataset|database|tables?)\b|"
+    r"\b(?:database|dataset|tables?)\b|"
+    r"\b(?:from|using|based on|in)\s+(?:the\s+)?"
+    r"(?:data|records?|tables?|dataset|database)\b",
+    re.I,
+)
 _BRAND_TOKEN_PATTERN = re.compile(
     r"\b(?:[A-Z][A-Za-z0-9]*[A-Z][A-Za-z0-9]*|[A-Z]{2,})\b"
 )
+
+
+def _use_raw_competitive_rows(query: str) -> bool:
+    """Keep the raw-row shortcut for broad requests, not explicit NL-to-SQL asks."""
+    return bool(
+        _COMPETITIVE_COVERAGE_REQUEST.search(query)
+        and not _EXPLICIT_MARKET_DATA_SOURCE.search(query)
+    )
 
 
 class _ReadOnlyMarketSQLDatabase(SQLDatabase):
@@ -192,7 +210,7 @@ def retrieve_market_data(
             # spending a model call generating SQL for questions whose
             # requested dimensions can be answered by the bounded allowlisted
             # market tables.
-            if _COMPETITIVE_COVERAGE_REQUEST.search(query):
+            if _use_raw_competitive_rows(query):
                 evidence = _retrieve_raw_market_evidence()
                 if span is not None:
                     span.update(
@@ -222,7 +240,7 @@ def retrieve_market_data(
                     requested_metrics,
                     calculate_rank=calculate_rank,
                 )
-                if _COMPETITIVE_COVERAGE_REQUEST.search(query):
+                if _use_raw_competitive_rows(query):
                     supplemental = _retrieve_raw_market_evidence()
                     known = {
                         (item.source, item.text, item.document_id, item.node_id)
@@ -277,11 +295,12 @@ def retrieve_market_data(
                         "stage": "generated_before_validation",
                     }
                 )
-            logger.debug(
-                "Market NL-to-SQL generated query before validation "
-                "sql_present=%s column_count=%d.",
-                bool(sql_query),
-                len(columns) if isinstance(columns, list) else 0,
+            logger.info(
+                "Market NL-to-SQL query generated before validation "
+                "request_query=%r generated_sql=%r columns=%r.",
+                query,
+                sql_query,
+                columns,
             )
             if not isinstance(rows, list) or not isinstance(columns, list):
                 logger.warning(
@@ -416,7 +435,7 @@ def retrieve_market_data(
                         retrieval_methods=["sql"],
                     )
                 )
-            if _COMPETITIVE_COVERAGE_REQUEST.search(query):
+            if _use_raw_competitive_rows(query):
                 supplemental = _retrieve_raw_market_evidence()
                 known = {
                     (item.source, item.text, item.document_id, item.node_id)
@@ -452,6 +471,30 @@ def retrieve_market_data(
             cause = error
             while cause.__cause__ is not None:
                 cause = cause.__cause__
+            if (
+                stage == "nl_to_sql_generation_and_execution"
+                and isinstance(error, APIConnectionError)
+                and _COMPETITIVE_COVERAGE_REQUEST.search(query)
+                and _EXPLICIT_MARKET_DATA_SOURCE.search(query)
+            ):
+                evidence = _retrieve_raw_market_evidence()
+                logger.warning(
+                    "NL-to-SQL model connection failed; using bounded raw "
+                    "allowlisted market rows for the explicit competitor-data "
+                    "request evidence_count=%d.",
+                    len(evidence),
+                )
+                if span is not None:
+                    span.update(
+                        output={
+                            "fallback": (
+                                "allowlisted_raw_market_rows_after_nl2sql_"
+                                "connection_failure"
+                            ),
+                            "result_count": len(evidence),
+                        }
+                    )
+                return evidence
             driver_error = getattr(cause, "orig", cause)
             diagnostic = getattr(driver_error, "diag", None)
             sqlstate = (

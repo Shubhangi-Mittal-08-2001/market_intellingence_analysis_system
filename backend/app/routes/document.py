@@ -35,7 +35,7 @@ from app.service.ingestion.document_processing import (
     deactivate_document_nodes,
     process_document,
 )
-from app.observability.tracing import observation
+from app.observability.tracing import observation, update_current_observation
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -58,9 +58,18 @@ async def upload_document(
         current_user.get("user_id"),
         file.filename,
     )
+    update_current_observation(
+        input={
+            "filename": file.filename,
+            "declared_content_type": file.content_type,
+            "user_id": str(current_user.get("user_id", "anonymous")),
+            "max_file_size_bytes": max_file_size,
+        }
+    )
 
     tmp_path = None
     document_id = None
+    content_sha256 = None
     reserved = False
     retry = False
     previous_document_ids: list[str] = []
@@ -69,6 +78,11 @@ async def upload_document(
         file_extension = Path(file.filename or "").suffix.lower()
         with observation(
             "documents.upload.validate_and_read",
+            input={
+                "filename": file.filename,
+                "file_extension": file_extension,
+                "declared_content_type": file.content_type,
+            },
             metadata={"file_extension": file_extension},
         ) as span:
             if not file.filename or file_extension not in allowed_file_types:
@@ -100,21 +114,38 @@ async def upload_document(
                     status_code=413,
                     detail=f"File size exceeds {max_file_size_kb} KB limit",
                 )
+            content_sha256 = hashlib.sha256(content).hexdigest()
             if span is not None:
-                span.update(output={"size_bytes": file_size})
+                span.update(
+                    output={
+                        "filename": file.filename,
+                        "file_extension": file_extension,
+                        "size_bytes": file_size,
+                        "sha256": content_sha256,
+                        "content_type": file.content_type
+                        or mimetypes.guess_type(file.filename)[0]
+                        or "application/octet-stream",
+                    }
+                )
 
         document_id = uuid4()
         content_type = mimetypes.guess_type(file.filename)[0] or file.content_type
         content_type = content_type or "application/octet-stream"
         upload_input = {
+            "filename": file.filename,
             "file_extension": file_extension,
             "content_type": content_type,
             "size_bytes": file_size,
+            "sha256": content_sha256,
         }
         with observation(
             "documents.upload.reserve",
             input=upload_input,
-            metadata={"file_extension": file_extension, "size_bytes": file_size},
+            metadata={
+                "filename": file.filename,
+                "file_extension": file_extension,
+                "size_bytes": file_size,
+            },
         ) as span:
             (
                 reserved,
@@ -125,7 +156,7 @@ async def upload_document(
                 reserve_document,
                 document_id=str(document_id),
                 user_id=str(current_user.get("user_id", "anonymous")),
-                content_hash=hashlib.sha256(content).hexdigest(),
+                content_hash=content_sha256,
                 filename=file.filename,
                 content_type=content_type,
                 file_data=content,
@@ -137,6 +168,9 @@ async def upload_document(
                     "reserved": reserved,
                     "retry": retry,
                     "status": existing_document["status"],
+                    "document_id": existing_document["document_id"],
+                    "duplicate": not reserved,
+                    "previous_document_ids": previous_document_ids,
                 })
         if not reserved:
             if existing_document["status"] == "processing":
@@ -149,7 +183,7 @@ async def upload_document(
                     status_code=409,
                     detail="The failed document could not be reserved for retry.",
                 )
-            return DocumentUploadResponse(
+            duplicate_response = DocumentUploadResponse(
                 document_id=existing_document["document_id"],
                 filename=existing_document["filename"],
                 status="already_processed",
@@ -162,6 +196,10 @@ async def upload_document(
                 embeddings_generated=existing_document["embeddings_generated"],
                 size_bytes=existing_document["size_bytes"],
             )
+            update_current_observation(
+                output=duplicate_response.model_dump(mode="json")
+            )
+            return duplicate_response
 
         with tempfile.NamedTemporaryFile(
             delete=False,
@@ -183,8 +221,16 @@ async def upload_document(
 
         with observation(
             "documents.upload.process",
-            input={**upload_input, "document_id": str(document_id)},
-            metadata={"file_extension": file_extension, "size_bytes": file_size},
+            input={
+                **upload_input,
+                "document_id": str(document_id),
+            },
+            metadata={
+                "filename": file.filename,
+                "document_id": str(document_id),
+                "file_extension": file_extension,
+                "size_bytes": file_size,
+            },
         ) as span:
             result = await run_in_threadpool(
                 process_document,
@@ -195,10 +241,17 @@ async def upload_document(
             )
             if span is not None:
                 span.update(output={
+                    "filename": result["filename"],
+                    "size_bytes": result["size_bytes"],
                     "chunks_created": result["chunks_created"],
                     "content_types": result["content_types"],
                     "image_captions_generated": result["image_captions_generated"],
                     "embeddings_generated": result["embeddings_generated"],
+                    "pages_processed": result["pages_processed"],
+                    "tables_processed": result["tables_processed"],
+                    "page_previews": result["page_previews"],
+                    "chunk_previews": result["chunk_previews"],
+                    "image_caption_previews": result["image_caption_previews"],
                 })
 
         with observation(
@@ -207,9 +260,16 @@ async def upload_document(
         ) as span:
             await run_in_threadpool(mark_document_processed, str(document_id), result)
             if span is not None:
-                span.update(output={"status": "processed"})
+                span.update(
+                    output={
+                        "status": "processed",
+                        "document_id": str(document_id),
+                        "chunks_created": result["chunks_created"],
+                        "embeddings_generated": result["embeddings_generated"],
+                    }
+                )
 
-        return DocumentUploadResponse(
+        upload_response = DocumentUploadResponse(
             document_id=document_id,
             filename=file.filename,
             status="processed",
@@ -220,11 +280,31 @@ async def upload_document(
             embeddings_generated=result["embeddings_generated"],
             size_bytes=file_size,
         )
+        update_current_observation(
+            output=upload_response.model_dump(mode="json")
+        )
+        return upload_response
 
-    except HTTPException:
+    except HTTPException as error:
+        update_current_observation(
+            output={
+                "status": "rejected",
+                "status_code": error.status_code,
+                "detail": error.detail,
+                "filename": file.filename,
+            }
+        )
         raise
 
     except Exception as error:
+        update_current_observation(
+            output={
+                "status": "failed",
+                "error_type": type(error).__name__,
+                "filename": file.filename,
+                "document_id": str(document_id) if document_id else None,
+            }
+        )
         logger.exception("[UPLOAD] Unexpected error while processing %s", file.filename)
         if reserved and document_id is not None:
             try:

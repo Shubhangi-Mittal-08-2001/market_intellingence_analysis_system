@@ -25,6 +25,9 @@ DocumentStatus = Literal["processing", "processed", "failed"]
 EvidenceStatus = Literal["sufficient", "insufficient"]
 AnswerStatus = Literal[
     "ready",
+    "clarification",
+    "out_of_scope",
+    "no_evidence",
     "pending_human_review",
     "handoff_notification_failed",
 ]
@@ -320,7 +323,7 @@ class RetrievalSummary(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    query_type: QueryType
+    query_type: QueryType | None = None
     retrieval_methods: list[RetrievalMethod]
     retrieved_evidence_count: int = Field(ge=0)
     cited_evidence_count: int = Field(ge=0)

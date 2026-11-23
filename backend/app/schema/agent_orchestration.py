@@ -95,6 +95,7 @@ class SpecialistState(TypedDict, total=False):
 
 
 class OrchestratorState(TypedDict, total=False):
+    query_id: str | None
     query: str
     user_id: str
     top_k: int

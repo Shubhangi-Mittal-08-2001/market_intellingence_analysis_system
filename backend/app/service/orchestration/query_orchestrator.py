@@ -521,6 +521,7 @@ def _synthesize(state: OrchestratorState) -> dict[str, Any]:
             query,
             evidence,
             agent_findings=agent_findings,
+            query_id=state.get("query_id"),
         )
     }
 
@@ -687,12 +688,14 @@ def run_orchestration(
     user_id: str,
     top_k: int,
     document_ids: list[str] | None = None,
+    query_id: str | None = None,
 ) -> OrchestrationResult:
     """Run RAG retrieval, selective agent collaboration, and answer synthesis."""
     logger.info("Starting query orchestration top_k=%d.", top_k)
     budget = current_query_budget()
     state = _ORCHESTRATOR_GRAPH.invoke(
         {
+            "query_id": query_id,
             "query": query,
             "user_id": user_id,
             "top_k": top_k,

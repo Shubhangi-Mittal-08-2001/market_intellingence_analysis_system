@@ -4,7 +4,7 @@ import logging
 from typing import Any, Dict, NoReturn
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from fastapi.concurrency import run_in_threadpool
 
 from app.schema.query_history import QueryHistoryDetail, QueryHistorySummary
@@ -45,6 +45,9 @@ from app.service.retrieval.errors import (
     RetrievalPipelineError,
 )
 from app.service.retrieval.query_service import execute_query
+from app.service.retrieval.conversation_memory import (
+    update_session_memory_after_response,
+)
 from app.observability.tracing import (
     observation,
     request_id_context,
@@ -180,6 +183,7 @@ async def pending_evaluation_reviews(
 )
 async def query_documents(
     request: RAGQueryRequest,
+    background_tasks: BackgroundTasks,
     http_response: Response,
     current_user: Dict[str, Any] = Depends(get_authenticated_query_user),
 ) -> RAGQueryResponse | RAGHandoffResponse:
@@ -220,9 +224,20 @@ async def query_documents(
                 str(current_user.get("user_id", "anonymous")),
                 user_email,
             )
+            if result.answer_status in {
+                "ready", "clarification", "out_of_scope", "no_evidence"
+            }:
+                background_tasks.add_task(
+                    update_session_memory_after_response,
+                    request.session_id,
+                    str(current_user.get("user_id", "anonymous")),
+                    result.query_id,
+                )
             http_response.status_code = (
                 200
-                if result.answer_status == "ready"
+                if result.answer_status in {
+                    "ready", "clarification", "out_of_scope", "no_evidence"
+                }
                 else 202
                 if result.answer_status == "pending_human_review"
                 else 503
@@ -259,7 +274,9 @@ async def query_documents(
                         ),
                     }
                 )
-            if result.answer_status != "ready":
+            if result.answer_status in {
+                "pending_human_review", "handoff_notification_failed"
+            }:
                 evaluation = result.evaluation
                 return RAGHandoffResponse(
                     query_id=result.query_id,

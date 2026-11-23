@@ -5,16 +5,16 @@ import './App.css'
 type Role = 'admin' | 'user'
 type DocumentRow = { document_id: string; filename: string; content_type: string; status: string; active_status: boolean; created_at: string; size_bytes: number; chunks_created: number }
 type SessionRow = { session_id: string; user_id?: string; created_at: string; last_activity_at: string }
-type QueryRow = { query_id: string; session_id: string; query: string; answer: string | null; status: string; created_at: string; completed_at?: string | null; sources?: Citation[]; document_selection?: { scope: 'all' | 'selected'; documents: { document_id: string; filename: string }[] } | null }
+type QueryRow = { query_id: string; session_id: string; query: string; answer: string | null; response_kind?: string; human_handoff?: { notification_status?: string } | null; status: string; created_at: string; completed_at?: string | null; sources?: Citation[]; document_selection?: { scope: 'all' | 'selected'; documents: { document_id: string; filename: string }[] } | null }
 type PendingReviewRow = { query_id: string; session_id: string; user_id: string; query: string; created_at: string; handoff_reason?: string | null; handoff_priority?: string | null; notification_status?: 'sent' | 'failed' | null }
 type ReviewEvidence = { evidence_id?: string; source_name?: string; text?: string; retrieval_phases?: string[] }
 type ReviewContext = { query_id: string; query: string; generated_answer: string; retrieved_evidence: ReviewEvidence[]; evaluation: { faithfulness?: number | null; relevance?: number | null; confidence?: number | null; handoff_reason?: string | null; rationale?: string | null; faithfulness_rationale?: string | null; relevance_rationale?: string | null } }
 type Citation = { citation_id: string; evidence_id?: string; source_name: string; publisher?: string | null; original_url?: string | null; publication_date?: string | null; page_number?: number | null; excerpt: string; evidence_origin?: string; evidence_type?: string; source_references?: string[] }
-type Answer = { query_id: string; session_id: string; query: string; answer?: string | null; answer_status?: string; handoff_reason?: string; citations?: Citation[]; retrieval_summary?: { cited_evidence_count: number; retrieved_evidence_count: number }; evaluation?: { confidence?: number | null; faithfulness?: number | null; relevance?: number | null } }
+type Answer = { query_id: string; session_id: string; query: string; answer?: string | null; answer_status?: string; response_kind?: string; human_handoff?: { notification_status?: string } | null; handoff_reason?: string; citations?: Citation[]; retrieval_summary?: { cited_evidence_count: number; retrieved_evidence_count: number }; evaluation?: { confidence?: number | null; faithfulness?: number | null; relevance?: number | null } }
 type Page = 'overview' | 'knowledge' | 'conversations' | 'profile' | 'reviews'
 type UploadStatus = { filename: string; phase: 'preparing' | 'uploading' | 'processing'; progress: number }
 
-const historyAnswerStatus = (status: string) => status === 'completed' ? 'ready' : status === 'started' ? 'processing' : 'failed'
+const historyAnswerStatus = (status: string, responseKind?: string, handoff?: { notification_status?: string } | null) => status === 'completed' ? responseKind === 'handoff' ? handoff?.notification_status === 'sent' ? 'pending_human_review' : 'handoff_notification_failed' : responseKind && responseKind !== 'answer' ? responseKind : 'ready' : status === 'started' ? 'processing' : 'failed'
 
 const API = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '')
 const ROLE_CLAIM = `${(import.meta.env.VITE_AUTH0_CUSTOM_NAMESPACE || 'https://stateful-agent.com').replace(/\/$/, '')}/roles`
@@ -45,7 +45,7 @@ function Icon({ name }: { name: string }) {
 }
 
 function AnswerState({ message }: { message: Answer }) {
-  if (message.answer_status === 'ready' && message.answer) return <FormattedAnswer text={message.answer} />
+  if (message.answer && ['ready', 'clarification', 'out_of_scope', 'no_evidence'].includes(message.answer_status || 'ready')) return <FormattedAnswer text={message.answer} />
   if (message.answer_status === 'processing') return <div className="searching-state" role="status"><span className="loading-spinner"/>Preparing your answer…</div>
   if (message.answer_status === 'pending_human_review') return <div className="handoff-note"><b>Your question has been escalated for human review.</b><p>A human evaluator has been notified and will take it from here. Your question is now with our review team.</p></div>
   if (message.answer_status === 'handoff_notification_failed') return <div className="handoff-note"><b>We couldn’t complete the automated review.</b><p>We couldn’t confirm that a human evaluator was notified. Please try again later or contact support for help.</p></div>
@@ -133,7 +133,7 @@ function AdminSessionList({ sessions }: { sessions: SessionRow[] }) {
 function App() {
   const auth = useAuth0()
   const { user, isAuthenticated, isLoading, loginWithRedirect, logout, getAccessTokenSilently } = auth
-  const [page, setPage] = useState<Page>('overview')
+  const [requestedPage, setRequestedPage] = useState<Page>('overview')
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [documents, setDocuments] = useState<DocumentRow[]>([])
@@ -178,6 +178,24 @@ function App() {
     const list = Array.isArray(roles) ? roles : roles ? [roles] : []
     return list.some(item => ['admin', 'market_admin'].includes(item.toLowerCase())) ? 'admin' : 'user'
   }, [isAuthenticated, user])
+
+  // Keep the visible page valid for the current role without correcting state in an effect.
+  const page: Page = role === 'admin'
+    ? requestedPage === 'profile' ? 'profile' : 'reviews'
+    : requestedPage === 'reviews' ? 'overview' : requestedPage
+  const setPage = setRequestedPage
+
+  useEffect(() => {
+    if (!error) return
+    const timeout = window.setTimeout(() => setError(''), 10000)
+    return () => window.clearTimeout(timeout)
+  }, [error])
+
+  useEffect(() => {
+    if (!notice) return
+    const timeout = window.setTimeout(() => setNotice(''), 6000)
+    return () => window.clearTimeout(timeout)
+  }, [notice])
 
   const adminUsers = useMemo(() => {
     const users = new Map<string, SessionRow[]>()
@@ -252,9 +270,6 @@ function App() {
   // The effect synchronizes the authenticated view with backend data; refresh updates state after its requests resolve.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void refresh() }, [refresh])
-  useEffect(() => {
-    if (role === 'admin' && page !== 'reviews' && page !== 'profile') setPage('reviews')
-  }, [role, page])
   useEffect(() => { void fetch(`${API}/health`).then(response => setServiceHealthy(response.ok)).catch(() => setServiceHealthy(false)) }, [])
   useEffect(() => {
     if (page !== 'reviews' || role !== 'admin') return
@@ -293,7 +308,7 @@ function App() {
       const previousScrollHeight = messageAreaRef.current?.scrollHeight ?? 0
       const history = await api<QueryRow[]>(`/queries?session_id=${encodeURIComponent(activeSession)}&limit=20&offset=${messages.length}`)
       const details = await Promise.all(history.map(row => api<QueryRow>(`/queries/${row.query_id}`).catch(() => row)))
-      const olderMessages = details.reverse().map(row => ({ ...row, answer_status: historyAnswerStatus(row.status), citations: row.sources }))
+      const olderMessages = details.reverse().map(row => ({ ...row, answer_status: historyAnswerStatus(row.status, row.response_kind, row.human_handoff), citations: row.sources }))
       setMessages(current => [...olderMessages, ...current])
       setMessagesHasMore(history.length === 20)
       requestAnimationFrame(() => {
@@ -319,7 +334,7 @@ function App() {
   }
   const loadConversation = async (sessionId: string) => {
     setActiveSession(sessionId); setPage('conversations'); setError('')
-    try { const history = await api<QueryRow[]>(`/queries?session_id=${encodeURIComponent(sessionId)}&limit=20&offset=0`); const details = await Promise.all(history.map(row => api<QueryRow>(`/queries/${row.query_id}`).catch(() => row))); setMessages(details.reverse().map(row => ({ ...row, answer_status: historyAnswerStatus(row.status), citations: row.sources }))); setMessagesHasMore(history.length === 20); setPendingPrompt(null) }
+    try { const history = await api<QueryRow[]>(`/queries?session_id=${encodeURIComponent(sessionId)}&limit=20&offset=0`); const details = await Promise.all(history.map(row => api<QueryRow>(`/queries/${row.query_id}`).catch(() => row))); setMessages(details.reverse().map(row => ({ ...row, answer_status: historyAnswerStatus(row.status, row.response_kind, row.human_handoff), citations: row.sources }))); setMessagesHasMore(history.length === 20); setPendingPrompt(null) }
     catch (e) { setError(humanError(e)) }
   }
   const openReview = async (queryId: string) => {

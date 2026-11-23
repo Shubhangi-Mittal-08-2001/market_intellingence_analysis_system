@@ -364,6 +364,38 @@ def get_latest_processed_user_document(user_id: str) -> dict[str, Any] | None:
     return dict(row) if row else None
 
 
+def has_searchable_user_documents(
+    user_id: str,
+    *,
+    document_ids: list[str] | None = None,
+    document_id: str | None = None,
+) -> bool:
+    """Check for active processed documents that actually have embedded chunks."""
+    _ensure_table()
+    conditions = [
+        "user_id = :user_id",
+        "active_status IS TRUE",
+        "status = 'processed'",
+        "chunks_created > 0",
+        "embeddings_generated > 0",
+    ]
+    parameters: dict[str, Any] = {"user_id": user_id}
+    if document_id is not None:
+        conditions.append("document_id = :document_id")
+        parameters["document_id"] = document_id
+    elif document_ids:
+        conditions.append("document_id IN :document_ids")
+        parameters["document_ids"] = document_ids
+    statement = text(
+        f"SELECT EXISTS (SELECT 1 FROM {_quoted_table_name} "
+        f"WHERE {' AND '.join(conditions)})"
+    )
+    if document_ids and document_id is None:
+        statement = statement.bindparams(bindparam("document_ids", expanding=True))
+    with _get_engine().connect() as connection:
+        return bool(connection.execute(statement, parameters).scalar())
+
+
 def get_selectable_user_documents(
     user_id: str,
     document_ids: list[str],

@@ -15,6 +15,9 @@ from app.observability.tracing import observation
 
 logger = logging.getLogger(__name__)
 
+_TRACE_TABLE_PREVIEW_CHARACTERS = 1200
+_TRACE_SUMMARY_PREVIEW_CHARACTERS = 700
+
 client = initialize_azure_openai_client()
 
 def summarize_table(table_md: str) -> str:
@@ -43,7 +46,10 @@ def summarize_table(table_md: str) -> str:
     try:
         with observation(
             "llm.table_summary",
-            input={"table_characters": len(table_md)},
+            input={
+                "table_characters": len(table_md),
+                "table_preview": table_md[:_TRACE_TABLE_PREVIEW_CHARACTERS],
+            },
             metadata={
                 "deployment": llm_deployment,
                 "response_format": "single_sentence",
@@ -59,7 +65,12 @@ def summarize_table(table_md: str) -> str:
             if summary:
                 summary = summary.strip()
             if span is not None:
-                span.update(output={"summary_characters": len(summary or "")})
+                span.update(
+                    output={
+                        "summary_characters": len(summary or ""),
+                        "summary": (summary or "")[:_TRACE_SUMMARY_PREVIEW_CHARACTERS],
+                    }
+                )
         if not summary:
             raise RuntimeError("The language model returned an empty table summary.")
         logger.debug("Generated table summary (%d characters).", len(summary))

@@ -18,6 +18,7 @@ from app.config.settings import (
     llm_deployment,
     primary_llm_provider,
     query_execution_table_name,
+    query_session_table_name,
     query_table_name,
 )
 from app.schema.agent_orchestration import OrchestrationResult
@@ -25,6 +26,7 @@ from app.schema.retrieval import RAGQueryResponse, RetrievedEvidence
 from app.service.document_management.repository import get_document_engine
 from app.service.query_management.errors import QueryLogPersistenceError
 from app.service.query_management.session_repository import (
+    _ensure_session_table,
     initialize_query_session_storage,
     touch_query_session,
 )
@@ -123,6 +125,7 @@ def complete_query_log(
     response: RAGQueryResponse,
     orchestration: OrchestrationResult,
     human_handoff: dict[str, Any],
+    conversation_context_used: dict[str, Any] | None = None,
 ) -> None:
     """Atomically persist the answer and its query-scoped execution context."""
     engine, quoted_table = _query_table()
@@ -142,6 +145,7 @@ def complete_query_log(
             llm_model = :llm_model,
             human_handoff = CAST(:human_handoff AS JSONB),
             answer = :answer,
+            response_kind = :response_kind,
             evidence_sufficient = :evidence_sufficient,
             sources = CAST(:sources AS JSONB),
             status = 'completed',
@@ -165,6 +169,17 @@ def complete_query_log(
         "llm_model": llm_deployment,
         "human_handoff": json.dumps(human_handoff, default=str),
         "answer": response.answer,
+        "response_kind": (
+            response.answer_status
+            if response.answer_status in {
+                "clarification", "out_of_scope", "no_evidence"
+            }
+            else "handoff"
+            if response.answer_status in {
+                "pending_human_review", "handoff_notification_failed"
+            }
+            else "answer"
+        ),
         "evidence_sufficient": response.evidence_status == "sufficient",
         "sources": json.dumps(
             [citation.model_dump(mode="json") for citation in response.citations]
@@ -190,6 +205,11 @@ def complete_query_log(
                 ),
                 "agent_findings": orchestration.agent_findings,
                 "human_handoff": human_handoff,
+                **(
+                    {"conversation_context_used": conversation_context_used}
+                    if conversation_context_used is not None
+                    else {}
+                ),
                 "llm_provider": primary_llm_provider,
                 "llm_model": llm_deployment,
                 "answer_citation_ids": [
@@ -306,6 +326,228 @@ def complete_query_log(
         len(orchestration.specialist_evidence),
         len(orchestration.agent_findings),
     )
+
+
+def complete_nonretrieval_query_log(
+    *,
+    query_id: UUID,
+    session_id: UUID,
+    user_id: str,
+    query: str,
+    answer: str,
+    response_kind: str,
+) -> None:
+    """Persist a clarification or scope response without fake retrieval data."""
+    engine, quoted_table = _query_table()
+    _ensure_query_log_table(engine, quoted_table)
+    statement = text(
+        f"""
+        UPDATE {quoted_table}
+        SET answer = :answer,
+            response_kind = :response_kind,
+            normalized_query = :normalized_query,
+            retrieval_methods = '[]'::JSONB,
+            retrieval_plan = NULL,
+            sources = '[]'::JSONB,
+            evidence_sufficient = FALSE,
+            status = 'completed',
+            error_stage = NULL,
+            completed_at = CURRENT_TIMESTAMP
+        WHERE query_id = :query_id
+          AND session_id = :session_id
+          AND user_id = :user_id
+          AND status = 'started'
+        """
+    )
+    _update_query_log(
+        engine,
+        statement,
+        {
+            "query_id": query_id,
+            "session_id": session_id,
+            "user_id": user_id,
+            "answer": answer,
+            "response_kind": response_kind,
+            "normalized_query": " ".join(query.split()).casefold()[:4000],
+        },
+        query_id=query_id,
+        session_id=session_id,
+    )
+
+
+def get_session_context_bundle(
+    *,
+    session_id: UUID,
+    user_id: str,
+    limit: int = 3,
+) -> dict[str, Any]:
+    """Load compact memory and recent completed turns for one owned session."""
+    engine, quoted_query_table = _query_table()
+    _ensure_query_log_table(engine, quoted_query_table)
+    quoted_session_table = engine.dialect.identifier_preparer.quote(
+        query_session_table_name
+    )
+    _ensure_session_table(engine, quoted_session_table)
+    with engine.connect() as connection:
+        session_row = connection.execute(
+            text(
+                f"SELECT context_summary FROM {quoted_session_table} "
+                "WHERE session_id = :session_id AND user_id = :user_id"
+            ),
+            {"session_id": session_id, "user_id": user_id},
+        ).mappings().first()
+        if session_row is None:
+            return {"summary": {}, "recent_turns": []}
+        rows = connection.execute(
+            text(
+                f"""
+                SELECT query_id, query_text, answer, response_kind, sources
+                FROM {quoted_query_table}
+                WHERE session_id = :session_id AND user_id = :user_id
+                  AND status = 'completed'
+                ORDER BY created_at DESC, query_id DESC
+                LIMIT :limit
+                """
+            ),
+            {"session_id": session_id, "user_id": user_id, "limit": limit},
+        ).mappings().all()
+    return {
+        "summary": _decode_json_object(session_row.get("context_summary")),
+        "recent_turns": [
+            _bounded_turn(row) for row in reversed(rows)
+        ],
+    }
+
+
+def get_session_memory_update_data(
+    *,
+    session_id: UUID,
+    user_id: str,
+    query_id: UUID,
+    limit: int = 8,
+) -> dict[str, Any] | None:
+    """Return recent turns only when the requested turn is the latest complete one."""
+    engine, quoted_query_table = _query_table()
+    _ensure_query_log_table(engine, quoted_query_table)
+    quoted_session_table = engine.dialect.identifier_preparer.quote(
+        query_session_table_name
+    )
+    _ensure_session_table(engine, quoted_session_table)
+    with engine.connect() as connection:
+        session_row = connection.execute(
+            text(
+                f"SELECT context_summary FROM {quoted_session_table} "
+                "WHERE session_id = :session_id AND user_id = :user_id"
+            ),
+            {"session_id": session_id, "user_id": user_id},
+        ).mappings().first()
+        if session_row is None:
+            return None
+        rows = connection.execute(
+            text(
+                f"""
+                SELECT query_id, query_text, answer, response_kind, sources
+                FROM {quoted_query_table}
+                WHERE session_id = :session_id AND user_id = :user_id
+                  AND status = 'completed'
+                ORDER BY created_at DESC, query_id DESC
+                LIMIT :limit
+                """
+            ),
+            {"session_id": session_id, "user_id": user_id, "limit": limit},
+        ).mappings().all()
+    if not rows or rows[0]["query_id"] != query_id:
+        return None
+    return {
+        "summary": _decode_json_object(session_row.get("context_summary")),
+        "turns": [_bounded_turn(row) for row in reversed(rows)],
+    }
+
+
+def save_session_context_summary(
+    *,
+    session_id: UUID,
+    user_id: str,
+    summary: dict[str, Any],
+    expected_last_query_id: str | None,
+) -> bool:
+    """Update session memory optimistically, avoiding stale background writes."""
+    engine = get_document_engine()
+    quoted_session_table = engine.dialect.identifier_preparer.quote(
+        query_session_table_name
+    )
+    _ensure_session_table(engine, quoted_session_table)
+    statement = text(
+        f"""
+        UPDATE {quoted_session_table}
+        SET context_summary = CAST(:summary AS JSONB)
+        WHERE session_id = :session_id AND user_id = :user_id
+          AND context_summary ->> 'last_query_id'
+              IS NOT DISTINCT FROM :expected_last_query_id
+        """
+    )
+    try:
+        with engine.begin() as connection:
+            set_local_statement_timeout(connection)
+            result = connection.execute(
+                statement,
+                {
+                    "session_id": session_id,
+                    "user_id": user_id,
+                    "summary": json.dumps(summary),
+                    "expected_last_query_id": expected_last_query_id,
+                },
+            )
+    except SQLAlchemyError as error:
+        logger.warning(
+            "Could not save session memory session_id=%s error_type=%s.",
+            session_id,
+            type(error).__name__,
+        )
+        return False
+    return result.rowcount == 1
+
+
+def _bounded_turn(row: Any) -> dict[str, Any]:
+    sources = _decode_json_list(row.get("sources"))
+    return {
+        "query_id": str(row["query_id"]),
+        "query": str(row.get("query_text") or "")[:700],
+        "answer": str(row.get("answer") or "")[:1200],
+        "response_kind": str(row.get("response_kind") or "answer"),
+        "sources": [
+            {
+                "citation_id": str(source.get("citation_id", ""))[:16],
+                "source_name": str(source.get("source_name", ""))[:120],
+            }
+            for source in sources[:5]
+            if isinstance(source, dict)
+        ],
+    }
+
+
+def _decode_json_object(value: Any) -> dict[str, Any]:
+    if isinstance(value, dict):
+        return value
+    if isinstance(value, str):
+        try:
+            decoded = json.loads(value)
+        except (TypeError, ValueError):
+            return {}
+        return decoded if isinstance(decoded, dict) else {}
+    return {}
+
+
+def _decode_json_list(value: Any) -> list[Any]:
+    if isinstance(value, list):
+        return value
+    if isinstance(value, str):
+        try:
+            decoded = json.loads(value)
+        except (TypeError, ValueError):
+            return []
+        return decoded if isinstance(decoded, list) else []
+    return []
     logger.info(
         "Updated query history record query_id=%s session_id=%s table=%s.",
         query_id,
@@ -548,7 +790,7 @@ def list_query_logs(
         f"""
         SELECT query_id, session_id, query_text, normalized_query, query_type,
                document_ids, document_selection,
-               llm_provider, llm_model, human_handoff, answer,
+               llm_provider, llm_model, human_handoff, answer, response_kind,
                evidence_sufficient, status, error_stage, created_at,
                completed_at
         FROM {quoted_table}
@@ -593,7 +835,7 @@ def get_query_log(
         f"""
         SELECT query_id, session_id, query_text, normalized_query, top_k,
                document_ids, document_selection,
-               query_type, retrieval_methods, retrieval_plan, answer,
+               query_type, retrieval_methods, retrieval_plan, answer, response_kind,
                llm_provider, llm_model, human_handoff, evidence_sufficient,
                sources, status, error_stage, created_at, completed_at
         FROM {quoted_table}
@@ -628,6 +870,7 @@ def _query_table() -> tuple[Engine, str]:
 
 def _normalize_query_row(row: dict[str, Any]) -> dict[str, Any]:
     row["query"] = row.pop("query_text")
+    row.setdefault("response_kind", "answer")
     for field, fallback in (
         ("document_ids", []),
         ("document_selection", None),
@@ -769,6 +1012,7 @@ def _ensure_query_log_table(engine: Engine, quoted_table: str) -> None:
             llm_model TEXT,
             human_handoff JSONB,
             answer TEXT,
+            response_kind TEXT NOT NULL DEFAULT 'answer',
             evidence_sufficient BOOLEAN,
             sources JSONB,
             status TEXT NOT NULL CHECK (
@@ -826,6 +1070,10 @@ def _ensure_query_log_table(engine: Engine, quoted_table: str) -> None:
     add_query_document_selection_column = (
         f"ALTER TABLE {quoted_table} "
         "ADD COLUMN IF NOT EXISTS document_selection JSONB"
+    )
+    add_query_response_kind_column = (
+        f"ALTER TABLE {quoted_table} "
+        "ADD COLUMN IF NOT EXISTS response_kind TEXT NOT NULL DEFAULT 'answer'"
     )
     add_llm_provider_column = (
         f"ALTER TABLE {quoted_execution_table} "
@@ -885,6 +1133,7 @@ def _ensure_query_log_table(engine: Engine, quoted_table: str) -> None:
             connection.exec_driver_sql(add_query_human_handoff_column)
             connection.exec_driver_sql(add_query_document_ids_column)
             connection.exec_driver_sql(add_query_document_selection_column)
+            connection.exec_driver_sql(add_query_response_kind_column)
             connection.exec_driver_sql(create_index)
             connection.exec_driver_sql(execution_table_statement)
             connection.exec_driver_sql(add_human_evaluation_column)

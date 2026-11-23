@@ -24,12 +24,24 @@ from app.service.query_management.errors import QueryLogPersistenceError
 from app.service.query_management.repository import (
     begin_query_log,
     complete_query_log,
+    complete_nonretrieval_query_log,
     fail_query_log,
 )
-from app.service.document_management.repository import get_selectable_user_documents
+from app.service.document_management.repository import (
+    get_selectable_user_documents,
+    has_searchable_user_documents,
+)
 from app.service.retrieval.errors import InvalidDocumentSelectionError
+from app.service.retrieval.query_processor import (
+    is_database_source_request,
+    is_document_source_request,
+)
 from app.service.query_budget import QUERY_DEADLINE_SECONDS, query_budget
 from app.service.retrieval.query_engines import evidence_trace_details
+from app.service.retrieval.conversation_memory import (
+    load_session_context,
+    route_conversation_query,
+)
 from app.service.orchestration.query_orchestrator import run_orchestration
 from app.service.evaluation.answer_evaluation_service import evaluate_final_answer
 from app.human_handoff.handoff_service import (
@@ -122,23 +134,146 @@ def _execute_query(
         if span is not None:
             span.update(output={"status": "started"})
     try:
+        context_bundle = load_session_context(session_id, user_id)
+        intent = route_conversation_query(request.query, context_bundle)
+        if intent.disposition in {"clarify", "out_of_scope"}:
+            # The intent router uses "clarify" internally, while the public
+            # response contract and persisted conversation history use
+            # "clarification". Keep that vocabulary boundary explicit.
+            response_kind = (
+                "clarification"
+                if intent.disposition == "clarify"
+                else "out_of_scope"
+            )
+            assistant_message = intent.response or (
+                "What market, company, product, or document are you asking about?"
+            )
+            response = RAGQueryResponse(
+                query_id=query_id,
+                session_id=session_id,
+                query=request.query,
+                answer=assistant_message,
+                answer_status=response_kind,
+                evidence_status="insufficient",
+                citations=[],
+                retrieval_summary=RetrievalSummary(
+                    query_type=None,
+                    retrieval_methods=[],
+                    retrieved_evidence_count=0,
+                    cited_evidence_count=0,
+                ),
+            )
+            complete_nonretrieval_query_log(
+                query_id=query_id,
+                session_id=session_id,
+                user_id=user_id,
+                query=request.query,
+                answer=assistant_message,
+                response_kind=response_kind,
+            )
+            update_current_observation(
+                output={
+                    "answer_status": response_kind,
+                    "answer": assistant_message,
+                    "follow_up_context_used": intent.is_follow_up,
+                }
+            )
+            logger.info(
+                "Query answered before retrieval query_id=%s session_id=%s "
+                "answer_status=%s follow_up=%s.",
+                query_id,
+                session_id,
+                response_kind,
+                intent.is_follow_up,
+            )
+            return response
+
+        effective_query = intent.resolved_query or request.query
+        conversation_context_used = (
+            {
+                "is_follow_up": True,
+                "resolved_query": effective_query,
+                "context_query_ids": [
+                    turn.get("query_id")
+                    for turn in context_bundle.get("recent_turns", [])[-3:]
+                    if turn.get("query_id")
+                ],
+            }
+            if intent.is_follow_up
+            else None
+        )
+        if (
+            is_document_source_request(request.query)
+            and not is_database_source_request(request.query)
+            and not has_searchable_user_documents(
+                user_id,
+                document_ids=selected_document_ids or None,
+            )
+        ):
+            no_documents_message = (
+                "I couldn't find any uploaded documents that have been "
+                "processed and indexed for this account. Upload and process "
+                "the relevant research documents, then ask again."
+            )
+            no_documents_response = RAGQueryResponse(
+                query_id=query_id,
+                session_id=session_id,
+                query=request.query,
+                answer=no_documents_message,
+                answer_status="no_evidence",
+                evidence_status="insufficient",
+                citations=[],
+                retrieval_summary=RetrievalSummary(
+                    query_type=None,
+                    retrieval_methods=[],
+                    retrieved_evidence_count=0,
+                    cited_evidence_count=0,
+                ),
+            )
+            complete_nonretrieval_query_log(
+                query_id=query_id,
+                session_id=session_id,
+                user_id=user_id,
+                query=request.query,
+                answer=no_documents_message,
+                response_kind="no_evidence",
+            )
+            update_current_observation(
+                output={
+                    "answer_status": "no_evidence",
+                    "answer": no_documents_message,
+                    "follow_up_context_used": intent.is_follow_up,
+                    "retrieval_skipped_reason": "no_searchable_user_documents",
+                }
+            )
+            logger.info(
+                "Document-only request answered before orchestration because "
+                "the user has no searchable documents query_id=%s "
+                "session_id=%s follow_up=%s.",
+                query_id,
+                session_id,
+                intent.is_follow_up,
+            )
+            return no_documents_response
+
         with observation(
             "query.retrieval",
             as_type="chain",
             input={
                 "query_id": str(query_id),
                 "session_id": str(session_id),
-                "query": request.query,
+                "query": effective_query,
                 "top_k": request.top_k,
                 "document_ids": selected_document_ids,
                 "document_selection": document_selection,
             },
         ) as span:
             orchestration = run_orchestration(
-                query=request.query,
+                query=effective_query,
                 user_id=user_id,
                 top_k=request.top_k,
                 document_ids=selected_document_ids,
+                query_id=str(query_id),
             )
             plan = orchestration.plan
             evidence = orchestration.evidence
@@ -193,9 +328,64 @@ def _execute_query(
                         },
                     }
                 )
+        if not evidence:
+            no_evidence_message = (
+                "I couldn't find relevant evidence for that request in the "
+                "available market data or indexed research. Try naming the "
+                "company, market, or time period more specifically. If you're "
+                "asking about your own material, upload and process the relevant "
+                "documents, then ask again."
+            )
+            no_evidence_response = RAGQueryResponse(
+                query_id=query_id,
+                session_id=session_id,
+                query=request.query,
+                answer=no_evidence_message,
+                answer_status="no_evidence",
+                evidence_status="insufficient",
+                citations=[],
+                retrieval_summary=RetrievalSummary(
+                    query_type=plan.query_type,
+                    retrieval_methods=list(plan.retrieval_methods),
+                    retrieved_evidence_count=0,
+                    cited_evidence_count=0,
+                ),
+            )
+            no_handoff = {
+                "triggered": False,
+                "reason": None,
+                "notification_status": "not_required",
+                "reference_id": None,
+                "priority": None,
+            }
+            complete_query_log(
+                query_id=query_id,
+                session_id=session_id,
+                user_id=user_id,
+                response=no_evidence_response,
+                orchestration=orchestration,
+                human_handoff=no_handoff,
+                conversation_context_used=conversation_context_used,
+            )
+            update_current_observation(
+                output={
+                    "answer_status": "no_evidence",
+                    "answer": no_evidence_message,
+                    "follow_up_context_used": intent.is_follow_up,
+                }
+            )
+            logger.info(
+                "No-evidence response returned without evaluation or handoff "
+                "query_id=%s session_id=%s retrieval_methods=%s.",
+                query_id,
+                session_id,
+                ",".join(plan.retrieval_methods),
+            )
+            return no_evidence_response
+
         # Judge only after existing answer repair and citation validation finish.
         evaluation = evaluate_final_answer(
-            request.query,
+            effective_query,
             generated.answer,
             evidence,
         )
@@ -376,6 +566,7 @@ def _execute_query(
                     response=response,
                     orchestration=orchestration,
                     human_handoff=human_handoff,
+                    conversation_context_used=conversation_context_used,
                 )
             except QueryLogPersistenceError as persistence_error:
                 logger.error(

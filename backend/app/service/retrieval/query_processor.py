@@ -52,30 +52,36 @@ _COMPETITOR_STRUCTURED_CUES = re.compile(
     re.I,
 )
 _COMPETITOR_COMPARISON_CUES = re.compile(
-    r"\b(?:compare|comparison|contrast|competitive analysis|"
-    r"competitor analysis|competitive positioning|competitor positioning|"
-    r"competitor(?:s)?|vendors?)\b.{0,100}\b(?:position(?:ing)?|"
-    r"capabilit(?:y|ies)|features?|products?|pricing|prices|"
-    r"customer segments?|segments?|go[- ]to[- ]market|gtm|"
-    r"sales|distribution|market share|differentiation)\b|"
-    r"\b(?:position(?:ing)?|capabilit(?:y|ies)|features?|products?|"
-    r"pricing|prices|customer segments?|segments?|go[- ]to[- ]market|"
-    r"gtm|sales|distribution|market share|differentiation)\b"
-    r".{0,100}\b(?:compare|comparison|contrast|competitors?|vendors?)\b",
+    r"\b(?:compare|comparison|contrast|rank(?:ing)?|competitive analysis|"
+    r"competitor analysis)\b.{0,100}\b(?:competitors?|vendors?|products?|"
+    r"position(?:ing)?|capabilit(?:y|ies)|features?|pricing|prices|"
+    r"customer segments?|segments?|go[- ]to[- ]market|gtm|sales|"
+    r"distribution|market share|differentiation)\b|"
+    r"\b(?:competitors?|vendors?|products?|position(?:ing)?|"
+    r"capabilit(?:y|ies)|features?|pricing|prices|customer segments?|"
+    r"segments?|go[- ]to[- ]market|gtm|sales|distribution|market share|"
+    r"differentiation)\b.{0,100}\b(?:compare|comparison|contrast|"
+    r"rank(?:ing)?|competitive analysis|competitor analysis)\b",
     re.I,
 )
 _DOCUMENT_CONTEXT_CUES = re.compile(
-    r"\b(?:documents?|reports?(?![- ](?:stated|reported|based))|pdf|docx|"
+    r"\b(?:docs?|documents?|reports?(?![- ](?:stated|reported|based))|pdf|docx|"
     r"spreadsheets?|attachments?)\b|"
     r"\b(?:my|uploaded)\s+files?\b"
 )
 _DATABASE_SOURCE_CUES = re.compile(
-    r"\b(?:structured\s+)?(?:database|dataset|sql|tables?)\b"
+    r"\b(?:structured\s+)?(?:database|dataset|sql|tables?)\b|"
+    r"\b(?:persisted|saved|stored|available|existing|internal|market|"
+    r"structured)\s+(?:market\s+)?(?:data|records?|dataset|database|tables?)\b|"
+    r"\b(?:from|using|based on|in)\s+(?:the\s+)?"
+    r"(?:data|records?|tables?|dataset|database)\b",
+    re.I,
 )
 _DOCUMENT_SOURCE_CUES = re.compile(
     r"\b(?:uploaded|provided|attached|my)\s+(?:[\w-]+\s+){0,3}"
-    r"(?:documents?|files?|reports?|pdfs?|spreadsheets?)\b|"
-    r"\bonly\s+(?:the\s+)?(?:documents?|files?|reports?|pdfs?|spreadsheets?)\b"
+    r"(?:docs?|documents?|files?|reports?|pdfs?|spreadsheets?)\b|"
+    r"\bonly\s+(?:the\s+)?(?:docs?|documents?|files?|reports?|pdfs?|spreadsheets?)\b",
+    re.I,
 )
 _DOCUMENT_SUMMARY_CUES = re.compile(
     r"\b(?:summari[sz](?:e|es|ed|ing)?|summar(?:y|ies)|findings?|"
@@ -125,6 +131,16 @@ def is_document_summary_query(query: str) -> bool:
     )
 
 
+def is_document_source_request(query: str) -> bool:
+    """Return whether the user explicitly asks to use their documents."""
+    return _has_positive_source(query.casefold(), _DOCUMENT_SOURCE_CUES)
+
+
+def is_database_source_request(query: str) -> bool:
+    """Return whether the user explicitly asks to use persisted structured data."""
+    return _has_positive_source(query.casefold(), _DATABASE_SOURCE_CUES)
+
+
 def is_market_data_query(normalized_query: str) -> bool:
     """Identify questions about the shared competitor and product datasets."""
     database_requested = _has_positive_source(
@@ -165,6 +181,11 @@ def classify_query(normalized_query: str) -> QueryClassification:
             reason,
             exact_match=exact_match,
         )
+    if database_requested:
+        return _classification_from_methods(
+            ["sql"],
+            "The user explicitly requested stored structured data without requesting uploaded documents.",
+        )
     industry_signal_requested = bool(
         _INDUSTRY_SIGNAL_CUES.search(normalized_query)
     )
@@ -195,11 +216,6 @@ def classify_query(normalized_query: str) -> QueryClassification:
                 "structured retrieval is added only for requested competitor data."
             ),
             exact_match=bool(_QUOTED_TEXT.search(normalized_query)),
-        )
-    if database_requested:
-        return _classification_from_methods(
-            ["sql"],
-            "The query requests evidence from the structured database.",
         )
     if documents_requested:
         return _classification_from_methods(
@@ -295,7 +311,6 @@ def _classify_ambiguous_query(normalized_query: str) -> QueryClassification:
                     {"role": "user", "content": normalized_query},
                 ],
                 response_format={"type": "json_object"},
-                temperature=0,
             )
             content = response.choices[0].message.content
             if not content:

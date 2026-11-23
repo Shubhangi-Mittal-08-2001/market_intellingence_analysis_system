@@ -442,6 +442,7 @@ def generate_answer(
     evidence: list[RetrievedEvidence],
     *,
     agent_findings: list[dict[str, Any]] | None = None,
+    query_id: str | None = None,
 ) -> GeneratedAnswer:
     """Generate and validate one answer from the already fused evidence."""
     if not evidence:
@@ -496,6 +497,11 @@ def generate_answer(
     evidence_prompt_characters = sum(
         len(_format_answer_evidence(index, item))
         for index, item in answer_context
+    )
+    logger.info(
+        "Final answer-generation query query_id=%s query=%r.",
+        query_id or "-",
+        answer_query,
     )
     logger.debug(
         "Answer synthesis started evidence_count=%d query_length=%d "
