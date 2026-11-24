@@ -268,3 +268,7 @@ These are request-envelope tests and are not included in the 50-query set.
 
 ------------
 tavily:Search the web for the latest electric vehicle battery
+tavily+agent=Compare Apple and Samsung’s latest smartphone strategies, 
+focusing on product launches, pricing, market share, and international expansion.
+tavily+agent = Compare Tesla and BYD’s latest EV market strategies, including sales growth, pricing, 
+battery technology, and expansion plans.

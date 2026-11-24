@@ -222,7 +222,7 @@ def _context_items(
     """Build source-addressable context records for prompts and specialist findings."""
     items = [
         {
-            "id": f"E{item.evidence_id}",
+            "id": item.evidence_id,
             "source": item.source,
             "evidence_kind": (
                 "structured SQL record"
