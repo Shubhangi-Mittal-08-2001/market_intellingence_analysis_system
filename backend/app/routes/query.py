@@ -265,9 +265,6 @@ async def query_documents(
                         ],
                         "citation_count": len(result.citations),
                         "evidence_status": result.evidence_status,
-                        "external_verification_status": (
-                            result.external_verification_status
-                        ),
                         "retrieval_summary": result.retrieval_summary.model_dump(
                             mode="json"
                         ),

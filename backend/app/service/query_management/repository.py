@@ -196,7 +196,8 @@ def complete_query_log(
         "response_kind": (
             response.answer_status
             if response.answer_status in {
-                "clarification", "out_of_scope", "no_evidence"
+                "clarification", "out_of_scope", "temporarily_unavailable",
+                "no_evidence"
             }
             else "handoff"
             if response.answer_status in {
@@ -253,9 +254,6 @@ def complete_query_log(
             if orchestration.generated_answer.quality is not None
             else None
         ),
-        "external_verification_status": (
-            response.external_verification_status
-        ),
         "llm_provider": primary_llm_provider,
         "llm_model": llm_deployment,
             "human_handoff": _json_dumps(human_handoff),
@@ -265,7 +263,7 @@ def complete_query_log(
         INSERT INTO {quoted_execution_table} (
             query_id, session_id, user_id, retrieval_plan, retrieval_summary,
             retrieved_evidence, orchestration, answer_quality,
-            external_verification_status, llm_provider, llm_model,
+            llm_provider, llm_model,
             human_handoff
         ) VALUES (
             :query_id, :session_id, :user_id,
@@ -274,7 +272,7 @@ def complete_query_log(
             CAST(:retrieved_evidence AS JSONB),
             CAST(:orchestration AS JSONB),
             CAST(:answer_quality AS JSONB),
-            :external_verification_status, :llm_provider, :llm_model,
+            :llm_provider, :llm_model,
             CAST(:human_handoff AS JSONB)
         )
         ON CONFLICT (query_id) DO UPDATE SET
@@ -285,7 +283,6 @@ def complete_query_log(
             retrieved_evidence = EXCLUDED.retrieved_evidence,
             orchestration = EXCLUDED.orchestration,
             answer_quality = EXCLUDED.answer_quality,
-            external_verification_status = EXCLUDED.external_verification_status,
             llm_provider = EXCLUDED.llm_provider,
             llm_model = EXCLUDED.llm_model,
             human_handoff = EXCLUDED.human_handoff
@@ -1084,7 +1081,6 @@ def _ensure_query_log_table(engine: Engine, quoted_table: str) -> None:
             retrieved_evidence JSONB NOT NULL,
             orchestration JSONB NOT NULL,
             answer_quality JSONB,
-            external_verification_status TEXT NOT NULL,
             llm_provider TEXT,
             llm_model TEXT,
             human_handoff JSONB,
@@ -1095,6 +1091,10 @@ def _ensure_query_log_table(engine: Engine, quoted_table: str) -> None:
     add_human_evaluation_column = (
         f"ALTER TABLE {quoted_execution_table} "
         "ADD COLUMN IF NOT EXISTS human_evaluation JSONB"
+    )
+    drop_external_verification_status_column = (
+        f"ALTER TABLE {quoted_execution_table} "
+        "DROP COLUMN IF EXISTS external_verification_status"
     )
     add_query_llm_provider_column = (
         f"ALTER TABLE {quoted_table} "
@@ -1181,6 +1181,7 @@ def _ensure_query_log_table(engine: Engine, quoted_table: str) -> None:
             connection.exec_driver_sql(add_query_response_kind_column)
             connection.exec_driver_sql(create_index)
             connection.exec_driver_sql(execution_table_statement)
+            connection.exec_driver_sql(drop_external_verification_status_column)
             connection.exec_driver_sql(add_human_evaluation_column)
             connection.exec_driver_sql(add_llm_provider_column)
             connection.exec_driver_sql(add_llm_model_column)

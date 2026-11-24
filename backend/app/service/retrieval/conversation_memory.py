@@ -10,7 +10,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from app.config.llm import initialize_azure_openai_client
-from app.config.settings import llm_deployment
+from app.config.settings import llm_deployment, primary_llm_provider
 from app.observability.tracing import observation
 from app.service.query_management.repository import (
     get_session_context_bundle,
@@ -19,6 +19,31 @@ from app.service.query_management.repository import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _completion_token_limit(token_limit: int) -> dict[str, int]:
+    """Return the token-limit parameter supported by the selected API."""
+    # Google's OpenAI-compatible endpoint accepts max_tokens; Azure's current
+    # reasoning deployments use max_completion_tokens.
+    parameter = (
+        "max_tokens"
+        if primary_llm_provider == "gemini"
+        else "max_completion_tokens"
+    )
+    return {parameter: token_limit}
+
+
+def _provider_error_detail(error: Exception) -> str:
+    """Extract a bounded provider error body when the SDK exposes one."""
+    body = getattr(error, "body", None)
+    if body is None:
+        response = getattr(error, "response", None)
+        if response is not None:
+            try:
+                body = response.json()
+            except Exception:
+                body = getattr(response, "text", None)
+    return str(body or error)[:1000]
 
 _OUT_OF_SCOPE_REPLY = (
     "I can help with product market-entry and launch research, customer "
@@ -42,7 +67,7 @@ class QueryIntent(BaseModel):
 
 class QueryScopeDecision(BaseModel):
     """First-step scope decision, independent of session memory."""
-    disposition: Literal["in_scope", "out_of_scope"]
+    disposition: Literal["in_scope", "out_of_scope", "unavailable"]
     response: str | None = Field(default=None, max_length=1200)
 
 
@@ -88,9 +113,9 @@ def classify_query_scope(query: str) -> QueryScopeDecision:
                 timeout=20.0
             ).chat.completions.create(
                 model=llm_deployment,
-                messages=[{"role": "system", "content": prompt}],
+                messages=[{"role": "user", "content": prompt}],
                 response_format={"type": "json_object"},
-                max_completion_tokens=1200,
+                **_completion_token_limit(1200),
             )
             choice = response.choices[0]
             failure_stage = "response_content"
@@ -116,21 +141,23 @@ def classify_query_scope(query: str) -> QueryScopeDecision:
             return decision
         except Exception as error:
             logger.exception(
-                "Query scope classification failed stage=%s error_type=%s.",
+                "Query scope classification failed stage=%s error_type=%s detail=%s.",
                 failure_stage,
                 type(error).__name__,
+                _provider_error_detail(error),
             )
             if span is not None:
                 span.update(
                     level="ERROR",
                     status_message=f"scope_classification_{failure_stage}",
-                    output={"disposition": "out_of_scope", "fallback": True},
+                    output={"disposition": "unavailable", "fallback": True},
                 )
             return QueryScopeDecision(
-                disposition="out_of_scope",
+                disposition="unavailable",
                 response=(
-                    "I can help with market-entry and product-launch research, "
-                    "including markets, customers, competitors, and related trends."
+                    "I couldn’t process the request service is temporarily "
+                    "unavailable. Please try again in a moment, or come back "
+                    "later."
                 ),
             )
 
@@ -214,10 +241,10 @@ def route_conversation_query(
                 timeout=15.0
             ).chat.completions.create(
                 model=llm_deployment,
-                messages=[{"role": "system", "content": prompt}],
+                messages=[{"role": "user", "content": prompt}],
                 response_format={"type": "json_object"},
                 # The budget includes reasoning tokens as well as the JSON reply.
-                max_completion_tokens=1600,
+                **_completion_token_limit(1600),
             )
             choice = response.choices[0]
             failure_stage = "response_content"
@@ -332,9 +359,9 @@ def _update_session_memory(
         )
         response = initialize_azure_openai_client().chat.completions.create(
             model=llm_deployment,
-            messages=[{"role": "system", "content": prompt}],
+            messages=[{"role": "user", "content": prompt}],
             response_format={"type": "json_object"},
-            max_completion_tokens=400,
+            **_completion_token_limit(400),
         )
         content = response.choices[0].message.content
         if not content:

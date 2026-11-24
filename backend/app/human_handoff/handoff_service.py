@@ -65,28 +65,56 @@ def _inline_markdown_html(value: str) -> str:
 
 
 def _markdown_email_html(value: Any) -> str:
-    """Render headings, paragraphs, and lists in an answer as safe email HTML."""
+    """Render the answer's common Markdown blocks as safe email HTML."""
     rendered: list[str] = []
     list_tag: str | None = None
     lines = str(value or "Unavailable").splitlines()
     index = 0
+
+    def close_list() -> None:
+        nonlocal list_tag
+        if list_tag:
+            rendered.append(f"</{list_tag}>")
+            list_tag = None
+
     while index < len(lines):
         line = lines[index].strip()
         if not line:
-            if list_tag:
-                rendered.append(f"</{list_tag}>")
-                list_tag = None
+            close_list()
             index += 1
             continue
-        heading = re.match(r"^(#{1,3})\s+(.+)$", line)
+        fence = re.match(r"^```([^`]*)$", line)
+        if fence:
+            close_list()
+            code_lines: list[str] = []
+            index += 1
+            while index < len(lines) and not lines[index].strip().startswith("```"):
+                code_lines.append(lines[index])
+                index += 1
+            rendered.append(
+                '<pre style="white-space:pre-wrap;background:#f3f4f6;padding:12px;'
+                'border-radius:6px;overflow-wrap:anywhere"><code>'
+                + html.escape("\n".join(code_lines), quote=True)
+                + "</code></pre>"
+            )
+            index += 1
+            continue
+        heading = re.match(r"^(#{1,6})\s+(.+)$", line)
         bullet = re.match(r"^[-*+]\s+(.+)$", line)
         numbered = re.match(r"^\d+[.)]\s+(.+)$", line)
+        quote = re.match(r"^>\s?(.*)$", line)
+        if re.match(r"^(?:Table Summary|Original Table):\s*$", line, re.IGNORECASE):
+            close_list()
+            rendered.append(
+                '<p style="margin:12px 0 4px;color:#374151">'
+                f"<strong>{_inline_markdown_html(line.rstrip(':'))}</strong></p>"
+            )
+            index += 1
+            continue
         if line.startswith("|") and index + 1 < len(lines) and re.match(
             r"^\|?\s*:?-{3,}", lines[index + 1].strip()
         ):
-            if list_tag:
-                rendered.append(f"</{list_tag}>")
-                list_tag = None
+            close_list()
             rows: list[list[str]] = []
             while index < len(lines) and lines[index].strip().startswith("|"):
                 row = lines[index].strip()
@@ -98,24 +126,27 @@ def _markdown_email_html(value: Any) -> str:
                 index += 1
             if rows:
                 headers, *body_rows = rows
-                rendered.append("<table><thead><tr>")
+                rendered.append(
+                    '<table style="border-collapse:collapse;width:100%;margin:12px 0">'
+                    "<thead><tr>"
+                )
                 rendered.extend(
-                    f"<th>{_inline_markdown_html(cell)}</th>"
+                    '<th style="text-align:left;background:#f3f4f6;padding:8px;'
+                    f'border:1px solid #d1d5db">{_inline_markdown_html(cell)}</th>'
                     for cell in headers
                 )
                 rendered.append("</tr></thead><tbody>")
                 for row in body_rows:
                     rendered.append("<tr>")
                     rendered.extend(
-                        f"<td>{_inline_markdown_html(cell)}</td>"
+                        '<td style="vertical-align:top;padding:8px;'
+                        f'border:1px solid #d1d5db">{_inline_markdown_html(cell)}</td>'
                         for cell in row
                     )
                     rendered.append("</tr>")
                 rendered.append("</tbody></table>")
         elif heading:
-            if list_tag:
-                rendered.append(f"</{list_tag}>")
-                list_tag = None
+            close_list()
             level = min(len(heading.group(1)) + 1, 4)
             rendered.append(
                 f"<h{level}>{_inline_markdown_html(heading.group(2))}</h{level}>"
@@ -131,14 +162,23 @@ def _markdown_email_html(value: Any) -> str:
             content = (bullet or numbered).group(1)
             rendered.append(f"<li>{_inline_markdown_html(content)}</li>")
             index += 1
+        elif quote:
+            close_list()
+            rendered.append(
+                '<blockquote style="margin:10px 0;padding:8px 14px;'
+                'border-left:3px solid #9ca3af;color:#4b5563">'
+                f"{_inline_markdown_html(quote.group(1))}</blockquote>"
+            )
+            index += 1
+        elif re.fullmatch(r"(?:-{3,}|\*{3,}|_{3,})", line):
+            close_list()
+            rendered.append('<hr style="border:0;border-top:1px solid #d1d5db">')
+            index += 1
         else:
-            if list_tag:
-                rendered.append(f"</{list_tag}>")
-                list_tag = None
+            close_list()
             rendered.append(f"<p>{_inline_markdown_html(line)}</p>")
             index += 1
-    if list_tag:
-        rendered.append(f"</{list_tag}>")
+    close_list()
     return "".join(rendered)
 
 

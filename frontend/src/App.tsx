@@ -10,7 +10,7 @@ type PendingReviewRow = { query_id: string; session_id: string; user_id: string;
 type ReviewEvidence = { evidence_id?: string; source_name?: string; text?: string; retrieval_phases?: string[] }
 type ReviewContext = { query_id: string; query: string; generated_answer: string; retrieved_evidence: ReviewEvidence[]; evaluation: { faithfulness?: number | null; relevance?: number | null; confidence?: number | null; handoff_reason?: string | null; rationale?: string | null; faithfulness_rationale?: string | null; relevance_rationale?: string | null } }
 type Citation = { citation_id: string; evidence_id?: string; source_name: string; publisher?: string | null; original_url?: string | null; publication_date?: string | null; page_number?: number | null; excerpt: string; evidence_origin?: string; evidence_type?: string; source_references?: string[] }
-type Answer = { query_id: string; session_id: string; query: string; answer?: string | null; answer_status?: string; failure_message?: string; response_kind?: string; human_handoff?: { notification_status?: string } | null; handoff_reason?: string; citations?: Citation[]; retrieval_summary?: { cited_evidence_count: number; retrieved_evidence_count: number }; evaluation?: { confidence?: number | null; faithfulness?: number | null; relevance?: number | null } }
+type Answer = { query_id: string; session_id: string; query: string; answer?: string | null; answer_status?: string; failure_message?: string; response_kind?: string; human_handoff?: { notification_status?: string } | null; handoff_notification_status?: string; handoff_reason?: string; citations?: Citation[]; retrieval_summary?: { cited_evidence_count: number; retrieved_evidence_count: number }; evaluation?: { confidence?: number | null; faithfulness?: number | null; relevance?: number | null } }
 type Page = 'overview' | 'knowledge' | 'conversations' | 'profile' | 'reviews'
 type UploadStatus = { filename: string; phase: 'preparing' | 'uploading' | 'processing'; progress: number }
 
@@ -45,7 +45,7 @@ function Icon({ name }: { name: string }) {
 }
 
 function AnswerState({ message }: { message: Answer }) {
-  if (message.answer && ['ready', 'clarification', 'out_of_scope', 'no_evidence'].includes(message.answer_status || 'ready')) return <FormattedAnswer text={message.answer} />
+  if (message.answer && ['ready', 'clarification', 'out_of_scope', 'temporarily_unavailable', 'no_evidence'].includes(message.answer_status || 'ready')) return <FormattedAnswer text={message.answer} />
   if (message.answer_status === 'processing') return <div className="searching-state" role="status"><span className="loading-spinner"/>Preparing your answer…</div>
   if (message.answer_status === 'pending_human_review') return <div className="handoff-note"><b>Your question has been escalated for human review.</b><p>A human evaluator has been notified and will take it from here. Your question is now with our review team.</p></div>
   if (message.answer_status === 'handoff_notification_failed') return <div className="handoff-note"><b>We couldn’t complete the automated review.</b><p>We couldn’t confirm that a human evaluator was notified. Please try again later or contact support for help.</p></div>
@@ -252,6 +252,7 @@ function App() {
   const api = useCallback(async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
     const accessToken = await token()
     const response = await fetch(`${API}${path}`, { ...init, headers: { Authorization: `Bearer ${accessToken}`, ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), ...init.headers } })
+    if (path === '/query' && response.status === 503) return await response.json() as T
     if (!response.ok) {
       let detail = ''
       try { const data = await response.json(); detail = typeof data.detail === 'string' ? data.detail : '' } catch { /* use a friendly fallback */ }
@@ -375,10 +376,11 @@ function App() {
       let sessionId = activeSession
       if (!sessionId) { const session = await api<SessionRow>('/sessions', { method: 'POST', body: '{}' }); sessionId = session.session_id; requestSessionId = sessionId; setSessions(current => [session, ...current]); setSessionsOffset(offset => offset + 1); setActiveSession(sessionId) }
       const result = await api<Answer>('/query', { method: 'POST', body: JSON.stringify({ query: submittedQuery, session_id: sessionId, document_ids: selectedDocumentIds }) })
-      if (!result || typeof result !== 'object' || typeof result.answer !== 'string' || !result.answer.trim()) {
+      const isHandoff = result?.answer_status === 'pending_human_review' || result?.answer_status === 'handoff_notification_failed'
+      if (!result || typeof result !== 'object' || (!isHandoff && (typeof result.answer !== 'string' || !result.answer.trim()))) {
         throw new Error('The service did not return an answer. Please try again.')
       }
-      setMessages(current => [...current, result]); setPendingPrompt(null); await refresh()
+      setMessages(current => [...current, { ...result, answer_status: result.answer_status || 'ready' }]); setPendingPrompt(null); await refresh()
     } catch (e) {
       const message = humanError(e)
       setMessages(current => [...current, {

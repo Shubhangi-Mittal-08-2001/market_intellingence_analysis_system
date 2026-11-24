@@ -331,8 +331,9 @@ _ANSWER_PROMPT = PromptTemplate(
     "affected segments, monitoring frequency, period, and qualifiers when "
     "those details appear in the evidence. Distinguish industry-wide trends "
     "from individual product features and company-specific actions. "
-    "Return a professionally formatted Markdown answer using a concise title "
-    "as an H1, meaningful section headings, short paragraphs, and bullets or "
+    "Return the answer already formatted as professional Markdown: use a "
+    "concise title as an H1, meaningful section headings (##), short "
+    "paragraphs, and bullets or "
     "tables when they improve readability. Use **bold** for key takeaways and "
     "*italics* sparingly for emphasis. Do not add generic warnings or "
     "disclaimers. State material missing evidence briefly under a relevant "
@@ -396,8 +397,11 @@ _ANSWER_PROMPT = PromptTemplate(
     "supported evidence or a concise statement of the missing dimension. Do not "
     "leave an unfinished heading or sentence. Use complete descriptive "
     "labels; do not emit a "
-    "parenthetical heading suffix as a standalone line. Return only valid JSON "
-    "with keys answer (string), quality (object with boolean fields relevance, "
+    "parenthetical heading suffix as a standalone line. Return a JSON object "
+    "only, without Markdown fences. Its answer value must be a Markdown string "
+    "for the UI and HTML email to render; never include the JSON wrapper in "
+    "the displayed answer. Return only valid JSON with keys answer (string), "
+    "quality (object with boolean fields relevance, "
     "completeness, evidence_sufficiency, source_traceability, output_quality, "
     "evidence_gaps as an array of strings), and citations (array of source "
     "IDs used). Citation markers such as [S1] are required only for internal "
@@ -819,6 +823,9 @@ def generate_answer(
         )
     )
 
+    # Preserve the citation-bearing, validated version for the evaluator.
+    # The user-facing version is only presentation cleanup: remove internal
+    # [S#] markers and boilerplate after evaluation input has been captured.
     validation_answer = answer
     answer = _prepare_user_answer(answer)
     logger.info(
@@ -836,7 +843,6 @@ def generate_answer(
         evidence_sufficient=sufficient,
         citations=citations,
         quality=quality,
-        external_verification_status="not_independently_verified",
     )
 
 
@@ -1248,7 +1254,6 @@ def _evidence_excerpt_fallback(
         evidence_sufficient=False,
         citations=citations,
         quality=quality,
-        external_verification_status="not_independently_verified",
     )
 
 
@@ -1260,7 +1265,7 @@ _USER_BOILERPLATE_LINE = re.compile(
 
 
 def _prepare_user_answer(answer: str) -> str:
-    """Remove internal citation IDs and automatically added boilerplate."""
+    """Clean presentation only; never use this version for faithfulness scoring."""
     cleaned_lines = []
     for line in answer.splitlines():
         if _USER_BOILERPLATE_LINE.match(line):

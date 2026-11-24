@@ -131,7 +131,8 @@ def _execute_query(
         if span is not None:
             span.update(output={"status": "started"})
     try:
-        if scope.disposition == "out_of_scope":
+        if scope.disposition in {"out_of_scope", "unavailable"}:
+            unavailable = scope.disposition == "unavailable"
             response_text = scope.response or (
                 "I can help with market-entry and product-launch research, "
                 "including markets, customers, competitors, and related trends."
@@ -141,7 +142,9 @@ def _execute_query(
                 session_id=session_id,
                 query=request.query,
                 answer=response_text,
-                answer_status="out_of_scope",
+                answer_status=(
+                    "temporarily_unavailable" if unavailable else "out_of_scope"
+                ),
                 evidence_status="insufficient",
                 citations=[],
                 retrieval_summary=RetrievalSummary(
@@ -152,7 +155,11 @@ def _execute_query(
                 ),
             )
             with observation(
-                "query.scope.out_of_scope.complete",
+                (
+                    "query.scope.unavailable.complete"
+                    if unavailable
+                    else "query.scope.out_of_scope.complete"
+                ),
                 as_type="chain",
                 input={"query_id": str(query_id)},
             ) as scope_span:
@@ -162,18 +169,21 @@ def _execute_query(
                     user_id=user_id,
                     query=request.query,
                     answer=response_text,
-                    response_kind="out_of_scope",
+                    response_kind=(
+                        "temporarily_unavailable" if unavailable else "out_of_scope"
+                    ),
                 )
                 if scope_span is not None:
                     scope_span.update(
-                        output={"status": "completed", "scope": scope.disposition}
+                    output={"status": "completed", "scope": scope.disposition}
                     )
             update_current_observation(
                 output={"scope": scope.disposition, "answer": response_text}
             )
             logger.info(
-                "Out-of-scope query returned before retrieval query_id=%s.",
+                "Query returned before retrieval query_id=%s disposition=%s.",
                 query_id,
+                scope.disposition,
             )
             return response
 
@@ -237,9 +247,6 @@ def _execute_query(
                     output={
                         "answer": generated.answer,
                         "evidence_sufficient": generated.evidence_sufficient,
-                        "external_verification_status": (
-                            generated.external_verification_status
-                        ),
                         "citations": generated.citations,
                         "evidence_count": len(evidence),
                         "retrieval_summary": {
@@ -466,9 +473,6 @@ def _execute_query(
                 "sufficient"
                 if generated.evidence_sufficient
                 else "insufficient"
-            ),
-            external_verification_status=(
-                generated.external_verification_status
             ),
             citations=citations,
             retrieval_summary=RetrievalSummary(

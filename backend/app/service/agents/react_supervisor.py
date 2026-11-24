@@ -163,6 +163,58 @@ def run_react_supervisor(
                 description=description,
             )
         )
+
+    def hybrid_search_tool() -> str:
+        """Run semantic and BM25 retrieval together, then fuse them with RRF."""
+        selected_name = "hybrid_search_tool"
+        selected_tools.append(selected_name)
+        methods: list[RetrievalMethod] = ["semantic", "bm25"]
+        prior = [
+            item
+            for item in evidence
+            if all(method in item.retrieval_methods for method in methods)
+        ]
+        if all(method in executed_methods for method in methods):
+            return evidence_observation(selected_name, prior or evidence)
+        with observation(
+            f"react_tool.{selected_name}",
+            as_type="tool",
+            input={"query": plan.normalized_query, "methods": methods},
+        ) as span:
+            _, found = retrieve(
+                query=query,
+                user_id=user_id,
+                top_k=top_k,
+                selected_methods=methods,
+                document_ids=document_ids,
+            )
+            for method in methods:
+                if method not in executed_methods:
+                    executed_methods.append(method)
+            merge_evidence(found)
+            result = evidence_observation(selected_name, found)
+            if span is not None:
+                span.update(
+                    output={
+                        "evidence_count": len(found),
+                        "shared_evidence_count": len(evidence),
+                        "retrieval_methods": methods,
+                    }
+                )
+            return result
+
+    tools.append(
+        FunctionTool.from_defaults(
+            fn=hybrid_search_tool,
+            name="hybrid_search_tool",
+            description=(
+                "Search indexed user documents with vector semantic similarity "
+                "and BM25 keyword ranking in one call. The results are fused "
+                "with reciprocal rank fusion (RRF). Prefer this tool when both "
+                "semantic and keyword evidence are useful."
+            ),
+        )
+    )
     retrieval_tools_by_method = {
         method: next(
             tool for tool in tools if tool.metadata.name == tool_name
@@ -275,8 +327,18 @@ def run_react_supervisor(
             def run_specialist(objective: str) -> str:
                 """Run a specialist loop and share its evidence and finding."""
                 if not executed_methods:
-                    for method in plan.retrieval_methods:
-                        retrieval_tools_by_method[method].call()
+                    if {"semantic", "bm25"}.issubset(plan.retrieval_methods):
+                        next(
+                            tool
+                            for tool in tools
+                            if tool.metadata.name == "hybrid_search_tool"
+                        ).call()
+                        for method in plan.retrieval_methods:
+                            if method not in {"semantic", "bm25"}:
+                                retrieval_tools_by_method[method].call()
+                    else:
+                        for method in plan.retrieval_methods:
+                            retrieval_tools_by_method[method].call()
                 task = SpecialistTask(
                     agent=selected_agent,
                     objective=objective.strip()[:1000]
@@ -357,7 +419,9 @@ def run_react_supervisor(
 
     system_prompt = (
         "You are the ReAct supervisor for MarketLens. Decide which available "
-        "tools to call and in what order. You may call multiple retrieval tools, "
+        "tools to call and in what order. Use hybrid_search_tool when both "
+        "semantic and keyword document evidence are useful; it runs both "
+        "retrievers and fuses them with RRF in one call. You may call retrieval tools, "
         "Tavily, and one or more specialist agents. Retrieval and Tavily tool "
         "observations become shared context for later tool calls. Use Tavily "
         "independently whenever public current or recent evidence is needed. "
@@ -387,6 +451,7 @@ def run_react_supervisor(
         try:
             async def run_agent() -> Any:
                 """Create loop-bound clients and await the workflow in this loop."""
+                llm = get_llama_index_llm(json_output=False, cache=False)
                 agent = ReActAgent(
                     name="MarketLensReActSupervisor",
                     description=(
@@ -395,7 +460,7 @@ def run_react_supervisor(
                     ),
                     system_prompt=system_prompt,
                     tools=tools,
-                    llm=get_llama_index_llm(json_output=False, cache=False),
+                    llm=llm,
                     streaming=False,
                     timeout=(
                         max(1.0, remaining_seconds())
@@ -403,10 +468,18 @@ def run_react_supervisor(
                         else None
                     ),
                 )
-                return await agent.run(
-                    user_msg=query,
-                    max_iterations=_MAX_REACT_ITERATIONS,
-                )
+                try:
+                    return await agent.run(
+                        user_msg=query,
+                        max_iterations=_MAX_REACT_ITERATIONS,
+                    )
+                finally:
+                    # OpenAI's async client schedules a background aclose task
+                    # from its finalizer. Close it here while asyncio.run's loop
+                    # is still alive, so loop shutdown cannot strand that task.
+                    async_client = getattr(llm, "_aclient", None)
+                    if async_client is not None:
+                        await async_client.close()
 
             result = asyncio.run(run_agent())
             response = getattr(result, "response", None)
@@ -444,13 +517,20 @@ def run_react_supervisor(
     # A supervisor that returns without using tools cannot skip evidence
     # gathering. The fallback only fills gaps in actions already completed.
     if not executed_methods and external_query is None:
-        for method, _, _ in method_tools:
-            if method in planned_methods:
-                tools_by_name = {
-                    tool.metadata.name: tool for tool in tools
-                }
-                tool_name = _tool_name_for_method(method)
-                tools_by_name[tool_name].call()
+        if {"semantic", "bm25"}.issubset(planned_methods):
+            next(
+                tool
+                for tool in tools
+                if tool.metadata.name == "hybrid_search_tool"
+            ).call()
+        else:
+            for method, _, _ in method_tools:
+                if method in planned_methods:
+                    tools_by_name = {
+                        tool.metadata.name: tool for tool in tools
+                    }
+                    tool_name = _tool_name_for_method(method)
+                    tools_by_name[tool_name].call()
     if not completed_specialists and fallback_tasks:
         for task_data in fallback_tasks:
             task = SpecialistTask.model_validate(task_data)

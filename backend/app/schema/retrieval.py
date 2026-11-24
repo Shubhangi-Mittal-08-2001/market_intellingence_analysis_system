@@ -27,12 +27,10 @@ AnswerStatus = Literal[
     "ready",
     "clarification",
     "out_of_scope",
+    "temporarily_unavailable",
     "no_evidence",
     "pending_human_review",
     "handoff_notification_failed",
-]
-ExternalVerificationStatus = Literal[
-    "not_independently_verified",
 ]
 
 
@@ -178,9 +176,6 @@ class GeneratedAnswer(BaseModel):
     evidence_sufficient: bool
     citations: list[str]
     quality: AnswerQuality | None = None
-    external_verification_status: ExternalVerificationStatus = (
-        "not_independently_verified"
-    )
 
 
 class RAGQueryRequest(BaseModel):
@@ -348,13 +343,6 @@ class RAGQueryResponse(BaseModel):
     answer_status: AnswerStatus = "ready"
     evidence_status: EvidenceStatus = Field(
         description="Whether supplied evidence supports the answer."
-    )
-    external_verification_status: ExternalVerificationStatus = Field(
-        default="not_independently_verified",
-        description=(
-            "Whether claims were independently checked outside the supplied "
-            "sources."
-        ),
     )
     citations: list[SourceCitation]
     retrieval_summary: RetrievalSummary
