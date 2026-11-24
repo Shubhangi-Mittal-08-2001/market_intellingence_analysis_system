@@ -1,6 +1,7 @@
 """Pricing Intelligence specialist entry point."""
 
 import logging
+from functools import lru_cache
 from typing import Any
 
 from app.schema.agent_orchestration import SpecialistTask
@@ -9,7 +10,6 @@ from app.service.agents.specialist_workflow import (
     build_specialist_workflow,
     run_specialist_workflow,
 )
-from app.service.orchestration.graph_diagram import save_langgraph_png
 
 logger = logging.getLogger(__name__)
 _FOCUS = (
@@ -21,8 +21,12 @@ _FOCUS = (
     "available evidence. Do not infer willingness to pay, elasticity, "
     "discounts, costs, margins, or price changes that sources do not report."
 )
-_WORKFLOW = build_specialist_workflow()
-save_langgraph_png(_WORKFLOW, "pricing_analysis_agent")
+
+
+@lru_cache(maxsize=1)
+def _get_workflow() -> Any:
+    """Compile this agent graph only after ReAct selects the agent."""
+    return build_specialist_workflow()
 
 
 def run_pricing_analysis(
@@ -42,7 +46,7 @@ def run_pricing_analysis(
         raise ValueError("Pricing agent received an incompatible task.")
     logger.info("Starting pricing analysis workflow.")
     finding = run_specialist_workflow(
-        _WORKFLOW,
+        _get_workflow(),
         focus=_FOCUS,
         task=specialist_task.model_dump(),
         query=query,

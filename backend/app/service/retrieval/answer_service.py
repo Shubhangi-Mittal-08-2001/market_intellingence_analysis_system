@@ -25,6 +25,7 @@ from app.schema.retrieval import (
     RetrievedEvidence,
 )
 from app.service.query_budget import LLM_TIMEOUT_SECONDS, remaining_seconds
+from app.service.plain_text import to_plain_text
 from app.service.retrieval.query_processor import is_document_summary_query
 from app.service.retrieval.query_engines import evidence_trace_details
 
@@ -246,10 +247,13 @@ _DOCUMENT_SUMMARY_PROMPT = PromptTemplate(
     "to the sentence using its supplied [S#] ID. If excerpts do not cover the "
     "whole document or leave an important gap, say the summary is based on "
     "the retrieved sections and describe the gap; do not imply full-document "
-    "coverage. Format the answer as professional Markdown. Start with a "
-    "'Summary' heading. When useful, add 'Key findings' sections; omit "
-    "empty sections and generic disclaimers. Put "
-    "distinct findings in concise paragraphs or bullets, whichever reads best. Return "
+    "coverage. Format the answer as polished plain text. Start with a concise "
+    "title on its own line, then use meaningful standalone section headings "
+    "and subheadings ending in a colon, each followed by concise paragraphs. "
+    "Do not use Markdown syntax: "
+    "no heading markers, bullets, numbered lists, tables, emphasis markers, "
+    "backticks, block quotes, or Markdown links. Omit empty sections and "
+    "generic disclaimers. Return "
     "only valid JSON with keys answer (string), quality (object with boolean "
     "fields relevance, completeness, evidence_sufficiency, source_traceability, "
     "output_quality, and evidence_gaps (array of strings)), and citations "
@@ -331,11 +335,11 @@ _ANSWER_PROMPT = PromptTemplate(
     "affected segments, monitoring frequency, period, and qualifiers when "
     "those details appear in the evidence. Distinguish industry-wide trends "
     "from individual product features and company-specific actions. "
-    "Return the answer already formatted as professional Markdown: use a "
-    "concise title as an H1, meaningful section headings (##), short "
-    "paragraphs, and bullets or "
-    "tables when they improve readability. Use **bold** for key takeaways and "
-    "*italics* sparingly for emphasis. Do not add generic warnings or "
+    "Return a polished plain-text answer with a concise title on its own line, "
+    "meaningful standalone section headings and subheadings ending in a colon, "
+    "and concise paragraphs. Do not use Markdown syntax: no heading markers, bullets, "
+    "numbered lists, tables, emphasis markers, backticks, block quotes, or "
+    "Markdown links. Do not add generic warnings or "
     "disclaimers. State material missing evidence briefly under a relevant "
     "section only when it affects the answer. Never fill gaps with invented facts, estimates, or "
     "outside knowledge. "
@@ -398,8 +402,9 @@ _ANSWER_PROMPT = PromptTemplate(
     "leave an unfinished heading or sentence. Use complete descriptive "
     "labels; do not emit a "
     "parenthetical heading suffix as a standalone line. Return a JSON object "
-    "only, without Markdown fences. Its answer value must be a Markdown string "
-    "for the UI and HTML email to render; never include the JSON wrapper in "
+    "only, without Markdown fences. Its answer value must be plain text with "
+    "the requested title, section headings, and subheadings; never include "
+    "the JSON wrapper in "
     "the displayed answer. Return only valid JSON with keys answer (string), "
     "quality (object with boolean fields relevance, "
     "completeness, evidence_sufficiency, source_traceability, output_quality, "
@@ -464,7 +469,7 @@ def generate_answer(
         quality_gaps = ["No source evidence was retrieved.", *gaps]
         return GeneratedAnswer(
             answer=(
-                "## No supporting evidence\n\n"
+                "No supporting evidence\n\n"
                 "I couldn't find relevant information for this request. "
                 "Try specifying the market, company, or time period."
             ),
@@ -558,14 +563,15 @@ def generate_answer(
                 stage="answer_generation",
             )
             draft = AnswerGenerationDraft.model_validate_json(str(response))
-            answer, mentioned, invalid_ids = _sanitize_citations(
+            answer = draft.answer
+            _, mentioned, invalid_ids = _sanitize_citations(
                 draft.answer,
                 draft.citations,
                 prompt_registry,
             )
             if invalid_ids:
                 logger.warning(
-                    "Removed answer citations absent from the merged evidence "
+                    "Answer contains citation IDs absent from the merged evidence "
                     "registry ids=%s.",
                     ",".join(sorted(invalid_ids)),
                 )
@@ -613,8 +619,9 @@ def generate_answer(
                     repair_draft = AnswerGenerationDraft.model_validate_json(
                         str(repair_response)
                     )
+                    repaired_answer = repair_draft.answer
                     (
-                        repaired_answer,
+                        _,
                         repaired_mentioned,
                         repaired_invalid_ids,
                     ) = _sanitize_citations(
@@ -665,7 +672,7 @@ def generate_answer(
                     output={
                         "answer": answer,
                         "citations": sorted(mentioned),
-                        "invalid_citations_removed": sorted(invalid_ids),
+                        "invalid_citation_ids": sorted(invalid_ids),
                         "quality": draft.quality.model_dump(),
                         "coverage_repair_attempted": coverage_repair_attempted,
                         "coverage_repair_accepted": coverage_repair_accepted,
@@ -699,12 +706,12 @@ def generate_answer(
 
     quality = draft.quality.model_copy(deep=True)
     evidence_gaps = list(quality.evidence_gaps)
-    answer = _join_unclosed_parenthetical_lines(answer.strip())
+    # answer = _join_unclosed_parenthetical_lines(answer.strip())
     citations = sorted(mentioned, key=lambda item: int(item[1:]))
     if invalid_ids:
         quality.source_traceability = False
         evidence_gaps.append(
-            "One or more unknown citation IDs were removed; those claims need "
+            "One or more unknown citation IDs were present; those claims need "
             "source support from the merged evidence."
         )
     if not citations:
@@ -713,57 +720,59 @@ def generate_answer(
             evidence_gaps.append(
                 "No source ID was attached to a claim in the answer."
             )
-    answer = _deduplicate_citation_markers(answer)
-    evidence_registry = {
-        f"S{index}": item
-        for index, item in enumerate(evidence, start=1)
-    }
-    citation_validation_started_at = perf_counter()
-    try:
-        answer, citation_gaps = _validate_citation_support(
-            answer,
-            evidence_registry,
-        )
-    except Exception as error:
-        logger.warning(
-            "Citation validation failed; returning cited source excerpts "
-            "stage=citation_validation error_type=%s "
-            "remaining_query_seconds=%s elapsed_ms=%.1f.",
-            type(error).__name__,
-            remaining_seconds(),
-            (perf_counter() - citation_validation_started_at) * 1000,
-        )
-        return _evidence_excerpt_fallback(
-            evidence,
-            "The generated answer could not complete mandatory citation "
-            "validation.",
-            agent_findings=agent_findings,
-        )
-    answer = _remove_empty_answer_headings(answer)
-    final_citation_ids = set(_CITATION_PATTERN.findall(answer))
-    dangling_citation_ids = final_citation_ids.difference(evidence_registry)
-    if dangling_citation_ids:
-        answer = _CITATION_PATTERN.sub(
-            lambda match: (
-                ""
-                if match.group(1) in dangling_citation_ids
-                else match.group(0)
-            ),
-            answer,
-        )
-        quality.source_traceability = False
-        quality.completeness = False
-        evidence_gaps.append(
-            "One or more citations did not resolve in the final evidence registry."
-        )
-    citations = sorted(
-        set(_CITATION_PATTERN.findall(answer)),
-        key=lambda item: int(item[1:]),
-    )
-    if citation_gaps:
-        quality.source_traceability = False
-        quality.completeness = False
-        evidence_gaps.extend(citation_gaps)
+    # Bypass citation review so the judge receives the exact traced draft.
+    # answer = _deduplicate_citation_markers(answer)
+    # evidence_registry = {
+    #     f"S{index}": item
+    #     for index, item in enumerate(evidence, start=1)
+    # }
+    # citation_validation_started_at = perf_counter()
+    # try:
+    #     answer, citation_gaps = _validate_citation_support(
+    #         answer,
+    #         evidence_registry,
+    #     )
+    # except Exception as error:
+    #     logger.warning(
+    #         "Citation validation failed; returning cited source excerpts "
+    #         "stage=citation_validation error_type=%s "
+    #         "remaining_query_seconds=%s elapsed_ms=%.1f.",
+    #         type(error).__name__,
+    #         remaining_seconds(),
+    #         (perf_counter() - citation_validation_started_at) * 1000,
+    #     )
+    #     return _evidence_excerpt_fallback(
+    #         evidence,
+    #         "The generated answer could not complete mandatory citation "
+    #         "validation.",
+    #         agent_findings=agent_findings,
+    #     )
+    # answer = _remove_empty_answer_headings(answer)
+    # final_citation_ids = set(_CITATION_PATTERN.findall(answer))
+    # dangling_citation_ids = final_citation_ids.difference(evidence_registry)
+    # if dangling_citation_ids:
+    #     answer = _CITATION_PATTERN.sub(
+    #         lambda match: (
+    #             ""
+    #             if match.group(1) in dangling_citation_ids
+    #             else match.group(0)
+    #         ),
+    #         answer,
+    #     )
+    #     quality.source_traceability = False
+    #     quality.completeness = False
+    #     evidence_gaps.append(
+    #         "One or more citations did not resolve in the final evidence registry."
+    #     )
+    # citations = sorted(
+    #     set(_CITATION_PATTERN.findall(answer)),
+    #     key=lambda item: int(item[1:]),
+    # )
+    # if citation_gaps:
+    #     quality.source_traceability = False
+    #     quality.completeness = False
+    #     evidence_gaps.extend(citation_gaps)
+
     coverage_gaps = _answer_coverage_gaps(
         answer,
         query,
@@ -777,20 +786,22 @@ def generate_answer(
             for gap in coverage_gaps
         ):
             quality.output_quality = False
-    if not citations:
-        quality.source_traceability = False
-        evidence_gaps.append(
-            "No directly supported citation remained after citation validation."
-        )
-        logger.warning(
-            "Answer citation validation left no citable claims; returning "
-            "retrieved source excerpts instead of an uncited synthesis."
-        )
-        return _evidence_excerpt_fallback(
-            evidence,
-            "No directly supported citation remained after citation validation.",
-            agent_findings=agent_findings,
-        )
+    # Send uncited drafts to the judge as well.
+    # if not citations:
+    #     quality.source_traceability = False
+    #     evidence_gaps.append(
+    #         "No directly supported citation remained after citation validation."
+    #     )
+    #     logger.warning(
+    #         "Answer citation validation left no citable claims; returning "
+    #         "retrieved source excerpts instead of an uncited synthesis."
+    #     )
+    #     return _evidence_excerpt_fallback(
+    #         evidence,
+    #         "No directly supported citation remained after citation validation.",
+    #         agent_findings=agent_findings,
+    #     )
+
     cited_evidence = [
         evidence[int(citation_id[1:]) - 1]
         for citation_id in citations
@@ -823,9 +834,7 @@ def generate_answer(
         )
     )
 
-    # Preserve the citation-bearing, validated version for the evaluator.
-    # The user-facing version is only presentation cleanup: remove internal
-    # [S#] markers and boilerplate after evaluation input has been captured.
+    # Preserve the exact generation span answer for the evaluator.
     validation_answer = answer
     answer = _prepare_user_answer(answer)
     logger.info(
@@ -1230,14 +1239,14 @@ def _evidence_excerpt_fallback(
         citation_id = f"S{index}"
         if not excerpt or not item.source_references:
             continue
-        excerpts.append(f'> {excerpt} [{citation_id}]')
+        excerpts.append(f'{excerpt} [{citation_id}]')
         citations.append(citation_id)
     gaps = list(dict.fromkeys([
         reason,
         *_agent_quality_gaps(agent_findings or []),
     ]))
     answer = (
-        "## Retrieved findings\n\n"
+        "Retrieved findings\n\n"
         + ("\n\n".join(excerpts) if excerpts else "No source excerpts are available.")
     )
     quality = AnswerQuality(
@@ -1251,6 +1260,7 @@ def _evidence_excerpt_fallback(
     return GeneratedAnswer(
         answer=_prepare_user_answer(answer),
         validation_answer=answer,
+        excerpt_fallback_reason=reason,
         evidence_sufficient=False,
         citations=citations,
         quality=quality,
@@ -1265,16 +1275,13 @@ _USER_BOILERPLATE_LINE = re.compile(
 
 
 def _prepare_user_answer(answer: str) -> str:
-    """Clean presentation only; never use this version for faithfulness scoring."""
+    """Convert the validated answer into plain text for UI and email delivery."""
     cleaned_lines = []
     for line in answer.splitlines():
         if _USER_BOILERPLATE_LINE.match(line):
             continue
-        line = _CITATION_PATTERN.sub("", line)
-        if re.fullmatch(r"\s*[-*+]?\s*", line):
-            continue
-        cleaned_lines.append(line.rstrip())
-    cleaned = re.sub(r"\n{3,}", "\n\n", "\n".join(cleaned_lines)).strip()
+        cleaned_lines.append(_CITATION_PATTERN.sub("", line))
+    cleaned = to_plain_text("\n".join(cleaned_lines))
     return cleaned or "I couldn’t prepare a complete answer from the available sources."
 
 

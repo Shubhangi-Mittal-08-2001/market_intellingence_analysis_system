@@ -22,7 +22,10 @@ from app.config.settings import (
     query_session_table_name,
     query_table_name,
 )
-from app.schema.agent_orchestration import OrchestrationResult
+from app.schema.agent_orchestration import (
+    QueryProcessingResult,
+    agent_finding_trace_summary,
+)
 from app.schema.retrieval import RAGQueryResponse, RetrievedEvidence
 from app.service.document_management.repository import get_document_engine
 from app.service.query_management.errors import QueryLogPersistenceError
@@ -147,7 +150,7 @@ def complete_query_log(
     session_id: UUID,
     user_id: str,
     response: RAGQueryResponse,
-    orchestration: OrchestrationResult,
+    processing: QueryProcessingResult,
     human_handoff: dict[str, Any],
     conversation_context_used: dict[str, Any] | None = None,
 ) -> None:
@@ -157,7 +160,7 @@ def complete_query_log(
     quoted_execution_table = engine.dialect.identifier_preparer.quote(
         query_execution_table_name
     )
-    plan = orchestration.plan
+    plan = processing.plan
     statement = text(
         f"""
         UPDATE {quoted_table}
@@ -211,8 +214,8 @@ def complete_query_log(
         ),
     }
     retrieved_evidence = _serialize_retrieved_evidence(
-        orchestration.evidence,
-        orchestration.specialist_evidence,
+        processing.evidence,
+        processing.specialist_evidence,
     )
     execution_data = {
         "retrieval_plan": _json_dumps(plan.model_dump(mode="json")),
@@ -222,9 +225,12 @@ def complete_query_log(
         "retrieved_evidence": _json_dumps(retrieved_evidence),
         "orchestration": _json_dumps(
             {
-                "delegation_reason": orchestration.delegation_reason,
-                "specialist_tasks": orchestration.specialist_tasks,
-                "agent_findings": orchestration.agent_findings,
+                "delegation_reason": processing.delegation_reason,
+                "specialist_tasks": processing.specialist_tasks,
+                "agent_findings": [
+                    agent_finding_trace_summary(finding)
+                    for finding in processing.agent_findings
+                ],
                 "human_handoff": human_handoff,
                 **(
                     {"conversation_context_used": conversation_context_used}
@@ -242,7 +248,7 @@ def complete_query_log(
                     else None
                 ),
                 "generated_answer_for_review": (
-                    orchestration.generated_answer.answer
+                    processing.generated_answer.answer
                     if response.evaluation is not None
                     and response.evaluation.handoff_triggered
                     else None
@@ -250,8 +256,8 @@ def complete_query_log(
             },
         ),
         "answer_quality": (
-            _json_dumps(orchestration.generated_answer.quality.model_dump(mode="json"))
-            if orchestration.generated_answer.quality is not None
+            _json_dumps(processing.generated_answer.quality.model_dump(mode="json"))
+            if processing.generated_answer.quality is not None
             else None
         ),
         "llm_provider": primary_llm_provider,
@@ -365,8 +371,8 @@ def complete_query_log(
         session_id,
         query_execution_table_name,
         len(retrieved_evidence),
-        len(orchestration.specialist_evidence),
-        len(orchestration.agent_findings),
+        len(processing.specialist_evidence),
+        len(processing.agent_findings),
     )
 
 

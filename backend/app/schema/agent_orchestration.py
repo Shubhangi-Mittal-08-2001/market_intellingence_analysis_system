@@ -1,4 +1,4 @@
-"""Typed state and result schemas for LangGraph agent orchestration."""
+"""Typed state and results for ReAct-selected specialist agent workflows."""
 
 from dataclasses import dataclass
 import operator
@@ -51,10 +51,11 @@ class SpecialistPlan(BaseModel):
 
 
 class SpecialistCheck(BaseModel):
-    """Prompt judged checks for a specialist draft."""
+    """Prompt judged checks for specialist quality and query coverage."""
 
     model_config = ConfigDict(extra="forbid")
 
+    answer_quality: bool
     answer_complete: bool
     answer_relevant: bool
     answer_faithful: bool
@@ -74,12 +75,15 @@ class SpecialistState(TypedDict, total=False):
     prior_findings: list[dict[str, Any]]
     target_query: str
     planned_retrieval_methods: list[RetrievalMethod]
+    planned_steps: list[str]
+    context_inputs: list[str]
     planning_gaps: list[str]
     planned_external_search: bool
     external_search_query: str | None
     working_evidence: list[RetrievedEvidence]
     attempt_draft: dict[str, Any] | None
     best_draft: dict[str, Any] | None
+    best_check_result: dict[str, Any] | None
     best_attempt_score: int
     best_evidence_references: list[str]
     best_cited_evidence_keys: list[str]
@@ -97,29 +101,10 @@ class SpecialistState(TypedDict, total=False):
     final_finding: dict[str, Any]
 
 
-class OrchestratorState(TypedDict, total=False):
-    query_id: str | None
-    query: str
-    user_id: str
-    top_k: int
-    document_ids: list[str]
-    request_deadline: float | None
-    plan: RetrievalPlan
-    evidence: list[RetrievedEvidence]
-    specialist_tasks: list[dict[str, Any]]
-    external_research_requested: bool
-    external_research_query: str | None
-    external_research_status: str
-    supervisor_selected_tools: list[str]
-    delegation_reason: str
-    agent_findings: Annotated[list[dict[str, Any]], operator.add]
-    specialist_evidence: Annotated[list[dict[str, Any]], operator.add]
-    generated_answer: GeneratedAnswer
-
 
 @dataclass
-class OrchestrationResult:
-    """RAG output plus internal delegation diagnostics for tracing."""
+class QueryProcessingResult:
+    """RAG output plus selected-tool diagnostics for tracing and persistence."""
 
     plan: RetrievalPlan
     evidence: list[RetrievedEvidence]
@@ -129,3 +114,16 @@ class OrchestrationResult:
     supervisor_selected_tools: list[str]
     agent_findings: list[dict[str, Any]]
     specialist_evidence: list[dict[str, Any]]
+
+
+def agent_finding_trace_summary(finding: dict[str, Any]) -> dict[str, Any]:
+    """Keep incomplete agent traces focused on checks and actionable gaps."""
+    if finding.get("quality_status") == "passed":
+        return finding
+    return {
+        "agent": finding.get("agent"),
+        "status": finding.get("status"),
+        "quality_status": finding.get("quality_status"),
+        "answer_checks": finding.get("answer_checks", {}),
+        "evidence_gaps": finding.get("evidence_gaps", []),
+    }

@@ -7,12 +7,17 @@ import logging
 from time import monotonic
 from typing import Any, Generator
 
+from app.config.settings import (
+    embedding_timeout_seconds,
+    llm_timeout_seconds,
+    query_deadline_seconds,
+)
 
 logger = logging.getLogger(__name__)
 
-QUERY_DEADLINE_SECONDS = 140.0
-LLM_TIMEOUT_SECONDS = 60.0
-EMBEDDING_TIMEOUT_SECONDS = 12.0
+QUERY_DEADLINE_SECONDS = query_deadline_seconds
+LLM_TIMEOUT_SECONDS = llm_timeout_seconds
+EMBEDDING_TIMEOUT_SECONDS = embedding_timeout_seconds
 
 
 class QueryBudgetExceeded(TimeoutError):

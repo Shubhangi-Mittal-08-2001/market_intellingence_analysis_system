@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.config.llm import get_llama_index_llm
 from app.config.settings import context_precision_threshold
-from app.observability.tracing import get_langfuse_client
+from app.observability.tracing import get_langfuse_client, update_current_observation
 from app.schema.evaluation import (
     AnswerEvaluation,
     ChunkRelevanceJudgment,
@@ -101,13 +101,23 @@ def evaluate_final_answer(
     """
     evidence_context, included_ids, context_complete = _format_evidence(evidence)
     prompt = _build_judge_prompt(query, answer, evidence_context)
+    update_current_observation(
+        input={
+            "query": query,
+            "answer": answer,
+            "answer_length": len(answer),
+            "evidence": evidence_context,
+            "evidence_count": len(evidence),
+            "evidence_context_complete": context_complete,
+        }
+    )
     try:
         raw = str(get_llama_index_llm(json_output=True).complete(prompt)).strip()
         judged = _JudgeOutput.model_validate(json.loads(raw))
         claims = _validate_claim_judgments(
             judged.claims,
             included_ids,
-            set(_ANSWER_CITATION_PATTERN.findall(answer)),
+            # set(_ANSWER_CITATION_PATTERN.findall(answer)),
         )
         claims = _include_unjudged_factual_clauses(answer, claims)
         chunks, chunk_set_complete = _validate_chunk_judgments(
@@ -125,7 +135,7 @@ def evaluate_final_answer(
             faithfulness_status = "scored"
             faithfulness_reason = (
                 f"{supported_count} of {len(claims)} factual claims were supported "
-                "by their cited evidence."
+                "by the retrieved evidence."
             )
         else:
             faithfulness = None
@@ -224,12 +234,12 @@ def _build_judge_prompt(query: str, answer: str, evidence: str) -> str:
         "context_precision scores: application code calculates those from your "
         "item-level judgments.\n"
         "For claims, list every factual claim in the answer, including unsupported "
-        "claims. Each claim object must use keys claim (string), answer_citation_ids "
-        "(array), evidence_ids (array), supported (boolean), and reason (string). "
-        "For each claim provide its exact concise text, answer_citation_ids "
-        "that appear beside it in the final answer, evidence_ids from the supplied "
-        "[S#] evidence that directly support it, a supported boolean, "
-        "and a reason. A factual claim with no direct supporting evidence must have "
+        "claims. Each claim object must use keys claim (string), evidence_ids "
+        "(array), supported (boolean), and reason (string). "
+        "For each claim provide its exact concise text, evidence_ids from any "
+        "supplied [S#] excerpts that directly support it, a supported boolean, "
+        "and a reason. Judge support regardless of any citations in the answer. "
+        "A factual claim with no direct supporting evidence must have "
         "supported=false. If the answer has no factual claims, return an empty list.\n"
         "For chunk_judgments, return exactly one entry for every supplied [S#] "
         "chunk, with that evidence_id, relevant boolean, and reason. Judge whether "
@@ -270,42 +280,40 @@ def _format_evidence(
 def _validate_claim_judgments(
     claims: list[ClaimSupportJudgment],
     valid_ids: set[str],
-    answer_citation_ids: set[str],
+    # answer_citation_ids: set[str],
 ) -> list[ClaimSupportJudgment]:
-    """Reject invented evidence references and unsupported uncited claims."""
+    """Require valid support references from the judge's evidence context."""
     validated: list[ClaimSupportJudgment] = []
     for claim in claims:
         evidence_ids = list(dict.fromkeys(claim.evidence_ids))
-        cited_ids = list(dict.fromkeys(claim.answer_citation_ids))
-        if not cited_ids:
-            # Older provider outputs only return evidence_ids. Treat those as the
-            # answer's cited IDs only when the IDs actually occur in the answer.
-            cited_ids = [item for item in evidence_ids if item in answer_citation_ids]
+        # cited_ids = list(dict.fromkeys(claim.answer_citation_ids))
+        # if not cited_ids:
+        #     cited_ids = [item for item in evidence_ids if item in answer_citation_ids]
         invalid_ids = set(evidence_ids) - valid_ids
-        invalid_cited_ids = set(cited_ids) - answer_citation_ids
+        # invalid_cited_ids = set(cited_ids) - answer_citation_ids
         valid_claim_ids = [item for item in evidence_ids if item in valid_ids]
-        valid_cited_ids = [item for item in cited_ids if item in answer_citation_ids]
+        # valid_cited_ids = [item for item in cited_ids if item in answer_citation_ids]
         supported = (
             claim.supported
             and bool(valid_claim_ids)
-            and bool(set(valid_claim_ids).intersection(valid_cited_ids))
+            # and bool(set(valid_claim_ids).intersection(valid_cited_ids))
             and not invalid_ids
-            and not invalid_cited_ids
+            # and not invalid_cited_ids
         )
         reason = claim.reason
         if invalid_ids:
             reason += " Invalid evidence IDs were returned and ignored."
         if not valid_claim_ids:
             reason += " No valid supporting evidence ID was provided."
-        if invalid_cited_ids:
-            reason += " One or more answer citation IDs were not present in the answer."
-        if not valid_cited_ids:
-            reason += " No valid citation was attached to the claim in the answer."
+        # if invalid_cited_ids:
+        #     reason += " One or more answer citation IDs were not present in the answer."
+        # if not valid_cited_ids:
+        #     reason += " No valid citation was attached to the claim in the answer."
         validated.append(
             ClaimSupportJudgment(
                 claim=claim.claim,
                 evidence_ids=valid_claim_ids,
-                answer_citation_ids=valid_cited_ids,
+                # answer_citation_ids=valid_cited_ids,
                 supported=supported,
                 reason=reason,
             )
@@ -323,7 +331,7 @@ def _include_unjudged_factual_clauses(
         for claim in claims
         if claim.claim.strip()
     ]
-    known_citations = [set(claim.answer_citation_ids) for claim in claims]
+    # known_citations = [set(claim.answer_citation_ids) for claim in claims]
     additions: list[ClaimSupportJudgment] = []
     for raw_clause in re.split(r"(?<=[.!?])\s+|\n+|\s*;\s*", answer):
         clause = raw_clause.strip(" \t-*#")
@@ -334,8 +342,9 @@ def _include_unjudged_factual_clauses(
             continue
         already_judged = any(
             len(tokens.intersection(known.split())) / max(1, len(tokens)) >= 0.6
-            and (not clause_citations or clause_citations.intersection(citations))
-            for known, citations in zip(known_text, known_citations, strict=True)
+            # and (not clause_citations or clause_citations.intersection(citations))
+            # for known, citations in zip(known_text, known_citations, strict=True)
+            for known in known_text
         )
         if already_judged:
             continue

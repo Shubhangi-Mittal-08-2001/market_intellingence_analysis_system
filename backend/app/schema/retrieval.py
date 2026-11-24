@@ -173,6 +173,7 @@ class GeneratedAnswer(BaseModel):
 
     answer: str
     validation_answer: str | None = Field(default=None, exclude=True)
+    excerpt_fallback_reason: str | None = Field(default=None, exclude=True)
     evidence_sufficient: bool
     citations: list[str]
     quality: AnswerQuality | None = None

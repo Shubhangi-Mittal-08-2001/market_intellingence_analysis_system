@@ -1,6 +1,7 @@
 """Competitor Intelligence specialist agent entry point."""
 
 import logging
+from functools import lru_cache
 from typing import Any
 
 from app.schema.agent_orchestration import SpecialistTask
@@ -9,7 +10,6 @@ from app.service.agents.specialist_workflow import (
     build_specialist_workflow,
     run_specialist_workflow,
 )
-from app.service.orchestration.graph_diagram import save_langgraph_png
 
 logger = logging.getLogger(__name__)
 _FOCUS = (
@@ -17,8 +17,12 @@ _FOCUS = (
     "capabilities, funding, roadmaps, go-to-market evidence, "
     "strengths, weaknesses, and supported company-specific growth signals"
 )
-_WORKFLOW = build_specialist_workflow()
-save_langgraph_png(_WORKFLOW, "competitor_intelligence_agent")
+
+
+@lru_cache(maxsize=1)
+def _get_workflow() -> Any:
+    """Compile this agent graph only after ReAct selects the agent."""
+    return build_specialist_workflow()
 
 
 def run_competitor_intelligence(
@@ -38,7 +42,7 @@ def run_competitor_intelligence(
         raise ValueError("Competitor agent received an incompatible task.")
     logger.info("Starting competitor intelligence workflow.")
     finding = run_specialist_workflow(
-        _WORKFLOW,
+        _get_workflow(),
         focus=_FOCUS,
         task=specialist_task.model_dump(),
         query=query,

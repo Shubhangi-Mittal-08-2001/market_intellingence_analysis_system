@@ -1,4 +1,4 @@
-"""Orchestrate retrieval and grounded answer generation for query endpoints."""
+"""Process query endpoints through scope classification and ReAct tools."""
 
 import logging
 from datetime import datetime
@@ -13,6 +13,7 @@ from app.config.settings import (
 )
 from app.observability.tracing import observation
 from app.observability.tracing import request_id_context, update_current_observation
+from app.schema.agent_orchestration import agent_finding_trace_summary
 from app.schema.retrieval import (
     RAGQueryRequest,
     RAGQueryResponse,
@@ -32,9 +33,10 @@ from app.service.document_management.repository import (
 )
 from app.service.retrieval.errors import InvalidDocumentSelectionError
 from app.service.query_budget import QUERY_DEADLINE_SECONDS, query_budget
+from app.service.plain_text import to_plain_text
 from app.service.retrieval.query_engines import evidence_trace_details
 from app.service.retrieval.conversation_memory import classify_query_scope
-from app.service.orchestration.query_orchestrator import run_orchestration
+from app.service.retrieval.query_pipeline import process_in_scope_query
 from app.service.evaluation.answer_evaluation_service import evaluate_final_answer
 from app.human_handoff.handoff_service import (
     evaluate_score,
@@ -133,7 +135,7 @@ def _execute_query(
     try:
         if scope.disposition in {"out_of_scope", "unavailable"}:
             unavailable = scope.disposition == "unavailable"
-            response_text = scope.response or (
+            response_text = to_plain_text(scope.response) or (
                 "I can help with market-entry and product-launch research, "
                 "including markets, customers, competitors, and related trends."
             )
@@ -187,12 +189,12 @@ def _execute_query(
             )
             return response
 
-        logger.info("In-scope query entering ReAct orchestration query_id=%s.", query_id)
+        logger.info("In-scope query entering ReAct tool selection query_id=%s.", query_id)
         effective_query = request.query
         conversation_context_used = None
         follow_up_context_used = False
         with observation(
-            "query.retrieval",
+            "query.processing",
             as_type="chain",
             input={
                 "query_id": str(query_id),
@@ -203,15 +205,15 @@ def _execute_query(
                 "document_selection": document_selection,
             },
         ) as span:
-            orchestration = run_orchestration(
+            processing = process_in_scope_query(
                 query=effective_query,
                 user_id=user_id,
                 top_k=request.top_k,
                 document_ids=selected_document_ids,
                 query_id=str(query_id),
             )
-            plan = orchestration.plan
-            evidence = orchestration.evidence
+            plan = processing.plan
+            evidence = processing.evidence
             if span is not None:
                 span.update(
                     output={
@@ -221,13 +223,16 @@ def _execute_query(
                         "evidence_count": len(evidence),
                         "evidence": evidence_trace_details(evidence),
                         "supervisor_selected_tools": (
-                            orchestration.supervisor_selected_tools
+                            processing.supervisor_selected_tools
                         ),
-                        "delegation_reason": orchestration.delegation_reason,
-                        "specialist_tasks": orchestration.specialist_tasks,
-                        "agent_findings": orchestration.agent_findings,
+                        "delegation_reason": processing.delegation_reason,
+                        "specialist_tasks": processing.specialist_tasks,
+                        "agent_findings": [
+                            agent_finding_trace_summary(finding)
+                            for finding in processing.agent_findings
+                        ],
                         "specialist_evidence_count": len(
-                            orchestration.specialist_evidence
+                            processing.specialist_evidence
                         ),
                     }
                 )
@@ -241,7 +246,7 @@ def _execute_query(
                 "evidence": evidence_trace_details(evidence),
             },
         ) as span:
-            generated = orchestration.generated_answer
+            generated = processing.generated_answer
             if span is not None:
                 span.update(
                     output={
@@ -294,7 +299,7 @@ def _execute_query(
                 session_id=session_id,
                 user_id=user_id,
                 response=no_evidence_response,
-                orchestration=orchestration,
+                processing=processing,
                 human_handoff=no_handoff,
                 conversation_context_used=conversation_context_used,
             )
@@ -314,14 +319,12 @@ def _execute_query(
             )
             return no_evidence_response
 
-        # Judge only after existing answer repair and citation validation finish.
+        # Judge the exact answer recorded in the generation span.
         with observation(
             "query.answer.evaluate",
             as_type="chain",
-            input={
+            metadata={
                 "query_id": str(query_id),
-                "evidence_count": len(evidence),
-                "answer_length": len(generated.answer),
             },
         ) as evaluation_span:
             evaluation = evaluate_final_answer(
@@ -399,6 +402,7 @@ def _execute_query(
                     "session_id": str(session_id),
                     "query": request.query,
                     "generated_answer": generated.answer,
+                    "excerpt_fallback_reason": generated.excerpt_fallback_reason,
                     "evaluation_scores": {
                         "faithfulness": evaluation.faithfulness,
                         "relevance": evaluation.relevance,
@@ -508,7 +512,7 @@ def _execute_query(
                     session_id=session_id,
                     user_id=user_id,
                     response=response,
-                    orchestration=orchestration,
+                    processing=processing,
                     human_handoff=human_handoff,
                     conversation_context_used=conversation_context_used,
                 )

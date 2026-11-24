@@ -1,6 +1,7 @@
 """Market Trends specialist agent entry point."""
 
 import logging
+from functools import lru_cache
 from typing import Any
 
 from app.schema.agent_orchestration import SpecialistTask
@@ -9,15 +10,18 @@ from app.service.agents.specialist_workflow import (
     build_specialist_workflow,
     run_specialist_workflow,
 )
-from app.service.orchestration.graph_diagram import save_langgraph_png
 
 logger = logging.getLogger(__name__)
 _FOCUS = (
     "market size, CAGR and its stated period/segment, industry shifts, "
     "adoption, regulation, and evidence for or against direct growth drivers"
 )
-_WORKFLOW = build_specialist_workflow()
-save_langgraph_png(_WORKFLOW, "market_trends_agent")
+
+
+@lru_cache(maxsize=1)
+def _get_workflow() -> Any:
+    """Compile this agent graph only after ReAct selects the agent."""
+    return build_specialist_workflow()
 
 
 def run_market_trends(
@@ -37,7 +41,7 @@ def run_market_trends(
         raise ValueError("Market Trends agent received an incompatible task.")
     logger.info("Starting market trends workflow.")
     finding = run_specialist_workflow(
-        _WORKFLOW,
+        _get_workflow(),
         focus=_FOCUS,
         task=specialist_task.model_dump(),
         query=query,

@@ -49,6 +49,23 @@ default_top_k = int(os.environ.get("DEFAULT_TOP_K", 5))
 if not 1 <= default_top_k <= 20:
     raise ValueError("DEFAULT_TOP_K must be between 1 and 20.")
 
+# Query processing limits. These are centralized here so services never read
+# request-control environment variables directly.
+query_deadline_seconds = float(os.environ.get("QUERY_DEADLINE_SECONDS", "300"))
+llm_timeout_seconds = float(os.environ.get("LLM_TIMEOUT_SECONDS", "90"))
+embedding_timeout_seconds = float(
+    os.environ.get("EMBEDDING_TIMEOUT_SECONDS", "30")
+)
+max_react_iterations = int(os.environ.get("MAX_REACT_ITERATIONS", "1"))
+if min(
+    query_deadline_seconds,
+    llm_timeout_seconds,
+    embedding_timeout_seconds,
+) <= 0:
+    raise ValueError("Query, LLM, and embedding timeouts must be positive.")
+if max_react_iterations < 1:
+    raise ValueError("MAX_REACT_ITERATIONS must be one or greater.")
+
 #extract langfuse configuration from the environment variables
 langfuse_secret_key = os.environ.get("LANGFUSE_SECRET_KEY")
 langfuse_public_key = os.environ.get("LANGFUSE_PUBLIC_KEY")
@@ -119,8 +136,8 @@ if (
     logger.warning(
         "MAX_REVIEW_ITERATIONS is deprecated; use MAX_REFINEMENT_ATTEMPTS."
     )
-if max_refinement_attempts < 0:
-    raise ValueError("MAX_REFINEMENT_ATTEMPTS must be zero or greater.")
+if not 0 <= max_refinement_attempts <= 1:
+    raise ValueError("MAX_REFINEMENT_ATTEMPTS must be zero or one.")
 
 #extract the SMTP configuration for human handoff from the environment variables
 smtp_host = os.environ.get("SMTP_HOST")
