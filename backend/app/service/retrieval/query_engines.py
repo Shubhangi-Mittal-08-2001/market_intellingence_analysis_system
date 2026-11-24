@@ -241,6 +241,8 @@ def nodes_to_evidence(
                 source_references=list(existing.source_references),
                 retrieval_methods=list(existing.retrieval_methods),
                 rrf_score=source_node.score or 0.0,
+                document_scope_ids=existing.document_scope_ids,
+                is_shared_market_data=existing.is_shared_market_data,
             )
         else:
             metadata = dict(node.metadata)

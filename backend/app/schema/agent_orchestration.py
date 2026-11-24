@@ -18,6 +18,7 @@ AgentName = Literal[
     "market_trends",
     "pricing_analysis",
 ]
+SpecialistRetrievalMethod = Literal["semantic", "bm25", "sql"]
 ExecutionStatus = Literal["completed", "partial"]
 
 
@@ -45,17 +46,18 @@ class SpecialistPlan(BaseModel):
 
     context_sufficient: bool
     missing_evidence: list[str] = Field(default_factory=list)
-    retrieval_methods: list[RetrievalMethod] = Field(default_factory=list)
+    retrieval_methods: list[SpecialistRetrievalMethod] = Field(
+        default_factory=list
+    )
     external_search_needed: bool = False
     external_search_query: str | None = None
 
 
 class SpecialistCheck(BaseModel):
-    """Prompt judged checks for specialist quality and query coverage."""
+    """Prompt judged checks for query coverage and evidence faithfulness."""
 
     model_config = ConfigDict(extra="forbid")
 
-    answer_quality: bool
     answer_complete: bool
     answer_relevant: bool
     answer_faithful: bool

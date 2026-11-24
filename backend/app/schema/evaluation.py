@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import AliasChoices, BaseModel, Field
 
+ANSWER_EVALUATOR_VERSION = "llm_judge_semantic_v5"
+
 MetricStatus = Literal["scored", "not_applicable", "partial", "unavailable"]
 
 
@@ -47,7 +49,7 @@ class AnswerEvaluation(BaseModel):
     confidence_rationale: str | None = None
     confidence_calibration_status: Literal["uncalibrated", "calibrated"] = "uncalibrated"
     rationale: str | None = None
-    evaluator_version: str = "llm_judge_hybrid_v4"
+    evaluator_version: str = ANSWER_EVALUATOR_VERSION
     handoff_triggered: bool = False
     handoff_reason: str | None = None
     handoff_notification_status: Literal["sent", "failed"] | None = None

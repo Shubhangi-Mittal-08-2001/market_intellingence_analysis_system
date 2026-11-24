@@ -2,10 +2,10 @@
 
 import json
 import logging
-import re
 from typing import Any
 
 from langgraph.graph import END, START, StateGraph
+from pydantic import ValidationError
 
 from app.config.llm import get_llama_index_llm
 from app.config.settings import max_refinement_attempts
@@ -26,13 +26,6 @@ from app.service.retrieval.retrieval_service import retrieve
 
 logger = logging.getLogger(__name__)
 
-_MARKDOWN_PRESENTATION_PATTERN = re.compile(
-    r"(?m)^\s*(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s|```|\|)"
-    r"|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|`[^`]+`"
-    r"|(?<!\*)\*[^*\n]+\*(?!\*)|(?<!_)_[^_\n]+_(?!_)"
-    r"|\[[^\]]+\]\(https?://[^)]+\)"
-)
-
 _UNAVAILABLE_GAP_MARKERS = (
     "unavailable",
     "not available in the source",
@@ -48,6 +41,100 @@ _UNAVAILABLE_GAP_MARKERS = (
     "no data available",
     "unreported in",
 )
+
+
+def _planner_validation_details(error: ValidationError) -> list[dict[str, Any]]:
+    """Return field-level planner errors without logging full model output."""
+    return [
+        {
+            "field": ".".join(str(part) for part in item.get("loc", ())),
+            "type": item.get("type", "unknown"),
+            "message": item.get("msg", "validation failed"),
+        }
+        for item in error.errors(include_url=False)
+    ]
+
+
+def _planner_boolean(value: Any, *, default: bool) -> bool:
+    """Coerce only clear boolean representations from model-generated JSON."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        normalized = value.strip().casefold()
+        if normalized in {"true", "yes"}:
+            return True
+        if normalized in {"false", "no"}:
+            return False
+    return default
+
+
+def _parse_specialist_plan(raw: str) -> tuple[SpecialistPlan, list[str]]:
+    """Validate the planner response, repairing common tool/schema drift."""
+    try:
+        return SpecialistPlan.model_validate_json(raw), []
+    except ValidationError as initial_error:
+        try:
+            payload = json.loads(raw)
+        except (json.JSONDecodeError, TypeError):
+            raise initial_error
+        if not isinstance(payload, dict):
+            raise initial_error
+
+        allowed_methods = {"semantic", "bm25", "sql"}
+        external_method_aliases = {
+            "tavily",
+            "tavily_search",
+            "web_search",
+            "external_search",
+            "mcp",
+        }
+        raw_methods = payload.get("retrieval_methods", [])
+        if isinstance(raw_methods, str):
+            raw_methods = [raw_methods]
+        if not isinstance(raw_methods, list):
+            raw_methods = []
+        methods = []
+        ignored_methods = []
+        external_requested = _planner_boolean(
+            payload.get("external_search_needed"), default=False
+        )
+        for method in raw_methods:
+            normalized = method.strip().casefold() if isinstance(method, str) else ""
+            if normalized in allowed_methods:
+                methods.append(normalized)
+            elif normalized in external_method_aliases:
+                external_requested = True
+            elif normalized:
+                ignored_methods.append(normalized[:80])
+
+        missing = payload.get("missing_evidence", [])
+        if isinstance(missing, str):
+            missing = [missing]
+        if not isinstance(missing, list):
+            missing = []
+        normalized_payload = {
+            "context_sufficient": _planner_boolean(
+                payload.get("context_sufficient"), default=False
+            ) and not ignored_methods,
+            "missing_evidence": [item for item in missing if isinstance(item, str)],
+            "retrieval_methods": list(dict.fromkeys(methods)),
+            "external_search_needed": external_requested,
+            "external_search_query": (
+                payload.get("external_search_query")
+                if isinstance(payload.get("external_search_query"), str)
+                else None
+            ),
+        }
+        plan = SpecialistPlan.model_validate(normalized_payload)
+        repairs = [
+            "Normalized planner response to the SpecialistPlan schema; "
+            f"original validation issues: {_planner_validation_details(initial_error)}"
+        ]
+        if ignored_methods:
+            repairs.append(f"Ignored unsupported planner tool names: {ignored_methods}")
+        return plan, repairs
+
+
 _RETRIEVAL_GAP_MARKERS = (
     "not retrieved",
     "not covered by retrieved",
@@ -226,17 +313,25 @@ def _plan_specialist(state: SpecialistState) -> dict[str, Any]:
         "when current/public web evidence is needed. Do not use web search to "
         "replace available internal evidence. Return JSON only with fields "
         "context_sufficient (boolean), missing_evidence (string array), "
-        "retrieval_methods (array), external_search_needed (boolean), and "
-        "external_search_query (string or null).\n"
+        "retrieval_methods (array containing only semantic, bm25, and/or sql), "
+        "external_search_needed (boolean), and external_search_query "
+        "(string or null). Never put tavily, tavily_search, or mcp in "
+        "retrieval_methods; request web search only with "
+        "external_search_needed and external_search_query.\n"
         f"Query: {state['query']}\nObjective: {task.objective}\n"
         f"Current refinement gaps: {gaps}\n"
         f"Available tools: {available_tools}\n"
         f"Shared context: {json.dumps(_context_items(shared_evidence, state.get('prior_findings', [])), ensure_ascii=True, default=str)[:16000]}"
     )
     try:
-        plan = SpecialistPlan.model_validate_json(
-            get_llama_index_llm().complete(planner_prompt).text
-        )
+        raw_plan = get_llama_index_llm().complete(planner_prompt).text
+        plan, planner_repairs = _parse_specialist_plan(raw_plan)
+        if planner_repairs:
+            logger.warning(
+                "Specialist planner response normalized agent=%s repairs=%s.",
+                task.agent,
+                planner_repairs,
+            )
         planned_methods = [
             method for method in plan.retrieval_methods
             if method in available_methods
@@ -255,11 +350,20 @@ def _plan_specialist(state: SpecialistState) -> dict[str, Any]:
         ):
             planned_methods = list(available_methods)
     except Exception as error:
-        logger.warning(
-            "Specialist planning failed agent=%s error_type=%s.",
-            task.agent,
-            type(error).__name__,
-        )
+        if isinstance(error, ValidationError):
+            logger.warning(
+                "Specialist planning failed agent=%s error_type=%s "
+                "validation_errors=%s.",
+                task.agent,
+                type(error).__name__,
+                _planner_validation_details(error),
+            )
+        else:
+            logger.warning(
+                "Specialist planning failed agent=%s error_type=%s.",
+                task.agent,
+                type(error).__name__,
+            )
         planned_methods = ["semantic", "bm25", "sql"] if not shared_evidence else []
         planner_gaps = ["Context sufficiency could not be assessed; use available retrieval if needed."]
         planned_external_search = False
@@ -279,22 +383,18 @@ def _plan_specialist(state: SpecialistState) -> dict[str, Any]:
     steps = ["grounded_specialist_analysis"]
 
     logger.info(
-        "Specialist plan agent=%s attempt=%d planned_tools=%s planned_steps=%s "
-        "shared_evidence_count=%d prior_finding_count=%d targeted_retrieval=%s "
-        "probable_reason=%s evidence_gaps=%s planner_gaps=%s.",
+        "Specialist plan agent=%s attempt=%d planned_tools=%s "
+        "internal_methods=%s external_search_planned=%s "
+        "shared_evidence_count=%d prior_finding_count=%d "
+        "refinement_search_hint=%s planner_gaps=%s.",
         task.agent,
         refinement_count + 1,
         tools,
-        steps,
+        planned_methods,
+        planned_external_search,
         len(shared_evidence),
         len(state.get("prior_findings", [])),
-        bool(not shared_evidence or (refinement_count and retry_reason)),
-        retry_reason or (
-            "initial evidence set is empty"
-            if not shared_evidence
-            else "no evidence-searchable gap identified"
-        ),
-        gaps,
+        retry_reason or "none",
         planner_gaps,
     )
     # Keep prompt contents out of routine INFO logs; DEBUG is opt-in for
@@ -514,15 +614,16 @@ def _act_specialist(state: SpecialistState) -> dict[str, Any]:
             and (retry_reason or state.get("planning_gaps"))
         )
     )
-    probable_reason = (
-        retry_reason
-        if state.get("refinement_count", 0) > 0 and retry_reason
-        else "initial evidence set is empty"
-        if not state.get("shared_evidence") and not retrieval_attempted
-        else "initial retrieval already ran; reusing current evidence"
-        if retrieval_attempted
-        else "refinement gaps are not searchable by retrieval"
-    )
+    if not should_retrieve:
+        retrieval_reason = "reuse current evidence; no retrieval selected"
+    elif state.get("refinement_count", 0) > 0 and retry_reason:
+        retrieval_reason = retry_reason
+    elif state.get("refinement_count", 0) > 0 and state.get("planning_gaps"):
+        retrieval_reason = "planner identified evidence gaps for this rewrite"
+    elif not evidence:
+        retrieval_reason = "no evidence is available yet"
+    else:
+        retrieval_reason = "planner selected internal retrieval for this attempt"
     excluded_methods = set()
     if "sql" in state.get("initial_retrieval_methods", []):
         excluded_methods.add("sql")
@@ -533,13 +634,16 @@ def _act_specialist(state: SpecialistState) -> dict[str, Any]:
         if method == "sql"
     )
     logger.info(
-        "Specialist action agent=%s attempt=%d targeted_retrieval=%s "
-        "probable_reason=%s starting_evidence_count=%d.",
+        "Specialist retrieval decision agent=%s attempt=%d action=%s "
+        "reason=%s planned_methods=%s evidence_before=%d "
+        "retrieval_previously_attempted=%s.",
         task.agent,
         state.get("refinement_count", 0) + 1,
-        should_retrieve,
-        probable_reason,
+        "retrieve" if should_retrieve else "reuse",
+        retrieval_reason,
+        state.get("planned_retrieval_methods", []),
         len(evidence),
+        retrieval_attempted,
     )
     if should_retrieve:
         try:
@@ -560,12 +664,12 @@ def _act_specialist(state: SpecialistState) -> dict[str, Any]:
             evidence = _merge_evidence(evidence, additional)
             logger.info(
                 "Specialist targeted retrieval completed agent=%s attempt=%d "
-                "probable_reason=%s query_type=%s methods=%s structured_target=%s "
+                "reason=%s query_type=%s methods=%s structured_target=%s "
                 "excluded_methods=%s retrieved_count=%d added_count=%d "
                 "evidence_count=%d.",
                 task.agent,
                 state.get("refinement_count", 0) + 1,
-                probable_reason,
+                retrieval_reason,
                 plan.query_type,
                 ",".join(executed_methods),
                 ",".join(sorted(excluded_methods)),
@@ -693,7 +797,7 @@ def _act_specialist(state: SpecialistState) -> dict[str, Any]:
 
 
 def _check_specialist(state: SpecialistState) -> dict[str, Any]:
-    """Judge answer quality and query coverage, then validate citation integrity."""
+    """Judge query coverage and faithfulness, then validate citation integrity."""
     task = SpecialistTask.model_validate(state["task"])
     draft_data = state.get("attempt_draft")
     context_items = _context_items(
@@ -746,15 +850,12 @@ def _check_specialist(state: SpecialistState) -> dict[str, Any]:
         judgement = SpecialistCheck.model_validate_json(
             get_llama_index_llm().complete(
                 "Judge the specialist answer using only the supplied query, context, and answer. "
-                "Return JSON only with exactly answer_quality, answer_complete, "
-                "answer_relevant, answer_faithful (booleans), and "
+                "Return JSON only with exactly answer_complete, answer_relevant, "
+                "answer_faithful (booleans), and "
                 "refinement_reasons (string array). Quality means the finding is "
-                "clear, coherent, evidence-grounded, and fit for the assigned "
-                "objective and is organized with a concise title, meaningful "
-                "section headings and subheadings ending in a colon, and concise "
-                "paragraphs. The "
-                "finding must use plain text without Markdown syntax. Faithfulness "
-                "means every factual claim is supported "
+                "complete, relevant, and evidence-grounded; presentation style "
+                "and Markdown formatting are not grounds for failing a check or "
+                "requesting refinement. Faithfulness means every factual claim is supported "
                 "by context; relevance means it addresses the query; completeness "
                 "means it covers the requested scope or clearly marks unsupported "
                 "parts. List concrete gaps only for failed checks.\n"
@@ -767,24 +868,16 @@ def _check_specialist(state: SpecialistState) -> dict[str, Any]:
         check_error = f"{type(error).__name__}: {str(error)[:300]}"
         logger.warning("Specialist check failed agent=%s error_type=%s.", task.agent, type(error).__name__)
         judgement = SpecialistCheck(
-            answer_quality=False,
             answer_complete=False,
             answer_relevant=False,
             answer_faithful=False,
             refinement_reasons=["The answer could not be reliably checked against its context."],
         )
     judgment_checks = {
-        "answer_quality": judgement.answer_quality,
         "answer_complete": judgement.answer_complete,
         "answer_relevant": judgement.answer_relevant,
         "answer_faithful": judgement.answer_faithful,
     }
-    if draft is not None and _MARKDOWN_PRESENTATION_PATTERN.search(draft.finding):
-        judgment_checks["answer_quality"] = False
-        gaps.append(
-            "Rewrite the finding with a plain-text title and section headings; "
-            "remove Markdown presentation syntax."
-        )
     gaps.extend(judgement.refinement_reasons)
     if not citation_integrity:
         gaps.append(
@@ -796,7 +889,6 @@ def _check_specialist(state: SpecialistState) -> dict[str, Any]:
             f"({state['action_error']})."
         )
     default_reasons = {
-        "answer_quality": "The finding does not meet the required quality standard.",
         "answer_complete": "The answer does not cover the requested scope.",
         "answer_relevant": "The answer does not directly address the query.",
         "answer_faithful": "The answer includes claims unsupported by context.",
@@ -820,6 +912,7 @@ def _check_specialist(state: SpecialistState) -> dict[str, Any]:
         "check_result": {
             "passed": passed,
             "checks": judgment_checks,
+            "citation_integrity": citation_integrity,
             "evidence_gaps": gaps,
             "retrieval_gaps": (
                 [retrieval_retry_reason] if retrieval_retry_reason else []
@@ -882,38 +975,56 @@ def _check_specialist(state: SpecialistState) -> dict[str, Any]:
 def _should_refine(state: SpecialistState) -> str:
     """Choose one refinement when a check fails and the configured limit permits it."""
     check_result = state.get("check_result", {})
+    failed_checks = [
+        name for name, passed in check_result.get("checks", {}).items()
+        if not passed
+    ]
+    if not check_result.get("citation_integrity", True):
+        failed_checks.append("citation_integrity")
+    if state.get("action_error"):
+        failed_checks.append("action_error")
+    attempt = state.get("refinement_count", 0) + 1
     if check_result.get("passed"):
+        logger.info(
+            "Specialist refinement decision agent=%s attempt=%d "
+            "decision=finalize reason=checks_passed.",
+            state["task"]["agent"],
+            attempt,
+        )
         return "finalize"
     if state.get("refinement_count", 0) < max_refinement_attempts:
+        logger.info(
+            "Specialist refinement decision agent=%s attempt=%d "
+            "decision=refine failed_checks=%s "
+            "additional_search_hint=%s refinements_used=%d refinements_allowed=%d.",
+            state["task"]["agent"],
+            attempt,
+            failed_checks or ["check_failed"],
+            state.get("retrieval_retry_reason") or "none; reuse evidence if sufficient",
+            state.get("refinement_count", 0),
+            max_refinement_attempts,
+        )
         return "refine"
+    logger.info(
+        "Specialist refinement decision agent=%s attempt=%d "
+        "decision=finalize reason=refinement_limit_reached failed_checks=%s.",
+        state["task"]["agent"],
+        attempt,
+        failed_checks or ["check_failed"],
+    )
     return "finalize"
 
 
 def _prepare_refinement(state: SpecialistState) -> dict[str, Any]:
     """Advance the attempt counter and carry check gaps into the next plan."""
     check_result = state.get("check_result", {})
-    logger.info(
-        "Specialist refinement scheduled agent=%s next_attempt=%d "
-        "reason_count=%d retrieval_retry=%s probable_reason=%s.",
-        state["task"]["agent"],
-        state.get("refinement_count", 0) + 2,
-        len(check_result.get("evidence_gaps", [])),
-        bool(state.get("retrieval_retry_reason")),
-        state.get("retrieval_retry_reason")
-        or "no evidence-searchable gap identified",
-    )
-    logger.debug(
-        "Specialist refinement reasons agent=%s gaps=%s.",
-        state["task"]["agent"],
-        check_result.get("evidence_gaps", []),
-    )
     return {
         "refinement_count": state.get("refinement_count", 0) + 1,
         "status": "refining",
         "status_history": ["refining"],
         "actions": [
-            "Scheduled a permitted refinement attempt based on a "
-            "retrieval-fixable gap."
+            "Started the permitted specialist rewrite after a failed check; "
+            "the planner will decide whether more retrieval is needed."
         ],
     }
 
@@ -1080,7 +1191,7 @@ def _traced_stage(name: str, node: Any) -> Any:
                 "current_refinement_gaps": state.get("check_result", {}).get(
                     "evidence_gaps", []
                 ),
-                "current_finding": (
+                "prior_attempt_finding": (
                     state.get("attempt_draft", {}).get("finding")
                     if isinstance(state.get("attempt_draft"), dict)
                     else None
@@ -1089,31 +1200,48 @@ def _traced_stage(name: str, node: Any) -> Any:
         ) as span:
             result = node(state)
             if span is not None:
+                draft_data = result.get(
+                    "attempt_draft", state.get("attempt_draft")
+                )
+                working_evidence = result.get(
+                    "working_evidence", state.get("working_evidence", [])
+                )
+                check_result_data = (
+                    result.get("check_result")
+                    or state.get("check_result")
+                    or {}
+                )
                 span.update(
                     output={
                         "status": result.get("status"),
                         "planned_tools": result.get("planned_tools"),
                         "planned_steps": result.get("planned_steps"),
                         "context_inputs": result.get("context_inputs"),
+                        "actions": result.get("actions", []),
                         "action_count": len(result.get("actions", [])),
-                        "evidence_count": len(
-                            result.get(
-                                "working_evidence",
-                                state.get("working_evidence", []),
-                            )
+                        "action_error": result.get("action_error"),
+                        "retrieval_attempted": result.get(
+                            "retrieval_attempted"
                         ),
-                        "check_result": result.get("check_result"),
-                        "evidence_gaps": result.get("check_result", {}).get(
-                            "evidence_gaps", []
+                        "external_research_status": result.get(
+                            "external_research_status"
                         ),
-                        "gaps": result.get("check_result", {}).get(
-                            "evidence_gaps", []
-                        ),
-                        "current_finding": (
-                            state.get("attempt_draft", {}).get("finding")
-                            if isinstance(state.get("attempt_draft"), dict)
+                        "evidence_count": len(working_evidence),
+                        "attempt_finding": (
+                            draft_data.get("finding")
+                            if isinstance(draft_data, dict)
                             else None
                         ),
+                        "attempt_evidence_ids": (
+                            draft_data.get("evidence_ids", [])
+                            if isinstance(draft_data, dict)
+                            else []
+                        ),
+                        "check_result": check_result_data,
+                        "evidence_gaps": check_result_data.get(
+                            "evidence_gaps", []
+                        ),
+                        "gaps": check_result_data.get("evidence_gaps", []),
                     }
                 )
             return result

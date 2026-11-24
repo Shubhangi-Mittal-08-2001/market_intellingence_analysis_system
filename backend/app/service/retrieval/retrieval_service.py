@@ -40,7 +40,7 @@ def _enforce_document_scope(
     evidence: list[RetrievedEvidence],
     document_ids: list[str] | None,
 ) -> list[RetrievedEvidence]:
-    """Fail closed if a retrieval backend returns evidence outside selection."""
+    """Enforce selection for document evidence and retain shared market SQL."""
     selected_ids = set(document_ids or [])
     if not selected_ids:
         return evidence
@@ -55,6 +55,13 @@ def _enforce_document_scope(
             or ""
         )
         in selected_ids
+        or (item.is_shared_market_data and "sql" in item.retrieval_methods)
+        or (
+            item.retrieval_methods == ["sql"]
+            and item.metadata.get("operation") == "count"
+            and item.document_scope_ids is not None
+            and set(item.document_scope_ids) == selected_ids
+        )
     ]
     excluded_count = len(evidence) - len(scoped_evidence)
     if excluded_count:
@@ -419,12 +426,7 @@ def _build_retrievers(
     structured_query = plan.structured_query
     if structured_query is not None and "sql" not in excluded_methods:
         if structured_query.target == "market_data":
-            # Curated market tables are not tied to uploaded document IDs, so
-            # they cannot satisfy an explicitly selected-document scope.
-            if document_ids:
-                operation = None
-            else:
-                operation = lambda query: retrieve_market_data(query, top_k)
+            operation = lambda query: retrieve_market_data(query, top_k)
         else:
             operation = lambda _: retrieve_structured(
                 user_id,
@@ -432,11 +434,10 @@ def _build_retrievers(
                 top_k,
                 document_ids=document_ids,
             )
-        if operation is not None:
-            retrievers.append(
-                (
-                    "sql",
-                    EvidenceRetriever(operation, top_k),
-                )
+        retrievers.append(
+            (
+                "sql",
+                EvidenceRetriever(operation, top_k),
             )
+        )
     return retrievers

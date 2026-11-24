@@ -4,12 +4,10 @@ from collections import defaultdict
 from typing import Any
 
 from app.schema.evaluation import (
+    ANSWER_EVALUATOR_VERSION,
     EvaluationCalibrationReport,
     MetricCalibrationResult,
 )
-
-_ACTIVE_EVALUATOR_VERSION = "llm_judge_hybrid_v4"
-
 
 def build_evaluation_calibration_report(
     samples: list[dict[str, Any]],
@@ -25,7 +23,7 @@ def build_evaluation_calibration_report(
     for sample in samples:
         automated = _as_mapping(sample.get("automated"))
         human = _as_mapping(sample.get("human"))
-        if automated.get("evaluator_version") != _ACTIVE_EVALUATOR_VERSION:
+        if automated.get("evaluator_version") != ANSWER_EVALUATOR_VERSION:
             continue
         for metric in metric_errors:
             auto_score = _score(automated.get(metric))
@@ -70,10 +68,10 @@ def build_evaluation_calibration_report(
     return EvaluationCalibrationReport(
         reviewed_query_count=sum(
             _as_mapping(sample.get("automated")).get("evaluator_version")
-            == _ACTIVE_EVALUATOR_VERSION
+            == ANSWER_EVALUATOR_VERSION
             for sample in samples
         ),
-        evaluator_version=_ACTIVE_EVALUATOR_VERSION,
+        evaluator_version=ANSWER_EVALUATOR_VERSION,
         faithfulness=metric_result("faithfulness"),
         relevance=metric_result("relevance"),
         context_precision=metric_result("context_precision"),

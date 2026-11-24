@@ -2,7 +2,6 @@
 
 import json
 import logging
-import re
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -10,6 +9,7 @@ from app.config.llm import get_llama_index_llm
 from app.config.settings import context_precision_threshold
 from app.observability.tracing import get_langfuse_client, update_current_observation
 from app.schema.evaluation import (
+    ANSWER_EVALUATOR_VERSION,
     AnswerEvaluation,
     ChunkRelevanceJudgment,
     ClaimSupportJudgment,
@@ -17,23 +17,13 @@ from app.schema.evaluation import (
 from app.schema.retrieval import RetrievedEvidence
 
 logger = logging.getLogger(__name__)
-_EVALUATOR_VERSION = "llm_judge_hybrid_v4"
 _MAX_CONTEXT_CHARACTERS = 30_000
-_ANSWER_CITATION_PATTERN = re.compile(r"\[(S\d+)\]")
-_FACTUAL_CLAUSE_CUE = re.compile(
-    r"\b(?:is|are|was|were|has|have|had|shows?|reports?|states?|lists?|"
-    r"provides?|uses?|offers?|includes?|costs?|prices?|funded|launched|"
-    r"increased|decreased|grew|declined|ranked|targets?|claims?|features?|"
-    r"serves?|records?|announced|acquired|partners?)\b|"
-    r"\b\d+(?:[.,]\d+)?%?\b|[$€£]\s*\d",
-    re.I,
-)
 
 
 class _JudgeOutput(BaseModel):
     """Structured semantic judgments; scores are calculated by application code."""
 
-    claims: list[ClaimSupportJudgment] = Field(default_factory=list)
+    claims: list[ClaimSupportJudgment]
     chunk_judgments: list[ChunkRelevanceJudgment] = Field(default_factory=list)
     relevance: float = Field(ge=0, le=1)
     relevance_rationale: str = Field(min_length=1, max_length=2000)
@@ -117,9 +107,7 @@ def evaluate_final_answer(
         claims = _validate_claim_judgments(
             judged.claims,
             included_ids,
-            # set(_ANSWER_CITATION_PATTERN.findall(answer)),
         )
-        claims = _include_unjudged_factual_clauses(answer, claims)
         chunks, chunk_set_complete = _validate_chunk_judgments(
             judged.chunk_judgments,
             included_ids,
@@ -191,7 +179,7 @@ def evaluate_final_answer(
                 f"{judged.relevance_rationale} Context precision: "
                 f"{context_precision_reason}"
             ),
-            evaluator_version=_EVALUATOR_VERSION,
+            evaluator_version=ANSWER_EVALUATOR_VERSION,
         )
         logger.info(
             "Final answer evaluated faithfulness=%s relevance=%.3f "
@@ -217,7 +205,7 @@ def evaluate_final_answer(
             rationale=(
                 "Evaluation failed; scores are unavailable and require human review."
             ),
-            evaluator_version=_EVALUATOR_VERSION,
+            evaluator_version=ANSWER_EVALUATOR_VERSION,
         )
 
     trace_id = publish_evaluation_scores(result)
@@ -233,10 +221,19 @@ def _build_judge_prompt(query: str, answer: str, evidence: str) -> str:
         "from 0.0 to 1.0, never a 1-to-5 rating. Do not return faithfulness or "
         "context_precision scores: application code calculates those from your "
         "item-level judgments.\n"
-        "For claims, list every factual claim in the answer, including unsupported "
-        "claims. Each claim object must use keys claim (string), evidence_ids "
+        "Read the whole answer and list each distinct factual proposition, including "
+        "unsupported ones. Ignore headings and formatting unless they assert a "
+        "fact. Count a repeated or paraphrased proposition once when its meaning "
+        "and scope are equivalent. Resolve references from the surrounding answer "
+        "text. A nearby qualifier can establish scope when it clearly applies to "
+        "the claim, but it cannot narrow an explicitly broader assertion. "
+        "Keep scope-changing variants separate, and check material qualifiers "
+        "such as population, filters, time period, units, and uncertainty. "
+        "Before returning, check that every distinct factual proposition is "
+        "covered. Each claim object must use keys claim (string), evidence_ids "
         "(array), supported (boolean), and reason (string). "
-        "For each claim provide its exact concise text, evidence_ids from any "
+        "For each claim provide a concise statement of its meaning in context, "
+        "evidence_ids from any "
         "supplied [S#] excerpts that directly support it, a supported boolean, "
         "and a reason. Judge support regardless of any citations in the answer. "
         "A factual claim with no direct supporting evidence must have "
@@ -321,52 +318,6 @@ def _validate_claim_judgments(
     return validated
 
 
-def _include_unjudged_factual_clauses(
-    answer: str,
-    claims: list[ClaimSupportJudgment],
-) -> list[ClaimSupportJudgment]:
-    """Count factual answer clauses omitted by the LLM judge as unsupported."""
-    known_text = [
-        _normalized_claim_text(claim.claim)
-        for claim in claims
-        if claim.claim.strip()
-    ]
-    # known_citations = [set(claim.answer_citation_ids) for claim in claims]
-    additions: list[ClaimSupportJudgment] = []
-    for raw_clause in re.split(r"(?<=[.!?])\s+|\n+|\s*;\s*", answer):
-        clause = raw_clause.strip(" \t-*#")
-        clause_citations = set(_ANSWER_CITATION_PATTERN.findall(clause))
-        claim_text = _ANSWER_CITATION_PATTERN.sub("", clause).strip()
-        tokens = set(_normalized_claim_text(claim_text).split())
-        if not tokens or not _FACTUAL_CLAUSE_CUE.search(claim_text):
-            continue
-        already_judged = any(
-            len(tokens.intersection(known.split())) / max(1, len(tokens)) >= 0.6
-            # and (not clause_citations or clause_citations.intersection(citations))
-            # for known, citations in zip(known_text, known_citations, strict=True)
-            for known in known_text
-        )
-        if already_judged:
-            continue
-        additions.append(
-            ClaimSupportJudgment(
-                claim=claim_text,
-                evidence_ids=[],
-                answer_citation_ids=list(clause_citations),
-                supported=False,
-                reason=(
-                    "The evaluator did not return a support judgment for this "
-                    "factual answer clause."
-                ),
-            )
-        )
-    return [*claims, *additions]
-
-
-def _normalized_claim_text(value: str) -> str:
-    return " ".join(re.findall(r"[a-z0-9]+", value.casefold()))
-
-
 def _validate_chunk_judgments(
     judgments: list[ChunkRelevanceJudgment],
     valid_ids: set[str],
@@ -415,7 +366,7 @@ def publish_evaluation_scores(evaluation: AnswerEvaluation) -> str | None:
                     name=name,
                     value=value,
                     data_type="NUMERIC",
-                    comment=f"{_EVALUATOR_VERSION}: {comment or 'No rationale.'}",
+                    comment=f"{evaluation.evaluator_version}: {comment or 'No rationale.'}",
                 )
                 score_count += 1
         client.flush()

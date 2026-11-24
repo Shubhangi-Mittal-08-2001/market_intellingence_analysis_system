@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import re
 from typing import Any, Callable
 
 from llama_index.core.agent.workflow import ReActAgent
@@ -30,6 +31,13 @@ from app.service.retrieval.retrieval_service import retrieve
 
 logger = logging.getLogger(__name__)
 
+_UPLOAD_COUNT_REQUEST = re.compile(
+    r"(?:(?:how many (?:active )?(?:(?:pdf|docx|xlsx|txt) )?"
+    r"(?:files|documents) (?:have i uploaded|did i upload))|"
+    r"(?:(?:count|number of) (?:my )?(?:active )?uploaded "
+    r"(?:(?:pdf|docx|xlsx|txt) )?(?:files|documents)))[?!.]?"
+)
+
 
 def run_react_supervisor(
     *,
@@ -55,6 +63,9 @@ def run_react_supervisor(
     completed_specialists: list[dict[str, Any]] = []
     external_query: str | None = None
     external_status = "not_requested"
+    standalone_upload_count = bool(
+        _UPLOAD_COUNT_REQUEST.fullmatch(plan.normalized_query)
+    )
 
     def record_action(
         tool_name: str,
@@ -78,14 +89,13 @@ def run_react_supervisor(
                 "reason": "configured ReAct tool action limit reached",
             }
         logger.info(
-            "ReAct action step=%d tool=%s allowed=%s reasoning_summary=%s "
-            "action_input=%s result=%s.",
+            "ReAct tool selected step=%d tool=%s allowed=%s reason=%s "
+            "action_input=%s.",
             action["step"],
             tool_name,
             action["allowed"],
             reasoning_summary,
             json.dumps(action_input, ensure_ascii=True, default=str),
-            action.get("result"),
         )
         return action
 
@@ -149,8 +159,15 @@ def run_react_supervisor(
         (
             "sql",
             "sql_search",
-            "Search allowlisted structured market data or document metadata "
-            "using read-only SQL retrieval.",
+            "Query the MarketLens database using read-only natural-language-to-SQL. "
+            "Use for structured lists, counts, filters, and comparisons of stored "
+            "records, including competitor names, product names, prices, and features. "
+            "Market tables are competitors, competitor_products (product_name), "
+            "pricing_intelligence, and product_feature_comparison. For example, "
+            "'List all the products in the tables' is a product inventory lookup. "
+            "Also use for uploaded-file metadata such as filenames, upload dates, "
+            "and ingestion status. SQL results are bounded by retrieval limits. "
+            "Use document search for tables explicitly described as being inside files.",
         ),
     )
     available_methods: set[RetrievalMethod] = {
@@ -185,6 +202,13 @@ def run_react_supervisor(
                         "reused_existing_evidence": True,
                         "evidence_count": len(prior),
                     }
+                    logger.info(
+                        "ReAct tool completed step=%d tool=%s "
+                        "reused_evidence_count=%d.",
+                        action["step"],
+                        selected_name,
+                        len(prior),
+                    )
                     return evidence_observation(selected_name, prior)
                 with observation(
                     f"react_tool.{selected_name}",
@@ -208,6 +232,14 @@ def run_react_supervisor(
                         "reused_existing_evidence": False,
                         "evidence_count": len(found),
                     }
+                    logger.info(
+                        "ReAct tool completed step=%d tool=%s "
+                        "new_evidence_count=%d shared_evidence_count=%d.",
+                        action["step"],
+                        selected_name,
+                        len(found),
+                        len(evidence),
+                    )
                     if span is not None:
                         span.update(
                             output={
@@ -223,6 +255,7 @@ def run_react_supervisor(
             FunctionTool.from_defaults(
                 fn=make_retrieval_tool(method, tool_name),
                 name=tool_name,
+                return_direct=standalone_upload_count and method == "sql",
                 description=(
                     f"{description} Provide decision_reason as one concise sentence "
                     "explaining why this search is useful for the request."
@@ -367,6 +400,14 @@ def run_react_supervisor(
                 "status": external_status,
                 "evidence_count": len(found),
             }
+            logger.info(
+                "ReAct tool completed step=%d tool=tavily_search status=%s "
+                "new_evidence_count=%d shared_evidence_count=%d.",
+                action["step"],
+                external_status,
+                len(found),
+                len(evidence),
+            )
             if span is not None:
                 span.update(
                     output={
@@ -461,7 +502,26 @@ def run_react_supervisor(
                         request_deadline=request_deadline,
                         document_ids=document_ids,
                     )
-                    new_evidence = finding.pop("_retrieved_evidence", [])
+                    new_evidence = [
+                        RetrievedEvidence(
+                            text=item["text"],
+                            source=item["source_name"],
+                            metadata={
+                                **item.get("metadata", {}),
+                                **(
+                                    {"evidence_id": item["evidence_id"]}
+                                    if item.get("evidence_id")
+                                    else {}
+                                ),
+                            },
+                            document_id=item.get("document_id"),
+                            node_id=item.get("node_id"),
+                            source_references=item.get("source_references", []),
+                            retrieval_methods=item.get("retrieval_methods", []),
+                            rrf_score=item.get("rrf_score", 0.0),
+                        )
+                        for item in finding.pop("_retrieved_evidence", [])
+                    ]
                     merge_evidence(new_evidence)
                     for item in new_evidence:
                         executed_methods.extend(
@@ -481,6 +541,16 @@ def run_react_supervisor(
                         "new_evidence_count": len(new_evidence),
                         "shared_evidence_count": len(evidence),
                     }
+                    logger.info(
+                        "ReAct tool completed step=%d tool=%s status=%s "
+                        "quality=%s new_evidence_count=%d shared_evidence_count=%d.",
+                        action["step"],
+                        selected_name,
+                        finding.get("status"),
+                        finding.get("quality_status"),
+                        len(new_evidence),
+                        len(evidence),
+                    )
                     if span is not None:
                         span.update(
                             output={
@@ -520,7 +590,9 @@ def run_react_supervisor(
 
     system_prompt = (
         "You are the ReAct supervisor for MarketLens. Decide which available "
-        "tools to call and in what order. Use hybrid_search_tool when both "
+        "tools to call and in what order. Use sql_search for stored record "
+        "lookups and inventories, including product lists from database tables. "
+        "Use hybrid_search_tool when both "
         "semantic and keyword document evidence are useful; it runs both "
         "retrievers and fuses them with RRF in one call. You may call retrieval tools, "
         "Tavily, and one or more specialist agents. Retrieval and Tavily tool "
@@ -538,6 +610,12 @@ def run_react_supervisor(
         "sentence explaining the tool's relevance; do not provide private "
         f"chain-of-thought. Request: {query}"
     )
+    if standalone_upload_count:
+        tools = [tool for tool in tools if tool.metadata.name == "sql_search"]
+        system_prompt = (
+            "Call sql_search to retrieve the count of the user's uploaded files. "
+            "Provide one concise decision_reason. Answer synthesis uses the SQL evidence."
+        )
 
     with observation(
         "react_supervisor.run",

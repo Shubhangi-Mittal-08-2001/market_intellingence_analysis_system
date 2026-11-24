@@ -10,7 +10,6 @@ from app.schema.retrieval import (
     evidence_registry_key,
 )
 from app.service.agents.react_supervisor import run_react_supervisor
-from app.service.mcp.tavily_client import requested_research_dimensions
 from app.service.retrieval.answer_service import generate_answer
 from app.service.retrieval.retrieval_planner import build_retrieval_plan
 from app.service.query_budget import current_query_budget
@@ -29,25 +28,7 @@ def _synthesize(state: dict[str, Any]) -> dict[str, Any]:
         if item.metadata.get("evidence_origin") == "MCP"
     ]
     if state.get("external_research_requested"):
-        external_query = state.get("external_research_query") or query
         external_status = state.get("external_research_status", "unavailable")
-        requested_external_dimensions = requested_research_dimensions(
-            external_query
-        )
-        covered_external_dimensions = {
-            dimension
-            for item in external_evidence
-            for dimension in item.metadata.get(
-                "research_dimensions",
-                [item.metadata.get("research_dimension")],
-            )
-            if isinstance(dimension, str)
-        }
-        missing_external_dimensions = [
-            dimension
-            for dimension in requested_external_dimensions
-            if dimension not in covered_external_dimensions
-        ]
         if external_status == "unavailable":
             query += (
                 "\n\nSystem evidence status (not user-provided): external "
@@ -65,17 +46,9 @@ def _synthesize(state: dict[str, Any]) -> dict[str, Any]:
         elif not external_evidence:
             query += (
                 "\n\nSystem evidence status: external research completed "
-                "but returned no accepted sources. State this source-coverage "
+                "but returned no source evidence. State this source-coverage "
                 "limitation without treating it as proof that no external "
                 "information exists."
-            )
-        if missing_external_dimensions:
-            query += (
-                "\n\nSystem evidence coverage gap: external research "
-                "returned no accepted source for "
-                + ", ".join(missing_external_dimensions)
-                + ". State that gap explicitly; do not treat internal or "
-                "synthetic report statements as current external verification."
             )
     evidence, omitted_evidence_count = _limit_answer_evidence(
         evidence,
@@ -85,9 +58,10 @@ def _synthesize(state: dict[str, Any]) -> dict[str, Any]:
     if omitted_evidence_count:
         query += (
             "\n\nSystem retrieval budget: the answer context is limited to "
-            f"{state['top_k']} evidence items; {omitted_evidence_count} lower-"
-            "ranked retrieved items were omitted. Do not imply that the answer "
-            "covers evidence that is not included. State any resulting coverage "
+            f"all Tavily results plus up to {state['top_k']} total evidence "
+            f"items when possible; {omitted_evidence_count} lower-ranked "
+            "internal items were omitted. Do not imply that the answer covers "
+            "evidence that is not included. State any resulting coverage "
             "limitations explicitly."
         )
         logger.info(
@@ -118,8 +92,10 @@ def _limit_answer_evidence(
     preferred_evidence: list[RetrievedEvidence],
 ) -> tuple[list[RetrievedEvidence], int]:
     """Bound answer context while retaining internal grounding for external claims."""
-    limit = max(1, top_k)
-    external_limit = limit // 3 if limit >= 3 else 0
+    limit = max(1, top_k, len(preferred_evidence))
+    # Give Tavily context first access to the answer budget. The answer
+    # evaluator, rather than retrieval prefiltering, judges its relevance.
+    external_limit = limit if preferred_evidence else 0
     preferred_keys = {evidence_registry_key(item) for item in preferred_evidence}
     preferred = [
         item for item in evidence if evidence_registry_key(item) in preferred_keys

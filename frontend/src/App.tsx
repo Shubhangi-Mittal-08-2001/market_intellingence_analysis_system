@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useAuth0 } from '@auth0/auth0-react'
 import './App.css'
 
@@ -52,14 +52,14 @@ function AnswerState({ message }: { message: Answer }) {
   return <div className="answer-failure"><b>We couldn’t complete this answer.</b><p>{message.failure_message || 'Please try again in a moment.'} Your question is still in the conversation.</p></div>
 }
 
-function plainText(value: string) {
+function plainText(value: string, preserveBullets = false) {
   // Repair the apostrophe in previously saved answers as well.
   const text = value.replace(/(\p{L})\u0002(?=\p{L})/gu, "$1'")
   const lines = text.split(/\r?\n/).map(rawLine => {
     let line = rawLine.trim()
     if (/^```/.test(line) || /^(?:-{3,}|\*{3,}|_{3,})$/.test(line) || /^\|?\s*:?-{3,}/.test(line)) return ''
     line = line.replace(/^#{1,6}\s*/, '').replace(/^>\s?/, '')
-    line = line.replace(/^(?:[-*+]\s+|\d+[.)]\s+)/, '')
+    line = line.replace(/^(?:[-*+]\s+|\d+[.)]\s+)/, preserveBullets ? '• ' : '')
     line = line.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)')
     line = line.replace(/\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~/g, '$1$2$3')
     line = line.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)|(?<!_)_([^_\n]+)_(?!_)/g, '$1$2')
@@ -71,12 +71,26 @@ function plainText(value: string) {
 }
 
 function FormattedAnswer({ text }: { text: string }) {
-  const blocks = plainText(text).split(/\n\s*\n/).filter(Boolean)
+  const blocks = plainText(text, true).split(/\n\s*\n/).filter(Boolean)
   return <div className="answer-text">{blocks.map((block, index) => {
-    const content = block.trim()
-    if (index === 0 && !content.includes('\n') && content.length <= 140) return <h3 key={index}>{content}</h3>
-    if (!content.includes('\n') && content.length <= 100 && !/[.!?]$/.test(content)) return <h4 key={index}>{content.replace(/:$/, '')}</h4>
-    return <p key={index}>{content}</p>
+    const lines = block.split('\n')
+    const firstLine = lines[0]
+    const isHeading = firstLine.length <= 100 && /^[^:•]+:$/.test(firstLine)
+    if (index === 0 && lines.length === 1 && !isHeading && firstLine.length <= 140 && !/^(?:•|.*[.!?]$)/.test(firstLine)) return <h3 key={index}>{firstLine}</h3>
+    const body = isHeading ? lines.slice(1) : lines
+    const groups = body.reduce<{ list: boolean; lines: string[] }[]>((result, line) => {
+      const list = line.startsWith('• ')
+      const previous = result.at(-1)
+      if (previous?.list === list) previous.lines.push(line)
+      else result.push({ list, lines: [line] })
+      return result
+    }, [])
+    return <Fragment key={index}>
+      {isHeading && <h4>{firstLine.slice(0, -1)}</h4>}
+      {groups.map((group, groupIndex) => group.list
+        ? <ul key={groupIndex}>{group.lines.map((line, lineIndex) => <li key={lineIndex}>{line.slice(2)}</li>)}</ul>
+        : <p key={groupIndex}>{group.lines.join('\n')}</p>)}
+    </Fragment>
   })}</div>
 }
 

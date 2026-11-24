@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 _TOOL_TIMEOUT_SECONDS = 8
 _RESEARCH_TIMEOUT_SECONDS = 60
 _MAX_SEARCH_RESULTS = 5
-_MAX_EXTRACTED_SOURCES = 3
+_MAX_EXTRACTED_SOURCES = 3  # Retained for the legacy selector helper.
 _MAX_EVIDENCE_CHARACTERS = 12000
 _RESEARCH_SEARCHES = (
     (
@@ -182,6 +182,11 @@ def research_with_tavily(
                     timeout=timeout,
                 )
             )
+            logger.info(
+                "Tavily research completed status=%s evidence_count=%d.",
+                status,
+                len(evidence),
+            )
             if span is not None:
                 span.update(
                     output={"status": status, "evidence_count": len(evidence)}
@@ -299,49 +304,17 @@ async def _research_with_tavily(
                 search_items.extend(result)
             if failed_searches == len(search_requests):
                 return [], "unavailable"
-            matched_entity = any(
-                item.get("identity_match_status") == "matched"
-                for item in search_items
-            )
-            identity_unverified = bool(entities and not matched_entity)
-            normalized_fallback = " ".join((industry_query or "").casefold().split())
-            normalized_query = " ".join(query.casefold().split())
-            if (
-                entities
-                and not matched_entity
-                and normalized_fallback
-                and normalized_fallback != normalized_query
-            ):
-                fallback_query = industry_query or ""
-                search_items.extend(
-                    await _search(
-                        client,
-                        fallback_query,
-                        user_query,
-                        [],
-                        internal_context,
-                        industry_only=True,
-                        research_dimension="mixed",
-                    )
-                )
-
             if not search_items:
-                return (
-                    [],
-                    "identity_unverified"
-                    if identity_unverified
-                    else "completed",
-                )
+                return [], "completed"
             with observation(
                 "retrieval.tavily.source_selection",
                 as_type="chain",
                 input={"candidate_count": len(search_items)},
             ) as selection_span:
                 prioritized = _prioritize_sources(search_items)
-                selected = _select_sources_for_dimensions(
-                    prioritized,
-                    [dimension for _, dimension in search_requests],
-                )
+                # Preserve every unique public search result. Relevance and
+                # answerability are evaluated after synthesis, not here.
+                selected = prioritized
                 if selection_span is not None:
                     selection_span.update(
                         output={
@@ -371,12 +344,7 @@ async def _research_with_tavily(
                     mapping_span.update(
                         output={"evidence_count": len(evidence)}
                     )
-            return (
-                evidence,
-                "identity_unverified"
-                if identity_unverified
-                else "completed",
-            )
+            return evidence, "completed"
 
 
 def _build_research_searches(
@@ -497,68 +465,41 @@ async def _search(
         if result.is_error:
             raise RuntimeError("Tavily search tool returned an error.")
         candidates = _parse_tool_results(result)
+        response_summary = [
+            {
+                "title": item.get("title", "")[:200],
+                "url": item.get("url", ""),
+                "content_preview": item.get("content", "")[:300],
+            }
+            for item in candidates
+        ]
+        logger.info(
+            "Tavily search response dimension=%s result_error=%s "
+            "content_block_count=%d parsed_candidate_count=%d candidates=%s.",
+            research_dimension,
+            result.is_error,
+            len(getattr(result, "content", []) or []),
+            len(candidates),
+            response_summary,
+        )
+        if not candidates:
+            raw_preview = "\n".join(
+                block.text[:1200]
+                for block in getattr(result, "content", []) or []
+                if getattr(block, "type", None) == "text"
+                and isinstance(getattr(block, "text", None), str)
+            )[:1200]
+            logger.warning(
+                "Tavily returned no parseable public search candidates "
+                "dimension=%s raw_response_preview=%r.",
+                research_dimension,
+                raw_preview,
+            )
         if search_span is not None:
             search_span.update(
                 output={"candidate_count": len(candidates)}
             )
-    if not candidates:
-        return []
-
-    with observation(
-        "retrieval.tavily.candidate_assessment",
-        as_type="chain",
-        input={
-            "candidate_count": len(candidates),
-            "research_dimension": research_dimension,
-        },
-        metadata={"assessment_method": "llm" if entities else "rules"},
-    ) as assessment_span:
-        assessments = (
-            await _assess_candidates(
-                query=query,
-                user_query=user_query,
-                entities=entities,
-                internal_context=internal_context,
-                candidates=candidates,
-                industry_only=industry_only,
-                research_dimension=research_dimension,
-            )
-            if entities
-            else _assess_industry_candidates(
-                query,
-                candidates,
-                user_query=user_query,
-                research_dimension=research_dimension,
-                internal_context=internal_context,
-            )
-        )
-        if assessment_span is not None:
-            assessment_span.update(
-                output={"accepted_assessment_count": len(assessments)}
-            )
-    accepted = []
     for candidate in candidates:
-        assessment = assessments.get(candidate["candidate_index"])
-        if assessment is None or not assessment.relevant:
-            continue
-        match_status = assessment.identity_match_status
-        if match_status == "matched" and not all(
-            (
-                assessment.organization_evidence,
-                assessment.industry_evidence,
-                assessment.product_evidence,
-                assessment.context_evidence,
-            )
-        ):
-            match_status = "unmatched"
-        if match_status == "industry_level" and not all(
-            (assessment.industry_evidence, assessment.context_evidence)
-        ):
-            match_status = "unmatched"
-        if match_status == "unmatched":
-            continue
-        if industry_only and match_status == "matched":
-            match_status = "industry_level"
         candidate_text = " ".join(
             (
                 str(candidate.get("title", "")),
@@ -578,33 +519,39 @@ async def _search(
                 or dimension == research_dimension
             )
         ]
-        if research_dimension == "mixed" and not candidate_dimensions:
-            candidate_dimensions = (
-                ["mixed"]
-                if not requested_research_dimensions(user_query)
-                else []
-            )
-        if not candidate_dimensions:
-            continue
-        candidate["identity_match_status"] = match_status
-        candidate["publisher_type"] = assessment.publisher_type
-        candidate["identity_assessment"] = assessment.rationale
+        candidate["identity_match_status"] = "unverified"
+        candidate["publisher_type"] = (
+            "government_or_regulator"
+            if _government_host(str(candidate.get("url", "")))
+            else "unknown"
+        )
+        candidate["identity_assessment"] = (
+            "Tavily result passed through without internal relevance or "
+            "organization-identity filtering."
+        )
         candidate["search_query"] = query
         candidate["research_dimension"] = (
             candidate_dimensions[0]
             if len(candidate_dimensions) == 1
             else "mixed"
+            if candidate_dimensions
+            else "unclassified"
         )
         candidate["research_dimensions"] = candidate_dimensions
-        accepted.append(candidate)
     if search_span is not None:
         search_span.update(
             output={
                 "candidate_count": len(candidates),
-                "accepted_source_count": len(accepted),
+                "passed_through_source_count": len(candidates),
             }
         )
-    return accepted
+    logger.info(
+        "Tavily candidates passed through without relevance filtering "
+        "dimension=%s count=%d.",
+        research_dimension,
+        len(candidates),
+    )
+    return candidates
 
 
 async def _assess_candidates(
@@ -1037,24 +984,24 @@ def _evidence_from_result(
         if extracted_result
         else ""
     )
-    content = extracted_content or str(search_result.get("content") or "").strip()
-    content = content[:_MAX_EVIDENCE_CHARACTERS]
-    if not content:
-        logger.info(
-            "Tavily source omitted because no source content was returned."
-        )
-        return None
     url = str(search_result["url"])
+    title = _metadata_value(
+        (extracted_result or {}).get("title")
+        or search_result.get("title")
+    )
+    content = extracted_content or str(search_result.get("content") or "").strip()
+    if not content:
+        content = (
+            f"Tavily search result: {title}\nSource URL: {url}\n"
+            "Tavily returned no page excerpt or extracted page content."
+        )
+    content = content[:_MAX_EVIDENCE_CHARACTERS]
     research_dimensions = [
         dimension
         for dimension in search_result.get("research_dimensions", [])
         if _supports_research_dimension(dimension, content, url)
     ]
     publisher = _metadata_value(search_result.get("publisher"))
-    title = _metadata_value(
-        (extracted_result or {}).get("title")
-        or search_result.get("title")
-    )
     metadata = {
         "evidence_origin": "MCP",
         "evidence_type": "source_reported_claim",

@@ -166,7 +166,9 @@ _COMPETITOR_COMPARISON_QUERY_CUE = re.compile(
     r"\b(?:competitors?|companies|vendors?)\b|"
     r"\b(?:competitors?|companies|vendors?)\b.{0,80}"
     r"\b(?:compare|comparison|contrast|threat\w*)\b|"
-    r"\b(?:all|each|every)\s+(?:the\s+)?(?:competitors?|companies|vendors?)\b",
+    r"\ball\s+(?:the\s+)?(?:competitors|companies|vendors)\b|"
+    r"\b(?:each|every)\s+(?:competitor|company|vendor)\b"
+    r"(?!\s+(?:products?|features?|offerings?|capabilities?)\b)",
     re.I,
 )
 _EXHAUSTIVE_COUNT_PATTERN = re.compile(
@@ -288,6 +290,12 @@ _ANSWER_PROMPT = PromptTemplate(
     "questions, do not force a driver classification. Do not infer causation "
     "from co-occurrence. Preserve material source qualifications in the relevant "
     "claim, but do not add generic warnings or disclaimers. "
+    "Carry every material evidence boundary into the headline answer, summary, "
+    "and any restatement. This includes the measured population, filtered or "
+    "selected records, time period, and coverage. When the evidence supports "
+    "a narrower answer than requested, state the narrower finding plainly. "
+    "For a single supported fact, give one concise scoped statement with its "
+    "citation and omit a supporting section that would only repeat it. "
     "Retain exact source terminology, segment definitions, statistics, units, "
     "time periods, and qualifiers; do not round, convert, or relabel them. "
     "For competitor comparisons, verify every ranking from comparable values "
@@ -337,7 +345,10 @@ _ANSWER_PROMPT = PromptTemplate(
     "from individual product features and company-specific actions. "
     "Return a polished plain-text answer with a concise title on its own line, "
     "meaningful standalone section headings and subheadings ending in a colon, "
-    "and concise paragraphs. Do not use Markdown syntax: no heading markers, bullets, "
+    "and concise paragraphs. For lists of records or findings, use one plain-text "
+    "bullet per item, starting the line with '• '. Use a standalone subheading "
+    "ending in a colon to label each group when it helps navigation. "
+    "Do not use Markdown syntax: no heading markers, Markdown bullets, "
     "numbered lists, tables, emphasis markers, backticks, block quotes, or "
     "Markdown links. Do not add generic warnings or "
     "disclaimers. State material missing evidence briefly under a relevant "
@@ -496,7 +507,7 @@ def generate_answer(
     requested_dimensions = _requested_answer_dimensions(query)
     if requested_dimensions:
         answer_query += (
-            "\nRequested-dimension checklist: "
+            "\nInternal requested-dimension checklist (do not reproduce as answer sections): "
             + "; ".join(requested_dimensions)
             + ". Address each item with supported evidence or explicitly state "
             "that the supplied sources do not establish it."
@@ -515,11 +526,6 @@ def generate_answer(
     evidence_prompt_characters = sum(
         len(_format_answer_evidence(index, item))
         for index, item in answer_context
-    )
-    logger.info(
-        "Final answer-generation query query_id=%s query=%r.",
-        query_id or "-",
-        answer_query,
     )
     logger.debug(
         "Answer synthesis started evidence_count=%d query_length=%d "
@@ -1281,7 +1287,7 @@ def _prepare_user_answer(answer: str) -> str:
         if _USER_BOILERPLATE_LINE.match(line):
             continue
         cleaned_lines.append(_CITATION_PATTERN.sub("", line))
-    cleaned = to_plain_text("\n".join(cleaned_lines))
+    cleaned = to_plain_text("\n".join(cleaned_lines), preserve_bullets=True)
     return cleaned or "I couldn’t prepare a complete answer from the available sources."
 
 

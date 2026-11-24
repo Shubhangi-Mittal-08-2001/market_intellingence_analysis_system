@@ -263,3 +263,8 @@ These are request-envelope tests and are not included in the 50-query set.
   {"query": "Summarize competitor pricing.", "session_id": "<valid-session-id>", "top_k": 5,
    "document_ids": ["<same-document-id>", "<same-document-id>"]}
   Expected: HTTP 422
+
+
+
+------------
+tavily:Search the web for the latest electric vehicle battery

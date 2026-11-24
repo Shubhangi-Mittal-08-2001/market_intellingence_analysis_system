@@ -46,6 +46,10 @@ class RetrievedEvidence:
     source_references: list[str] = field(default_factory=list)
     retrieval_methods: list[RetrievalMethod] = field(default_factory=list)
     rrf_score: float = 0.0
+    # Set by the SQL retriever from the bound scope of a document count.
+    document_scope_ids: tuple[str, ...] | None = None
+    # Set by the SQL retriever for evidence from the shared market tables.
+    is_shared_market_data: bool = False
     evidence_id: str = field(init=False)
 
     def __post_init__(self) -> None:

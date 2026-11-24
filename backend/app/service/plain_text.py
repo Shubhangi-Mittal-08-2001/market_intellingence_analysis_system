@@ -4,7 +4,7 @@ import re
 from typing import Any
 
 
-def to_plain_text(value: Any) -> str:
+def to_plain_text(value: Any, *, preserve_bullets: bool = False) -> str:
     """Remove Markdown presentation syntax while preserving headings and prose."""
     # Some source text uses U+0002 in place of an apostrophe inside a word.
     text = re.sub(r"(?<=[^\W\d_])\x02(?=[^\W\d_])", "'", str(value or ""))
@@ -21,7 +21,7 @@ def to_plain_text(value: Any) -> str:
             continue
         line = re.sub(r"^#{1,6}\s*", "", line)
         line = re.sub(r"^>\s?", "", line)
-        line = re.sub(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)", "", line)
+        line = re.sub(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)", "• " if preserve_bullets else "", line)
         line = re.sub(r"!\[([^\]]*)\]\([^)]+\)", r"\1", line)
         line = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"\1 (\2)", line)
         line = re.sub(

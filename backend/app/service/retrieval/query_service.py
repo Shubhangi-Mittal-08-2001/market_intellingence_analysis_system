@@ -53,6 +53,7 @@ def _handoff_priority(reason: str) -> str:
     if reason in {
         "retrieval returned no context",
         "faithfulness below threshold",
+        "context precision below threshold",
     }:
         return "high"
     return "normal"
@@ -264,61 +265,6 @@ def _execute_query(
                         },
                     }
                 )
-        if not evidence:
-            no_evidence_message = (
-                "I couldn't find relevant evidence for that request in the "
-                "available market data or indexed research. Try naming the "
-                "company, market, or time period more specifically. If you're "
-                "asking about your own material, upload and process the relevant "
-                "documents, then ask again."
-            )
-            no_evidence_response = RAGQueryResponse(
-                query_id=query_id,
-                session_id=session_id,
-                query=request.query,
-                answer=no_evidence_message,
-                answer_status="no_evidence",
-                evidence_status="insufficient",
-                citations=[],
-                retrieval_summary=RetrievalSummary(
-                    query_type=plan.query_type,
-                    retrieval_methods=list(plan.retrieval_methods),
-                    retrieved_evidence_count=0,
-                    cited_evidence_count=0,
-                ),
-            )
-            no_handoff = {
-                "triggered": False,
-                "reason": None,
-                "notification_status": "not_required",
-                "reference_id": None,
-                "priority": None,
-            }
-            complete_query_log(
-                query_id=query_id,
-                session_id=session_id,
-                user_id=user_id,
-                response=no_evidence_response,
-                processing=processing,
-                human_handoff=no_handoff,
-                conversation_context_used=conversation_context_used,
-            )
-            update_current_observation(
-                output={
-                    "answer_status": "no_evidence",
-                    "answer": no_evidence_message,
-                    "follow_up_context_used": follow_up_context_used,
-                }
-            )
-            logger.info(
-                "No-evidence response returned without evaluation or handoff "
-                "query_id=%s session_id=%s retrieval_methods=%s.",
-                query_id,
-                session_id,
-                ",".join(plan.retrieval_methods),
-            )
-            return no_evidence_response
-
         # Judge the exact answer recorded in the generation span.
         with observation(
             "query.answer.evaluate",
@@ -346,10 +292,12 @@ def _execute_query(
             faithfulness=evaluation.faithfulness,
             relevance=evaluation.relevance,
             confidence=evaluation.confidence,
+            context_precision=evaluation.context_precision,
             no_chunks=not evidence,
             faithfulness_status=evaluation.faithfulness_status,
             relevance_status=evaluation.relevance_status,
             confidence_status=evaluation.confidence_status,
+            context_precision_status=evaluation.context_precision_status,
         )
         evaluation = evaluation.model_copy(
             update={
@@ -407,6 +355,7 @@ def _execute_query(
                         "faithfulness": evaluation.faithfulness,
                         "relevance": evaluation.relevance,
                         "confidence": evaluation.confidence,
+                        "context_precision": evaluation.context_precision,
                         "confidence_calibration_status": (
                             evaluation.confidence_calibration_status
                         ),
@@ -415,11 +364,13 @@ def _execute_query(
                         "faithfulness": evaluation.faithfulness_status,
                         "relevance": evaluation.relevance_status,
                         "confidence": evaluation.confidence_status,
+                        "context_precision": evaluation.context_precision_status,
                     },
                     "evaluation_rationales": {
                         "faithfulness": evaluation.faithfulness_rationale,
                         "relevance": evaluation.relevance_rationale,
                         "confidence": evaluation.confidence_rationale,
+                        "context_precision": evaluation.context_precision_rationale,
                     },
                     "retrieved_chunks": "\n\n".join(
                         item.text[:2000] for item in evidence[:10]
