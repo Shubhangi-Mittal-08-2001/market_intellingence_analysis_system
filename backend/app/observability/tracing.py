@@ -12,9 +12,11 @@ from uuid import uuid4
 
 from app.config.settings import (
     langfuse_enabled,
+    langfuse_host,
     langfuse_public_key,
     langfuse_secret_key,
 )
+from app.guardrails.query import redact_payload
 
 logger = logging.getLogger(__name__)
 request_id_context: ContextVar[str | None] = ContextVar("request_id", default=None)
@@ -46,9 +48,14 @@ def get_langfuse_client() -> Any:
         with _client_lock:
             if _langfuse_client is None and not _langfuse_unavailable:
                 try:
-                    from langfuse import get_client
+                    from langfuse import Langfuse
 
-                    _langfuse_client = get_client()
+                    _langfuse_client = Langfuse(
+                        public_key=langfuse_public_key,
+                        secret_key=langfuse_secret_key,
+                        base_url=langfuse_host,
+                        mask=lambda data: redact_payload(data, redact_keys=True),
+                    )
                 except ImportError:
                     _langfuse_unavailable = True
                     logger.warning(
@@ -203,11 +210,15 @@ class RequestTracingMiddleware:
                         route = scope.get("route")
                         route_template = getattr(route, "path", "<unmatched>")
                         level = "ERROR" if status_code >= 500 else "WARNING" if status_code >= 400 else "DEFAULT"
+                        output = {"status_code": status_code, "request_id": request_id}
+                        guardrail_rejection = scope.get("state", {}).get("guardrail_rejection")
+                        if guardrail_rejection is not None:
+                            output["detail"] = guardrail_rejection
                         root.update(
                             level=level,
                             status_message=f"HTTP {status_code}",
                             metadata={"http.route": route_template},
-                            output={"status_code": status_code, "request_id": request_id},
+                            output=output,
                         )
         finally:
             route = scope.get("route")

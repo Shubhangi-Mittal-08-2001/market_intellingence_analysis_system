@@ -85,25 +85,25 @@ def evaluate_score(
     if (
         faithfulness is not None
         and faithfulness
-        < max(0.0, FAITHFULNESS_THRESHOLD - EVALUATION_THRESHOLD_TOLERANCE)
+        < max(0.0, round(FAITHFULNESS_THRESHOLD - EVALUATION_THRESHOLD_TOLERANCE, 2))
     ):
         return {"trigger": True, "reason": "faithfulness below threshold"}
     if (
         relevance is not None
         and relevance
-        < max(0.0, RELEVANCE_THRESHOLD - EVALUATION_THRESHOLD_TOLERANCE)
+        < max(0.0, round(RELEVANCE_THRESHOLD - EVALUATION_THRESHOLD_TOLERANCE, 2))
     ):
         return {"trigger": True, "reason": "answer relevance below threshold"}
     if (
         confidence is not None
         and confidence
-        < max(0.0, CONFIDENCE_THRESHOLD - EVALUATION_THRESHOLD_TOLERANCE)
+        < max(0.0, round(CONFIDENCE_THRESHOLD - EVALUATION_THRESHOLD_TOLERANCE, 2))
     ):
         return {"trigger": True, "reason": "LLM judge confidence below threshold"}
     if (
         context_precision is not None
         and context_precision
-        < max(0.0, CONTEXT_PRECISION_THRESHOLD - EVALUATION_THRESHOLD_TOLERANCE)
+        < max(0.0, round(CONTEXT_PRECISION_THRESHOLD - EVALUATION_THRESHOLD_TOLERANCE, 2))
     ):
         return {"trigger": True, "reason": "context precision below threshold"}
     return {"trigger": False, "reason": "no escalation needed"}
@@ -182,14 +182,7 @@ def send_handoff_email(context: Dict[str, Any]) -> bool:
         + str(context.get("trigger_reason"))
     )
     processing_flow = _format_processing_flow(context)
-    fallback_reason = context.get("excerpt_fallback_reason")
-    if fallback_reason:
-        answer = (
-            f"{_plain_text_answer(fallback_reason)} "
-            "See Retrieved Evidence below for the source excerpts."
-        )
-    else:
-        answer = _plain_text_answer(context.get("generated_answer"))
+    answer = _plain_text_answer(context.get("generated_answer"))
 
     before_answer = f"""HUMAN REVIEW REQUEST
 Reference: {context['reference_id']}

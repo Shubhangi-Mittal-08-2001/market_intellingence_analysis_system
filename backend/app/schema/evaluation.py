@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import AliasChoices, BaseModel, Field
 
-ANSWER_EVALUATOR_VERSION = "llm_judge_semantic_v5"
+ANSWER_EVALUATOR_VERSION = "llm_judge_semantic_v6"
 
 MetricStatus = Literal["scored", "not_applicable", "partial", "unavailable"]
 

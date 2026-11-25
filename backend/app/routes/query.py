@@ -1,12 +1,17 @@
 """API route for document-grounded retrieval queries."""
 
 import logging
+from collections.abc import Awaitable, Callable
 from typing import Any, Dict
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
+from fastapi.routing import APIRoute
 
+from app.guardrails.query import QueryGuardrailError
+from app.guardrails.responses import guard_response
 from app.routes.query_management_errors import raise_query_management_error
 from app.schema.query_history import QueryHistoryDetail, QueryHistorySummary
 from app.schema.retrieval import (
@@ -38,7 +43,34 @@ from app.observability.tracing import (
     update_current_observation,
 )
 
-router = APIRouter()
+class GuardedQueryRoute(APIRoute):
+    """Keep query validation errors from echoing submitted values."""
+
+    def get_route_handler(self) -> Callable[[Request], Awaitable[Response]]:
+        handler = super().get_route_handler()
+
+        async def handle(request: Request) -> Response:
+            try:
+                return await handler(request)
+            except RequestValidationError as error:
+                errors = error.errors()
+                if any(item["type"] == "json_invalid" for item in errors):
+                    message = "Send your question as valid JSON."
+                elif any(item["loc"] == ("body", "query") for item in errors):
+                    message = "Enter a question of up to 4,000 characters using readable text."
+                else:
+                    message = "Check the request fields and use a valid chat session ID."
+                request.state.guardrail_rejection = message
+                raise HTTPException(status_code=422, detail=message) from None
+            except QueryGuardrailError as error:
+                detail = str(error)
+                request.state.guardrail_rejection = detail
+                raise HTTPException(status_code=error.status_code, detail=detail) from None
+
+        return handle
+
+
+router = APIRouter(route_class=GuardedQueryRoute)
 logger = logging.getLogger(__name__)
 
 
@@ -68,7 +100,6 @@ async def query_documents(
         "method": "POST",
         "route": "/query",
         "request_id": request_id_context.get(),
-        "query": request.query,
         "session_id": str(request.session_id),
         "top_k": request.top_k,
         "document_ids": [str(value) for value in request.document_ids],
@@ -153,7 +184,7 @@ async def query_documents(
                 "pending_human_review", "handoff_notification_failed"
             }:
                 evaluation = result.evaluation
-                return RAGHandoffResponse(
+                return guard_response(RAGHandoffResponse(
                     query_id=result.query_id,
                     session_id=result.session_id,
                     query=result.query,
@@ -168,8 +199,13 @@ async def query_documents(
                         if evaluation and evaluation.handoff_notification_status
                         else "failed"
                     ),
-                )
+                ))
             return result
+        except QueryGuardrailError as error:
+            update_current_observation(
+                output={"status_code": error.status_code, "detail": str(error)}
+            )
+            raise
         except InvalidQueryError as error:
             raise HTTPException(
                 status_code=422,
@@ -198,9 +234,10 @@ async def query_documents(
                 detail=error.public_message,
             ) from error
         except Exception as error:
-            logger.exception(
-                "RAG request failed unexpectedly request_id=%s.",
+            logger.error(
+                "RAG request failed unexpectedly request_id=%s error_type=%s.",
                 request_id_context.get(),
+                type(error).__name__,
             )
             raise HTTPException(
                 status_code=503,
@@ -247,7 +284,9 @@ async def list_queries(
             )
         except QueryManagementPersistenceError as error:
             raise_query_management_error(error)
-        result = [QueryHistorySummary.model_validate(row) for row in rows]
+        result = await run_in_threadpool(
+            lambda: [guard_response(QueryHistorySummary.model_validate(row)) for row in rows]
+        )
         if span is not None:
             span.update(output={"query_count": len(result)})
         return result
@@ -290,7 +329,9 @@ async def view_query(
             if span is not None:
                 span.update(output={"found": False})
             raise HTTPException(status_code=404, detail="Query not found.")
-        result = QueryHistoryDetail.model_validate(row)
+        result = await run_in_threadpool(
+            lambda: guard_response(QueryHistoryDetail.model_validate(row))
+        )
         if span is not None:
             span.update(output={"found": True, "query_id": str(query_id)})
         return result

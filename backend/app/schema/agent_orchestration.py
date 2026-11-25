@@ -58,10 +58,22 @@ class SpecialistCheck(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    answer_complete: bool
-    answer_relevant: bool
-    answer_faithful: bool
+    answer_complete: float = Field(strict=True, ge=0, le=1)
+    answer_relevant: float = Field(strict=True, ge=0, le=1)
+    answer_faithful: float = Field(strict=True, ge=0, le=1)
     refinement_reasons: list[str] = Field(default_factory=list)
+
+
+class SpecialistRefinement(TypedDict):
+    """The checked draft and feedback that the next attempt must address."""
+
+    previous_draft: dict[str, Any] | None
+    failed_checks: list[str]
+    gaps: list[str]
+    retrieval_reason: str | None
+    planned_retrieval_methods: list[RetrievalMethod]
+    external_search_query: str | None
+    external_research_status: str
 
 
 class SpecialistState(TypedDict, total=False):
@@ -83,7 +95,9 @@ class SpecialistState(TypedDict, total=False):
     planned_external_search: bool
     external_search_query: str | None
     working_evidence: list[RetrievedEvidence]
+    attempt_context: str
     attempt_draft: dict[str, Any] | None
+    refinement: SpecialistRefinement
     best_draft: dict[str, Any] | None
     best_check_result: dict[str, Any] | None
     best_attempt_score: int

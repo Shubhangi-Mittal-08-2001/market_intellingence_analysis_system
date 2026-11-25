@@ -41,7 +41,11 @@ def _fetch_jwks(force: bool = False) -> Dict[str, Any]:
     """Fetch JWKS from Auth0 with simple caching."""
     now = time.time()
     if force or not _jwks_cache["keys"] or (now - _jwks_cache["fetched_at"] > JWKS_CACHE_SECONDS):
-        with observation("auth.fetch_jwks", metadata={"forced_refresh": force}):
+        with observation(
+            "auth.fetch_jwks",
+            input={"forced_refresh": force},
+            metadata={"forced_refresh": force},
+        ):
             resp = requests.get(JWKS_URL, timeout=5)
             resp.raise_for_status()
             _jwks_cache["keys"] = resp.json().get("keys", [])
@@ -69,7 +73,11 @@ def validate_token(token: str = Depends(oauth2_scheme)) -> Dict[str, Any]:
     Returns the decoded payload (claims) if validation succeeded.
     Raises HTTPException(401) on failure.
     """
-    with observation("auth.validate_token", as_type="chain") as span:
+    with observation(
+        "auth.validate_token",
+        input={"scheme": "Bearer", "token_present": bool(token)},
+        as_type="chain",
+    ) as span:
         payload = _decode_and_validate_token(token)
         if span is not None:
             span.update(
@@ -141,7 +149,7 @@ def get_user_email_from_auth0(token: str) -> Optional[str]:
     try:
         userinfo_url = f"https://{AUTH0_DOMAIN}/userinfo"
         headers = {"Authorization": f"Bearer {token}"}
-        with observation("auth.fetch_user_profile"):
+        with observation("auth.fetch_user_profile", input={"endpoint": "/userinfo"}):
             response = requests.get(userinfo_url, headers=headers, timeout=5)
             response.raise_for_status()
             userinfo = response.json()
@@ -250,7 +258,11 @@ if AUTH_ENABLED:
         payload: Dict[str, Any] = Depends(validate_token),
     ) -> Dict[str, Any]:
         """Return the authenticated user after token and role validation."""
-        with observation("auth.resolve_user", as_type="chain") as span:
+        with observation(
+            "auth.resolve_user",
+            input={"subject_present": bool(payload.get("sub"))},
+            as_type="chain",
+        ) as span:
             user = {
                 "user_id": payload.get("sub", "unknown"),
                 "email": payload.get("email", "unknown"),
@@ -266,6 +278,7 @@ else:
         """Return an anonymous user when authentication is disabled."""
         with observation(
             "auth.resolve_user",
+            input={"authentication_enabled": False},
             metadata={"authentication": "disabled"},
         ) as span:
             user = {

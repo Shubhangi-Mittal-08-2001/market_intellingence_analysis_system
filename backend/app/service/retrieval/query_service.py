@@ -11,6 +11,14 @@ from app.config.settings import (
     llm_deployment,
     primary_llm_provider,
 )
+from app.guardrails.query import (
+    UNSAFE_QUERY_MESSAGE,
+    QueryGuardrailError,
+    redact_payload,
+    redact_text,
+    validate_query_input,
+)
+from app.guardrails.responses import guard_response
 from app.observability.tracing import observation
 from app.observability.tracing import request_id_context, update_current_observation
 from app.schema.agent_orchestration import agent_finding_trace_summary
@@ -65,6 +73,7 @@ def execute_query(
     user_email: str | None = None,
 ) -> RAGQueryResponse:
     """Run retrieval and answer services and shape the API response."""
+    request = request.model_copy(update={"query": validate_query_input(request.query)})
     with query_budget(QUERY_DEADLINE_SECONDS):
         return _execute_query(request, user_id, user_email)
 
@@ -79,16 +88,23 @@ def _execute_query(
     query_id = uuid4()
     session_id = request.session_id
     scope = classify_query_scope(request.query)
+    if scope.disposition == "blocked":
+        raise QueryGuardrailError(UNSAFE_QUERY_MESSAGE, 422)
+    effective_query = request.query
+    skipped_request = None
+    if scope.disposition == "mixed":
+        research_query, skipped_request = scope.mixed_parts(request.query)
+        effective_query = validate_query_input(research_query)
     selected_document_ids = [str(value) for value in request.document_ids]
     selected_document_names: dict[str, str] = {}
-    if selected_document_ids and scope.disposition == "in_scope":
+    if selected_document_ids and scope.disposition in {"in_scope", "mixed"}:
         selected_document_names = get_selectable_user_documents(
             user_id,
             selected_document_ids,
         )
         if set(selected_document_names) != set(selected_document_ids):
             raise InvalidDocumentSelectionError()
-    document_selection = {
+    document_selection = redact_payload({
         "scope": "selected" if selected_document_ids else "all",
         "documents": [
             {
@@ -100,7 +116,7 @@ def _execute_query(
             }
             for document_id in selected_document_ids
         ],
-    }
+    })
     logger.info(
         "RAG processing started query_id=%s session_id=%s top_k=%d "
         "query_deadline_seconds=%.1f llm_provider=%s llm_model=%s.",
@@ -136,11 +152,11 @@ def _execute_query(
     try:
         if scope.disposition in {"out_of_scope", "unavailable"}:
             unavailable = scope.disposition == "unavailable"
-            response_text = to_plain_text(scope.response) or (
+            response_text = redact_text(to_plain_text(scope.response)) or (
                 "I can help with market-entry and product-launch research, "
                 "including markets, customers, competitors, and related trends."
             )
-            response = RAGQueryResponse(
+            response = guard_response(RAGQueryResponse(
                 query_id=query_id,
                 session_id=session_id,
                 query=request.query,
@@ -156,7 +172,7 @@ def _execute_query(
                     retrieved_evidence_count=0,
                     cited_evidence_count=0,
                 ),
-            )
+            ))
             with observation(
                 (
                     "query.scope.unavailable.complete"
@@ -191,7 +207,6 @@ def _execute_query(
             return response
 
         logger.info("In-scope query entering ReAct tool selection query_id=%s.", query_id)
-        effective_query = request.query
         conversation_context_used = None
         follow_up_context_used = False
         with observation(
@@ -265,7 +280,15 @@ def _execute_query(
                         },
                     }
                 )
-        # Judge the exact answer recorded in the generation span.
+        answer_for_delivery = generated.answer
+        if skipped_request is not None:
+            answer_for_delivery = (
+                f"{answer_for_delivery}\n\nResearch addressed\n{effective_query}"
+                f"\n\nOutside scope and skipped\n{skipped_request}"
+            )
+        answer_for_delivery = redact_text(answer_for_delivery)
+
+        # Evaluate the research answer without scoring the scope disclosure as a claim.
         with observation(
             "query.answer.evaluate",
             as_type="chain",
@@ -333,7 +356,7 @@ def _execute_query(
                 evaluation.confidence,
             )
             notification_sent = send_handoff_email(
-                {
+                redact_payload({
                     "reference_id": handoff_reference_id,
                     "query_id": str(query_id),
                     "langfuse_trace_id": evaluation.langfuse_trace_id,
@@ -348,9 +371,8 @@ def _execute_query(
                         "email": user_email,
                     },
                     "session_id": str(session_id),
-                    "query": request.query,
-                    "generated_answer": generated.answer,
-                    "excerpt_fallback_reason": generated.excerpt_fallback_reason,
+                    "query": effective_query,
+                    "generated_answer": answer_for_delivery,
                     "evaluation_scores": {
                         "faithfulness": evaluation.faithfulness,
                         "relevance": evaluation.relevance,
@@ -373,12 +395,12 @@ def _execute_query(
                         "context_precision": evaluation.context_precision_rationale,
                     },
                     "retrieved_chunks": "\n\n".join(
-                        item.text[:2000] for item in evidence[:10]
+                        redact_text(item.text)[:2000] for item in evidence[:10]
                     ),
                     "retrieved_chunk_count": len(evidence),
                     "included_chunk_count": min(len(evidence), 10),
                     "retrieval_methods": plan.retrieval_methods,
-                }
+                })
             )
             human_handoff["notification_status"] = (
                 "sent" if notification_sent else "failed"
@@ -412,11 +434,11 @@ def _execute_query(
                 for reference in citation.source_references
             }
         )
-        response = RAGQueryResponse(
+        response = guard_response(RAGQueryResponse(
             query_id=query_id,
             session_id=session_id,
             query=request.query,
-            answer=(None if handoff["trigger"] else generated.answer),
+            answer=None if handoff["trigger"] else answer_for_delivery,
             answer_status=(
                 "ready"
                 if not handoff["trigger"]
@@ -449,7 +471,7 @@ def _execute_query(
                 cited_evidence_count=len(citations),
             ),
             evaluation=evaluation,
-        )
+        ))
         with observation(
             "query.history.complete",
             input={
@@ -464,6 +486,7 @@ def _execute_query(
                     user_id=user_id,
                     response=response,
                     processing=processing,
+                    answer_for_review=answer_for_delivery if handoff["trigger"] else None,
                     human_handoff=human_handoff,
                     conversation_context_used=conversation_context_used,
                 )
@@ -582,7 +605,7 @@ def _source_citation(index: int, evidence: RetrievedEvidence) -> SourceCitation:
             else None
         ),
         page_number=_page_number(metadata),
-        excerpt=evidence.text[:_MAX_SOURCE_EXCERPT_CHARACTERS],
+        excerpt=redact_text(evidence.text)[:_MAX_SOURCE_EXCERPT_CHARACTERS],
     )
 
 

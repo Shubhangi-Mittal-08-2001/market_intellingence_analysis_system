@@ -22,6 +22,7 @@ from app.config.settings import (
     query_session_table_name,
     query_table_name,
 )
+from app.guardrails.query import redact_payload, redact_text
 from app.schema.agent_orchestration import (
     QueryProcessingResult,
     agent_finding_trace_summary,
@@ -59,7 +60,8 @@ def _json_safe(value: Any) -> Any:
 
 def _json_dumps(value: Any) -> str:
     """Serialize strict JSON after normalizing PostgreSQL-incompatible values."""
-    return json.dumps(_json_safe(value), default=str, allow_nan=False)
+    normalized = json.loads(json.dumps(_json_safe(value), default=str, allow_nan=False))
+    return json.dumps(redact_payload(normalized, redact_keys=True), allow_nan=False)
 
 
 def initialize_query_history_storage() -> None:
@@ -151,6 +153,7 @@ def complete_query_log(
     user_id: str,
     response: RAGQueryResponse,
     processing: QueryProcessingResult,
+    answer_for_review: str | None,
     human_handoff: dict[str, Any],
     conversation_context_used: dict[str, Any] | None = None,
 ) -> None:
@@ -188,7 +191,7 @@ def complete_query_log(
         "query_id": query_id,
         "session_id": session_id,
         "user_id": user_id,
-        "normalized_query": plan.normalized_query,
+        "normalized_query": redact_text(plan.normalized_query),
         "query_type": plan.query_type,
         "retrieval_methods": _json_dumps(plan.retrieval_methods),
         "retrieval_plan": _json_dumps(plan.model_dump(mode="json")),
@@ -247,12 +250,7 @@ def complete_query_log(
                     if response.evaluation is not None
                     else None
                 ),
-                "generated_answer_for_review": (
-                    processing.generated_answer.answer
-                    if response.evaluation is not None
-                    and response.evaluation.handoff_triggered
-                    else None
-                ),
+                "generated_answer_for_review": answer_for_review,
             },
         ),
         "answer_quality": (

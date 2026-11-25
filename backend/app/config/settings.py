@@ -78,40 +78,29 @@ if not all([langfuse_secret_key, langfuse_public_key]):
     logger.warning("Missing Langfuse keys. Langfuse tracing will be disabled.")
 
 
-#extract the thresholds for human handoff from the environment variables
-faithfulness_threshold = float(os.environ.get("FAITHFULNESS_THRESHOLD", 0.8))
+def _load_threshold(name: str, default: float | str) -> float:
+    value = float(os.environ.get(name, default))
+    if not 0 <= value <= 1:
+        raise ValueError(f"{name} must be between 0.0 and 1.0.")
+    return round(value, 2)
+
+
+faithfulness_threshold = _load_threshold("FAITHFULNESS_THRESHOLD", 0.80)
+agent_refine_thresholds = {
+    "answer_faithful": _load_threshold("AGENT_REFINE_FAITHFULNESS_THRESHOLD", 0.80),
+    "answer_complete": _load_threshold("AGENT_REFINE_COMPLETENESS_THRESHOLD", 0.75),
+    "answer_relevant": _load_threshold("AGENT_REFINE_RELEVANCE_THRESHOLD", 0.75),
+}
 _legacy_faithfulness_tolerance = os.environ.get(
     "FAITHFULNESS_THRESHOLD_TOLERANCE"
 )
-evaluation_threshold_tolerance = float(
-    os.environ.get(
-        "EVALUATION_THRESHOLD_TOLERANCE",
-        (
-            _legacy_faithfulness_tolerance
-            if _legacy_faithfulness_tolerance is not None
-            else 0.01
-        ),
-    )
+evaluation_threshold_tolerance = _load_threshold(
+    "EVALUATION_THRESHOLD_TOLERANCE",
+    _legacy_faithfulness_tolerance if _legacy_faithfulness_tolerance is not None else 0.01,
 )
-relevance_threshold = float(os.environ.get("RELEVANCE_THRESHOLD", 0.75))
-confidence_threshold = float(os.environ.get("CONFIDENCE_THRESHOLD", 0.8))
-context_precision_threshold = float(
-    os.environ.get("CONTEXT_PRECISION_THRESHOLD", 0.7)
-)
-if any(
-    not 0 <= threshold <= 1
-    for threshold in (
-        faithfulness_threshold,
-        relevance_threshold,
-        confidence_threshold,
-        context_precision_threshold,
-    )
-):
-    raise ValueError("Evaluation thresholds must be between 0.0 and 1.0.")
-if not 0 <= evaluation_threshold_tolerance <= 1:
-    raise ValueError(
-        "EVALUATION_THRESHOLD_TOLERANCE must be between 0.0 and 1.0."
-    )
+relevance_threshold = _load_threshold("RELEVANCE_THRESHOLD", 0.75)
+confidence_threshold = _load_threshold("CONFIDENCE_THRESHOLD", 0.80)
+context_precision_threshold = _load_threshold("CONTEXT_PRECISION_THRESHOLD", 0.70)
 if (
     _legacy_faithfulness_tolerance is not None
     and "EVALUATION_THRESHOLD_TOLERANCE" not in os.environ
