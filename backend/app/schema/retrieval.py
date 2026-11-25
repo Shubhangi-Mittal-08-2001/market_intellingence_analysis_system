@@ -18,6 +18,7 @@ from pydantic import (
 
 from app.config.settings import default_top_k, india_standard_timezone
 from app.schema.evaluation import AnswerEvaluation
+from app.schema.llm_usage import LLMUsage
 
 RetrievalMethod = Literal["semantic", "bm25", "sql", "mcp"]
 QueryType = Literal["semantic", "keyword", "structured", "hybrid"]
@@ -336,7 +337,7 @@ class RetrievalSummary(BaseModel):
         return self
 
 
-class RAGQueryResponse(BaseModel):
+class RAGQueryResponse(LLMUsage):
     """Concise answer and traceable citations for one query."""
 
     query_id: UUID
@@ -354,7 +355,7 @@ class RAGQueryResponse(BaseModel):
     evaluation: AnswerEvaluation | None = None
 
 
-class RAGHandoffResponse(BaseModel):
+class RAGHandoffResponse(LLMUsage):
     """Compact API response returned when an answer is withheld for review."""
 
     query_id: UUID

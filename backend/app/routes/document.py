@@ -35,6 +35,8 @@ from app.service.ingestion.document_processing import (
     deactivate_document_nodes,
     process_document,
 )
+from app.observability.llm_usage import collect_llm_usage, current_llm_usage
+from app.schema.llm_usage import LLMAttempt
 from app.observability.tracing import observation, update_current_observation
 
 router = APIRouter()
@@ -73,6 +75,7 @@ async def upload_document(
     reserved = False
     retry = False
     previous_document_ids: list[str] = []
+    llm_attempts: list[LLMAttempt] = []
 
     try:
         file_extension = Path(file.filename or "").suffix.lower()
@@ -232,13 +235,17 @@ async def upload_document(
                 "size_bytes": file_size,
             },
         ) as span:
-            result = await run_in_threadpool(
-                process_document,
-                tmp_path,
-                file.filename,
-                str(document_id),
-                str(current_user.get("user_id", "anonymous")),
-            )
+            with collect_llm_usage():
+                try:
+                    result = await run_in_threadpool(
+                        process_document,
+                        tmp_path,
+                        file.filename,
+                        str(document_id),
+                        str(current_user.get("user_id", "anonymous")),
+                    )
+                finally:
+                    llm_attempts = current_llm_usage().llm_attempts
             if span is not None:
                 span.update(output={
                     "filename": result["filename"],
@@ -258,7 +265,9 @@ async def upload_document(
             "documents.upload.persist_status",
             input={"document_id": str(document_id)},
         ) as span:
-            await run_in_threadpool(mark_document_processed, str(document_id), result)
+            await run_in_threadpool(
+                mark_document_processed, str(document_id), result, llm_attempts=llm_attempts,
+            )
             if span is not None:
                 span.update(
                     output={
@@ -312,14 +321,17 @@ async def upload_document(
                     "documents.upload.failure_cleanup",
                     input={"document_id": str(document_id)},
                 ) as span:
-                    deactivated_nodes = await run_in_threadpool(
-                        deactivate_document_nodes,
-                        [str(document_id)],
-                    )
-                    await run_in_threadpool(
-                        mark_document_failed,
-                        str(document_id),
-                    )
+                    try:
+                        deactivated_nodes = await run_in_threadpool(
+                            deactivate_document_nodes,
+                            [str(document_id)],
+                        )
+                    finally:
+                        await run_in_threadpool(
+                            mark_document_failed,
+                            str(document_id),
+                            llm_attempts=llm_attempts,
+                        )
                     if span is not None:
                         span.update(
                             output={

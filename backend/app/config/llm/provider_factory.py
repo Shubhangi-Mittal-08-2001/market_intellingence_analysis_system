@@ -1,143 +1,277 @@
-"""Build OpenAI SDK and LlamaIndex clients for the configured LLM provider."""
+﻿"""Route model calls and bound each provider attempt by the query budget."""
 
-from functools import lru_cache
 import logging
-import math
-from typing import Any
+from functools import lru_cache
+from threading import Lock
+from time import monotonic
+from typing import Any, Literal
+
+from llama_index.core.base.llms.types import LLMMetadata
+from llama_index.llms.azure_openai import AzureOpenAI as LlamaIndexAzureOpenAI
+from llama_index.llms.openai import OpenAI as LlamaIndexOpenAI
+from openai import APIError, AzureOpenAI, OpenAI
+from pydantic import PrivateAttr
 
 from app.config.settings import (
     api_key,
     api_version,
+    azure_llm_deployment,
+    azure_llm_timeout_seconds,
     endpoint,
     gemini_api_key,
     gemini_base_url,
-    llm_deployment,
-    primary_llm_provider,
+    gemini_llm_timeout_seconds,
+    gemini_model_name,
+    ollama_api_key,
+    ollama_base_url,
+    ollama_llm_timeout_seconds,
+    ollama_model_name,
+    ollama_vision_model_name,
 )
-from app.service.query_budget import (
-    LLM_TIMEOUT_SECONDS,
-    remaining_seconds,
-    request_timeout,
-)
+from app.observability.llm_usage import model_trace_input, observe_llm_attempt
+from app.observability.tracing import observation
+from app.service.query_budget import request_timeout
 
 logger = logging.getLogger(__name__)
 
+_GEMINI_MAX_CONSECUTIVE = 2
+_GEMINI_503_COOLDOWN_SECONDS = 60
+_gemini_lock = Lock()
+_gemini_streak = 0
+_gemini_resume_at = 0.0
 
-@lru_cache(maxsize=1)
-def initialize_azure_openai_client() -> Any:
-    """Return the OpenAI SDK client configured for the selected LLM provider.
 
-    The function name is retained to keep existing project call sites stable.
-    """
-    if primary_llm_provider == "gemini":
-        from openai import OpenAI
+class EmptyModelResponse(RuntimeError):
+    """A provider returned no usable content."""
 
-        logger.info(
-            "Selected LLM provider=%s model=%s",
-            primary_llm_provider,
-            llm_deployment,
-        )
-        return OpenAI(
-            api_key=gemini_api_key,
-            base_url=gemini_base_url,
+
+def _require_content(content: str | None) -> None:
+    if not content or not content.strip():
+        raise EmptyModelResponse("The model returned no content.")
+
+
+def _trace_azure_route(prompt_name: str, provider: str, reason: str) -> None:
+    with observation(
+        f"{prompt_name}.routing",
+        input={"preferred_provider": provider, "reason": reason},
+    ) as span:
+        if span is not None:
+            span.update(output={"selected_provider": "azure", "model": azure_llm_deployment})
+
+
+def _log_fallback(prompt_name: str, provider: str, error: Exception) -> None:
+    _trace_azure_route(prompt_name, provider, type(error).__name__)
+    logger.warning(
+        "LLM fallback prompt=%s provider=%s next_provider=azure error_type=%s",
+        prompt_name,
+        provider,
+        type(error).__name__,
+    )
+
+
+@lru_cache(maxsize=3)
+def _sdk_client(provider: str) -> OpenAI:
+    if provider == "azure":
+        return AzureOpenAI(
+            api_key=api_key, api_version=api_version, azure_endpoint=endpoint,
             max_retries=0,
-            timeout=LLM_TIMEOUT_SECONDS,
+        )
+    if provider == "gemini":
+        return OpenAI(api_key=gemini_api_key, base_url=gemini_base_url, max_retries=0)
+    return OpenAI(api_key=ollama_api_key, base_url=ollama_base_url, max_retries=0)
+
+
+def _chat_completion(
+    provider: Literal["azure", "gemini", "ollama"],
+    model: str,
+    timeout: float,
+    prompt_name: str,
+    **kwargs: Any,
+) -> Any:
+    timeout = request_timeout(timeout, stage=prompt_name)
+    trace_input = model_trace_input(kwargs["messages"], prompt_name=prompt_name, timeout=timeout)
+    with observe_llm_attempt(prompt_name, provider, model, trace_input=trace_input) as attempt:
+        response = _sdk_client(provider).chat.completions.create(
+            model=model, timeout=timeout, **kwargs,
+        )
+        content = response.choices[0].message.content if response.choices else None
+        attempt.record_response(prompt_name, response, content)
+        if provider == "azure":
+            attempt.empty = not (content and content.strip())
+        else:
+            _require_content(content)
+        return response
+
+
+def chat_completion(
+    prompt_name: str, *, prefer_ollama: bool = False, vision: bool = False, **kwargs: Any,
+) -> Any:
+    """Call Azure directly or try Ollama first for a simple prompt."""
+    if prefer_ollama:
+        model = ollama_vision_model_name if vision else ollama_model_name
+        try:
+            response = _chat_completion(
+                "ollama", model, ollama_llm_timeout_seconds, prompt_name, **kwargs,
+            )
+            return response
+        except (APIError, EmptyModelResponse) as error:
+            _log_fallback(prompt_name, "ollama", error)
+    return _chat_completion(
+        "azure", azure_llm_deployment, azure_llm_timeout_seconds, prompt_name, **kwargs,
+    )
+
+
+def _gemini_skip_reason() -> str | None:
+    global _gemini_streak
+    if not (gemini_api_key and gemini_base_url and gemini_model_name):
+        return "gemini_unconfigured"
+    with _gemini_lock:
+        if monotonic() < _gemini_resume_at:
+            return "gemini_503_cooldown"
+        if _gemini_streak >= _GEMINI_MAX_CONSECUTIVE:
+            _gemini_streak = 0
+            return "gemini_consecutive_call_limit"
+        _gemini_streak += 1
+        return None
+
+
+def complete_specialist(prompt_name: str, prompt: str) -> str:
+    """Route specialist plan, draft, and review through Gemini with Azure fallback."""
+    global _gemini_resume_at, _gemini_streak
+    skip_reason = _gemini_skip_reason()
+    if skip_reason is None:
+        try:
+            response = _chat_completion(
+                "gemini", gemini_model_name, gemini_llm_timeout_seconds, prompt_name,
+                messages=[{"role": "user", "content": prompt}],
+                response_format={"type": "json_object"},
+            )
+            return response.choices[0].message.content
+        except (APIError, EmptyModelResponse) as error:
+            if getattr(error, "status_code", None) == 503:
+                with _gemini_lock:
+                    _gemini_resume_at = monotonic() + _GEMINI_503_COOLDOWN_SECONDS
+                    _gemini_streak = 0
+            _log_fallback(prompt_name, "gemini", error)
+    else:
+        _trace_azure_route(prompt_name, "gemini", skip_reason)
+    return get_llama_index_llm(prompt_name=prompt_name).complete(prompt).text
+
+
+class _OllamaChat(LlamaIndexOpenAI):
+    @property
+    def metadata(self) -> LLMMetadata:
+        return LLMMetadata(model_name=self.model, is_chat_model=True)
+
+
+class _RoutedAzureLLM(LlamaIndexAzureOpenAI):
+    """Keep LlamaIndex behavior and route simple non-streaming chat calls."""
+
+    _prompt_name: str = PrivateAttr(default="llamaindex")
+    _prefer_ollama: bool = PrivateAttr(default=False)
+
+    def _get_model_kwargs(self, **kwargs: Any) -> dict[str, Any]:
+        if "timeout" not in kwargs:
+            kwargs["timeout"] = request_timeout(azure_llm_timeout_seconds, stage=self._prompt_name)
+        return super()._get_model_kwargs(**kwargs)
+
+    def _ollama(self) -> _OllamaChat:
+        return _OllamaChat(
+            model=ollama_model_name, api_key=ollama_api_key, api_base=ollama_base_url,
+            timeout=request_timeout(ollama_llm_timeout_seconds, stage=self._prompt_name),
+            max_retries=0, reuse_client=False,
+            additional_kwargs=self.additional_kwargs,
         )
 
-    from openai import AzureOpenAI
+    def _azure_attempt(self, messages, kwargs):
+        timeout = request_timeout(azure_llm_timeout_seconds, stage=self._prompt_name)
+        kwargs["timeout"] = timeout
+        return observe_llm_attempt(
+            self._prompt_name, "azure", self.engine,
+            trace_input=model_trace_input(messages, prompt_name=self._prompt_name, timeout=timeout),
+        )
 
-    logger.info(
-        "Selected LLM provider=%s model=%s",
-        primary_llm_provider,
-        llm_deployment,
-    )
-    return AzureOpenAI(
-        api_key=api_key,
-        api_version=api_version,
-        azure_endpoint=endpoint,
-        max_retries=0,
-        timeout=LLM_TIMEOUT_SECONDS,
-    )
+    def _chat(self, messages, **kwargs: Any):
+        if self._prefer_ollama:
+            try:
+                ollama = self._ollama()
+                with observe_llm_attempt(
+                    self._prompt_name, "ollama", ollama.model,
+                    trace_input=model_trace_input(messages, prompt_name=self._prompt_name, timeout=ollama.timeout),
+                ) as attempt:
+                    response = ollama.chat(messages, **kwargs)
+                    attempt.record_response(self._prompt_name, response.raw, response.message.content)
+                    _require_content(response.message.content)
+                    return response
+            except (APIError, EmptyModelResponse, IndexError) as error:
+                _log_fallback(self._prompt_name, "ollama", error)
+        with self._azure_attempt(messages, kwargs) as attempt:
+            response = super()._chat(messages, **kwargs)
+            attempt.record_response(self._prompt_name, response.raw, response.message.content)
+            attempt.empty = not (response.message.content or "").strip() and not (
+                response.message.additional_kwargs.get("tool_calls")
+            )
+            return response
+
+    async def _achat(self, messages, **kwargs: Any):
+        if self._prefer_ollama:
+            try:
+                ollama = self._ollama()
+                with observe_llm_attempt(
+                    self._prompt_name, "ollama", ollama.model,
+                    trace_input=model_trace_input(messages, prompt_name=self._prompt_name, timeout=ollama.timeout),
+                ) as attempt:
+                    response = await ollama.achat(messages, **kwargs)
+                    attempt.record_response(self._prompt_name, response.raw, response.message.content)
+                    _require_content(response.message.content)
+                    return response
+            except (APIError, EmptyModelResponse, IndexError) as error:
+                _log_fallback(self._prompt_name, "ollama", error)
+        with self._azure_attempt(messages, kwargs) as attempt:
+            response = await super()._achat(messages, **kwargs)
+            attempt.record_response(self._prompt_name, response.raw, response.message.content)
+            attempt.empty = not (response.message.content or "").strip() and not (
+                response.message.additional_kwargs.get("tool_calls")
+            )
+            return response
+
+
+    def _complete(self, prompt: str, **kwargs: Any):
+        with self._azure_attempt([{"role": "user", "content": prompt}], kwargs) as attempt:
+            response = super()._complete(prompt, **kwargs)
+            attempt.record_response(self._prompt_name, response.raw, response.text)
+            attempt.empty = not (response.text or "").strip()
+            return response
+
+    async def _acomplete(self, prompt: str, **kwargs: Any):
+        with self._azure_attempt([{"role": "user", "content": prompt}], kwargs) as attempt:
+            response = await super()._acomplete(prompt, **kwargs)
+            attempt.record_response(self._prompt_name, response.raw, response.text)
+            attempt.empty = not (response.text or "").strip()
+            return response
 
 
 def get_llama_index_llm(
-    json_output: bool = True,
-    *,
-    cache: bool = True,
-) -> Any:
-    """Return the LlamaIndex LLM adapter for the configured provider."""
-    timeout_seconds = math.floor(
-        request_timeout(
-            LLM_TIMEOUT_SECONDS,
-            stage="llama_index_llm_configuration",
-        ) * 4
-    ) / 4
-    if timeout_seconds <= 0:
-        timeout_seconds = 0.25
-    logger.debug(
-        "Configured LlamaIndex request timeout_seconds=%.2f "
-        "remaining_query_seconds=%s.",
-        timeout_seconds,
-        remaining_seconds(),
-    )
-    if cache:
-        return _get_llama_index_llm(json_output, timeout_seconds)
-    return _build_llama_index_llm(json_output, timeout_seconds)
-
-
-@lru_cache(maxsize=64)
-def _get_llama_index_llm(
-    json_output: bool,
-    timeout_seconds: float,
-) -> Any:
-    return _build_llama_index_llm(json_output, timeout_seconds)
+    json_output: bool = True, *, cache: bool = True,
+    prompt_name: str = "llamaindex", prefer_ollama: bool = False,
+) -> LlamaIndexAzureOpenAI:
+    """Return an adapter with a per-call timeout for shared query engines."""
+    builder = _cached_llama_index_llm if cache else _build_llama_index_llm
+    return builder(json_output, prompt_name, prefer_ollama)
 
 
 def _build_llama_index_llm(
-    json_output: bool,
-    timeout_seconds: float,
-) -> Any:
-    if primary_llm_provider == "gemini":
-        from google.genai import types
-        from llama_index.llms.google_genai import GoogleGenAI
-
-        kwargs: dict[str, Any] = {
-            "model": llm_deployment,
-            "api_key": gemini_api_key,
-            "max_retries": 0,
-            "http_options": types.HttpOptions(
-                timeout=int(timeout_seconds * 1000)
-            ),
-        }
-        if json_output:
-            kwargs["generation_config"] = types.GenerateContentConfig(
-                response_mime_type="application/json"
-            )
-        logger.info(
-            "Selected LlamaIndex LLM provider=%s model=%s",
-            primary_llm_provider,
-            llm_deployment,
-        )
-        return GoogleGenAI(**kwargs)
-
-    from llama_index.llms.azure_openai import AzureOpenAI as LlamaIndexAzureOpenAI
-
-    kwargs = {
-        "model": llm_deployment,
-        "deployment_name": llm_deployment,
-        "api_key": api_key,
-        "azure_endpoint": endpoint,
-        "api_version": api_version,
-        "timeout": timeout_seconds,
-        "max_retries": 0,
-    }
-    if json_output:
-        kwargs["additional_kwargs"] = {
-            "response_format": {"type": "json_object"}
-        }
-    logger.info(
-        "Selected LlamaIndex LLM provider=%s model=%s",
-        primary_llm_provider,
-        llm_deployment,
+    json_output: bool, prompt_name: str, prefer_ollama: bool,
+) -> _RoutedAzureLLM:
+    llm = _RoutedAzureLLM(
+        model=azure_llm_deployment, deployment_name=azure_llm_deployment,
+        api_key=api_key, azure_endpoint=endpoint, api_version=api_version,
+        timeout=azure_llm_timeout_seconds, max_retries=0,
+        additional_kwargs={"response_format": {"type": "json_object"}} if json_output else {},
     )
-    return LlamaIndexAzureOpenAI(**kwargs)
+    llm._prompt_name = prompt_name
+    llm._prefer_ollama = prefer_ollama
+    return llm
+
+
+_cached_llama_index_llm = lru_cache(maxsize=32)(_build_llama_index_llm)

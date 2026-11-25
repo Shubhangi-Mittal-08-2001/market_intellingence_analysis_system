@@ -10,7 +10,7 @@ from llama_index.core.agent.workflow import ReActAgent
 from llama_index.core.tools import FunctionTool
 
 from app.config.llm import get_llama_index_llm
-from app.config.settings import llm_deployment, max_react_iterations
+from app.config.settings import azure_llm_deployment, max_react_iterations
 from app.observability.tracing import observation
 from app.schema.agent_orchestration import SpecialistTask
 from app.schema.retrieval import (
@@ -37,6 +37,19 @@ _UPLOAD_COUNT_REQUEST = re.compile(
     r"(?:(?:count|number of) (?:my )?(?:active )?uploaded "
     r"(?:(?:pdf|docx|xlsx|txt) )?(?:files|documents)))[?!.]?"
 )
+
+
+class _MarketLensReActAgent(ReActAgent):
+    async def _get_llm_response(self, ctx, llm_input, llm=None):
+        """Use Azure for the framework's final generation at the iteration limit."""
+        azure = get_llama_index_llm(
+            json_output=False, cache=False, prompt_name="react.early_stop",
+        )
+        try:
+            return await super()._get_llm_response(ctx, llm_input, llm=azure)
+        finally:
+            if azure._aclient is not None:
+                await azure._aclient.close()
 
 
 def run_react_supervisor(
@@ -624,13 +637,18 @@ def run_react_supervisor(
             "query": query,
             "available_tools": [tool.metadata.name for tool in tools],
         },
-        model=llm_deployment,
+        model=None if standalone_upload_count else azure_llm_deployment,
     ) as agent_span:
         try:
             async def run_agent() -> Any:
                 """Create loop-bound clients and await the workflow in this loop."""
-                llm = get_llama_index_llm(json_output=False, cache=False)
-                agent = ReActAgent(
+                llm = get_llama_index_llm(
+                    json_output=False,
+                    cache=False,
+                    prompt_name="react.upload_count" if standalone_upload_count else "react.supervisor",
+                    prefer_ollama=standalone_upload_count,
+                )
+                agent = _MarketLensReActAgent(
                     name="MarketLensReActSupervisor",
                     description=(
                         "Selects and executes retrieval, Tavily, and "

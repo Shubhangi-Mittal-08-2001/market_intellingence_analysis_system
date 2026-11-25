@@ -279,7 +279,7 @@ def _judge_evidence(
     chunks_complete = True
     for context, ids in _evidence_batches(evidence):
         prompt = _build_judge_prompt(query, answer, context, inventory)
-        llm = get_llama_index_llm(json_output=True)
+        llm = get_llama_index_llm(prompt_name="query.answer.evaluate")
         judged = _JudgeOutput.model_validate(json.loads(str(llm.complete(prompt)).strip()))
         batch_inventory = [claim.claim for claim in judged.claims]
         batch_claims = _validate_claim_judgments(judged.claims, ids)

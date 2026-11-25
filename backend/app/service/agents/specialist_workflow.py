@@ -7,7 +7,7 @@ from typing import Any
 from langgraph.graph import END, START, StateGraph
 from pydantic import ValidationError
 
-from app.config.llm import get_llama_index_llm
+from app.config.llm import complete_specialist
 from app.config.settings import agent_refine_thresholds, max_refinement_attempts
 from app.observability.tracing import observation
 from app.schema.agent_orchestration import (
@@ -336,7 +336,7 @@ def _plan_specialist(state: SpecialistState) -> dict[str, Any]:
         f"Source previews: {json.dumps(planning_context, ensure_ascii=False)}"
     )
     try:
-        raw_plan = get_llama_index_llm().complete(planner_prompt).text
+        raw_plan = complete_specialist("specialist.plan", planner_prompt)
         plan, planner_repairs = _parse_specialist_plan(raw_plan)
         if planner_repairs:
             logger.warning(
@@ -784,8 +784,8 @@ def _act_specialist(state: SpecialistState) -> dict[str, Any]:
         len(specialist_prompt),
     )
     try:
-        response = get_llama_index_llm().complete(specialist_prompt)
-        draft = SpecialistDraft.model_validate_json(response.text)
+        response = complete_specialist("specialist.draft", specialist_prompt)
+        draft = SpecialistDraft.model_validate_json(response)
         actions.append(
             f"Analyzed {len(evidence)} evidence item(s) and "
             f"{len(state.get('prior_findings', []))} upstream finding(s)."
@@ -871,7 +871,8 @@ def _check_specialist(state: SpecialistState) -> dict[str, Any]:
     judgement = None
     try:
         judgement = SpecialistCheck.model_validate_json(
-            get_llama_index_llm().complete(
+            complete_specialist(
+                "specialist.review",
                 "Judge the specialist answer using only the supplied query, context, and answer. "
                 "Return JSON only with exactly answer_complete, answer_relevant, "
                 "answer_faithful (numbers from 0 to 1, never booleans), and "
@@ -899,7 +900,7 @@ def _check_specialist(state: SpecialistState) -> dict[str, Any]:
                 f"Previous gaps: {json.dumps(state.get('refinement', {}).get('gaps', []), ensure_ascii=False)}\n"
                 f"Context: {state['attempt_context']}\n"
                 f"Draft (including declared evidence IDs): {json.dumps(draft_data, ensure_ascii=False)}"
-            ).text
+            )
         )
     except Exception as error:
         check_error = f"{type(error).__name__}: {str(error)[:300]}"

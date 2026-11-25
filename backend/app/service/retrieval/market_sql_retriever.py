@@ -175,7 +175,7 @@ def _create_market_query_engine() -> NLSQLTableQueryEngine:
     return NLSQLTableQueryEngine(
         sql_database=sql_database,
         tables=list(MARKET_DATA_TABLES),
-        llm=get_llama_index_llm(json_output=False),
+        llm=get_llama_index_llm(json_output=False, prompt_name="sql.market_data"),
         embed_model=get_embedding_model(),
         context_str_prefix=_TABLE_CONTEXT,
         synthesize_response=False,

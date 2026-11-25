@@ -216,7 +216,9 @@ def _retrieve_structured(
         query_engine = NLSQLTableQueryEngine(
             sql_database=database,
             tables=[document_table_name],
-            llm=get_llama_index_llm(json_output=False),
+            llm=get_llama_index_llm(
+                json_output=False, prompt_name="sql.upload_metadata", prefer_ollama=True,
+            ),
             embed_model=get_embedding_model(),
             synthesize_response=False,
             handle_sql_errors=False,

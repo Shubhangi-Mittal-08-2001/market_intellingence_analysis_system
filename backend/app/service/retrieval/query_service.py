@@ -6,11 +6,7 @@ from time import perf_counter
 from typing import Any
 from uuid import uuid4
 
-from app.config.settings import (
-    india_standard_timezone,
-    llm_deployment,
-    primary_llm_provider,
-)
+from app.config.settings import india_standard_timezone
 from app.guardrails.query import (
     UNSAFE_QUERY_MESSAGE,
     QueryGuardrailError,
@@ -19,8 +15,9 @@ from app.guardrails.query import (
     validate_query_input,
 )
 from app.guardrails.responses import guard_response
+from app.observability.llm_usage import collect_llm_usage, current_llm_usage
 from app.observability.tracing import observation
-from app.observability.tracing import request_id_context, update_current_observation
+from app.observability.tracing import request_id_context, update_current_observation, update_request_observation
 from app.schema.agent_orchestration import agent_finding_trace_summary
 from app.schema.retrieval import (
     RAGQueryRequest,
@@ -74,7 +71,8 @@ def execute_query(
 ) -> RAGQueryResponse:
     """Run retrieval and answer services and shape the API response."""
     request = request.model_copy(update={"query": validate_query_input(request.query)})
-    with query_budget(QUERY_DEADLINE_SECONDS):
+    update_request_observation(input={"query": request.query})
+    with query_budget(QUERY_DEADLINE_SECONDS), collect_llm_usage():
         return _execute_query(request, user_id, user_email)
 
 
@@ -119,13 +117,11 @@ def _execute_query(
     })
     logger.info(
         "RAG processing started query_id=%s session_id=%s top_k=%d "
-        "query_deadline_seconds=%.1f llm_provider=%s llm_model=%s.",
+        "query_deadline_seconds=%.1f.",
         query_id,
         session_id,
         request.top_k,
         QUERY_DEADLINE_SECONDS,
-        primary_llm_provider,
-        llm_deployment,
     )
     with observation(
         "query.history.begin",
@@ -157,6 +153,7 @@ def _execute_query(
                 "including markets, customers, competitors, and related trends."
             )
             response = guard_response(RAGQueryResponse(
+                **current_llm_usage().model_dump(),
                 query_id=query_id,
                 session_id=session_id,
                 query=request.query,
@@ -200,9 +197,10 @@ def _execute_query(
                 output={"scope": scope.disposition, "answer": response_text}
             )
             logger.info(
-                "Query returned before retrieval query_id=%s disposition=%s.",
-                query_id,
-                scope.disposition,
+                "Query returned before retrieval query_id=%s disposition=%s "
+                "llm_provider=%s llm_model=%s llm_attempt_count=%d.",
+                query_id, scope.disposition, response.llm_provider,
+                response.llm_model, len(response.llm_attempts),
             )
             return response
 
@@ -292,6 +290,11 @@ def _execute_query(
         with observation(
             "query.answer.evaluate",
             as_type="chain",
+            input={
+                "query": effective_query,
+                "answer_present": bool(generated.validation_answer or generated.answer),
+                "evidence_count": len(evidence),
+            },
             metadata={
                 "query_id": str(query_id),
             },
@@ -435,6 +438,7 @@ def _execute_query(
             }
         )
         response = guard_response(RAGQueryResponse(
+            **current_llm_usage().model_dump(),
             query_id=query_id,
             session_id=session_id,
             query=request.query,
@@ -513,27 +517,32 @@ def _execute_query(
             "RAG request completed query_id=%s session_id=%s "
             "retrieved_evidence_count=%d cited_evidence_count=%d "
             "source_reference_count=%d evidence_sufficient=%s "
-            "llm_provider=%s llm_model=%s elapsed_ms=%.1f.",
+            "llm_provider=%s llm_model=%s llm_attempt_count=%d elapsed_ms=%.1f.",
             query_id,
             session_id,
             len(evidence),
             len(citations),
             source_reference_count,
             generated.evidence_sufficient,
-            primary_llm_provider,
-            llm_deployment,
+            response.llm_provider,
+            response.llm_model,
+            len(response.llm_attempts),
             (perf_counter() - started_at) * 1000,
         )
         return response
     except Exception as error:
         error_stage = getattr(error, "stage", "processing")
+        usage = current_llm_usage()
         logger.error(
             "RAG processing failed query_id=%s session_id=%s stage=%s "
-            "error_type=%s elapsed_ms=%.1f.",
+            "error_type=%s llm_provider=%s llm_model=%s llm_attempt_count=%d elapsed_ms=%.1f.",
             query_id,
             session_id,
             error_stage,
             type(error).__name__,
+            usage.llm_provider,
+            usage.llm_model,
+            len(usage.llm_attempts),
             (perf_counter() - started_at) * 1000,
         )
         try:

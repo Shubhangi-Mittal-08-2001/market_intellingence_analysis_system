@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
+from app.schema.llm_usage import LLMUsage
+
 from app.schema.retrieval import (
     QueryType,
     RetrievalMethod,
@@ -16,7 +18,7 @@ from app.schema.retrieval import (
 QueryStatus = Literal["started", "completed", "failed"]
 
 
-class QueryHistorySummary(BaseModel):
+class QueryHistorySummary(LLMUsage):
     """Concise query history row returned by the paginated list API."""
 
     model_config = ConfigDict(extra="forbid")
@@ -28,8 +30,6 @@ class QueryHistorySummary(BaseModel):
     document_selection: dict[str, Any] | None = None
     normalized_query: str | None
     query_type: QueryType | None
-    llm_provider: str | None
-    llm_model: str | None
     human_handoff: dict[str, Any] | None
     answer: str | None
     response_kind: str = "answer"

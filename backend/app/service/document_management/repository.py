@@ -10,6 +10,7 @@ from sqlalchemy import bindparam, create_engine, inspect, text
 from sqlalchemy.engine import Engine, make_url
 
 from app.config.settings import database_timezone, database_url, document_table_name
+from app.schema.llm_usage import LLMAttempt
 
 _quoted_table_name = f'"{document_table_name}"'
 logger = logging.getLogger(__name__)
@@ -59,7 +60,8 @@ def _ensure_table() -> None:
             chunks_created INTEGER NOT NULL DEFAULT 0,
             content_types JSONB NOT NULL DEFAULT '{{}}',
             image_captions_generated INTEGER NOT NULL DEFAULT 0,
-            embeddings_generated INTEGER NOT NULL DEFAULT 0
+            embeddings_generated INTEGER NOT NULL DEFAULT 0,
+            llm_attempts JSONB NOT NULL DEFAULT '[]'::JSONB
         )
     """
     with _get_engine().begin() as connection:
@@ -72,6 +74,11 @@ def _ensure_table() -> None:
             f"ALTER TABLE {_quoted_table_name} "
             "ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE "
             "NOT NULL DEFAULT CURRENT_TIMESTAMP"
+        )
+
+        connection.exec_driver_sql(
+            f"ALTER TABLE {_quoted_table_name} "
+            "ADD COLUMN IF NOT EXISTS llm_attempts JSONB NOT NULL DEFAULT '[]'::JSONB"
         )
 
         for constraint in inspect(connection).get_unique_constraints(
@@ -225,7 +232,9 @@ def reserve_document(
     return reserved, retry, document, previous_document_ids
 
 
-def mark_document_processed(document_id: str, result: dict[str, Any]) -> None:
+def mark_document_processed(
+    document_id: str, result: dict[str, Any], *, llm_attempts: list[LLMAttempt],
+) -> None:
     """Persist successful ingestion statistics."""
     _ensure_table()
     statement = text(
@@ -236,6 +245,7 @@ def mark_document_processed(document_id: str, result: dict[str, Any]) -> None:
             content_types = :content_types,
             image_captions_generated = :image_captions_generated,
             embeddings_generated = :embeddings_generated,
+            llm_attempts = CAST(:llm_attempts AS JSONB),
             updated_at = CURRENT_TIMESTAMP
         WHERE document_id = :document_id AND active_status IS TRUE
         """
@@ -249,6 +259,7 @@ def mark_document_processed(document_id: str, result: dict[str, Any]) -> None:
                 "content_types": json.dumps(result["content_types"]),
                 "image_captions_generated": result["image_captions_generated"],
                 "embeddings_generated": result["embeddings_generated"],
+                "llm_attempts": _serialize_attempts(llm_attempts),
             },
         )
         if update_result.rowcount != 1:
@@ -260,17 +271,22 @@ def mark_document_processed(document_id: str, result: dict[str, Any]) -> None:
     )
 
 
-def mark_document_failed(document_id: str) -> None:
+def _serialize_attempts(attempts: list[LLMAttempt]) -> str:
+    return json.dumps([attempt.model_dump(mode="json") for attempt in attempts])
+
+
+def mark_document_failed(document_id: str, *, llm_attempts: list[LLMAttempt]) -> None:
     """Mark a reserved document as failed so it can be safely retried later."""
     _ensure_table()
     statement = text(
         f"UPDATE {_quoted_table_name} "
-        "SET status = 'failed', updated_at = CURRENT_TIMESTAMP "
+        "SET status = 'failed', llm_attempts = CAST(:llm_attempts AS JSONB), "
+        "updated_at = CURRENT_TIMESTAMP "
         "WHERE document_id = :document_id AND active_status IS TRUE"
     )
     with _get_engine().begin() as connection:
         update_result = connection.execute(
-            statement, {"document_id": document_id}
+            statement, {"document_id": document_id, "llm_attempts": _serialize_attempts(llm_attempts)}
         )
         if update_result.rowcount != 1:
             raise LookupError(f"Active uploaded document {document_id} was not found.")

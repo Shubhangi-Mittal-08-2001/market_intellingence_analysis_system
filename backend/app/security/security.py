@@ -45,11 +45,13 @@ def _fetch_jwks(force: bool = False) -> Dict[str, Any]:
             "auth.fetch_jwks",
             input={"forced_refresh": force},
             metadata={"forced_refresh": force},
-        ):
+        ) as span:
             resp = requests.get(JWKS_URL, timeout=5)
             resp.raise_for_status()
             _jwks_cache["keys"] = resp.json().get("keys", [])
             _jwks_cache["fetched_at"] = now
+            if span is not None:
+                span.update(output={"key_count": len(_jwks_cache["keys"])})
     return _jwks_cache
 
 
@@ -149,10 +151,12 @@ def get_user_email_from_auth0(token: str) -> Optional[str]:
     try:
         userinfo_url = f"https://{AUTH0_DOMAIN}/userinfo"
         headers = {"Authorization": f"Bearer {token}"}
-        with observation("auth.fetch_user_profile", input={"endpoint": "/userinfo"}):
+        with observation("auth.fetch_user_profile", input={"endpoint": "/userinfo"}) as span:
             response = requests.get(userinfo_url, headers=headers, timeout=5)
             response.raise_for_status()
             userinfo = response.json()
+            if span is not None:
+                span.update(output={"email_present": bool(userinfo.get("email"))})
             return userinfo.get("email")
     except Exception:
         return None

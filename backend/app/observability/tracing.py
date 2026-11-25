@@ -26,6 +26,34 @@ _client_lock = Lock()
 _flush_lock = Lock()
 
 
+class _Observation:
+    """Track meaningful fields and isolate tracing errors from application work."""
+
+    def __init__(self, span: Any):
+        self._span = span
+        self.input: Any = None
+        self.output: Any = None
+        self.metadata: dict[str, Any] = {}
+
+    def update(self, **updates: Any) -> None:
+        for key in ("input", "output"):
+            if updates.get(key) is None:
+                updates.pop(key, None)
+            else:
+                setattr(self, key, updates[key])
+        if "metadata" in updates:
+            self.metadata.update(updates["metadata"])
+            updates["metadata"] = self.metadata
+        try:
+            self._span.update(**updates)
+        except Exception:
+            logger.debug("Could not update Langfuse observation.", exc_info=True)
+
+
+_current_observation: ContextVar[_Observation | None] = ContextVar("observation", default=None)
+_request_observation: ContextVar[_Observation | None] = ContextVar("request_observation", default=None)
+
+
 class RequestIdLogFilter(logging.Filter):
     """Attach the active HTTP request ID to every application log record."""
 
@@ -37,6 +65,14 @@ class RequestIdLogFilter(logging.Filter):
 def tracing_enabled() -> bool:
     """Return true only when tracing is enabled and credentials are configured."""
     return bool(langfuse_enabled and langfuse_public_key and langfuse_secret_key)
+
+
+def _mask_trace_data(data: Any) -> Any:
+    try:
+        return redact_payload(data, redact_keys=True)
+    except Exception:
+        logger.debug("Could not redact trace payload.", exc_info=True)
+        return {"redaction_status": "unavailable"}
 
 
 def get_langfuse_client() -> Any:
@@ -54,7 +90,7 @@ def get_langfuse_client() -> Any:
                         public_key=langfuse_public_key,
                         secret_key=langfuse_secret_key,
                         base_url=langfuse_host,
-                        mask=lambda data: redact_payload(data, redact_keys=True),
+                        mask=_mask_trace_data,
                     )
                 except ImportError:
                     _langfuse_unavailable = True
@@ -85,37 +121,49 @@ def observation(
         yield None
         return
 
+    trace_input = input if input is not None else {"operation": name}
     options: dict[str, Any] = {
         "name": name,
         "as_type": as_type,
+        "input": trace_input,
         "metadata": metadata or {},
     }
-    if input is not None:
-        options["input"] = input
-    if model:
+    if model and as_type in {"generation", "embedding"}:
         options["model"] = model
+    elif model:
+        options["metadata"] = {**options["metadata"], "configured_model": model}
 
     try:
         manager = client.start_as_current_observation(**options)
-        current = manager.__enter__()
+        current = _Observation(manager.__enter__())
     except Exception:
         logger.exception("Could not start Langfuse observation: %s", name)
         yield None
         return
 
+    current.input = trace_input
+    current.metadata = dict(options["metadata"])
+    token = _current_observation.set(current)
     try:
         yield current
-    except Exception as error:
-        try:
-            current.update(level="ERROR", status_message=type(error).__name__)
-        except Exception:
-            logger.debug("Could not update failed Langfuse observation.", exc_info=True)
-        try:
-            manager.__exit__(type(error), error, error.__traceback__)
-        except Exception:
-            logger.exception("Could not close failed Langfuse observation: %s", name)
+    except BaseException as error:
+        detail = {"error_type": type(error).__name__}
+        status_code = getattr(error, "status_code", None)
+        if isinstance(status_code, int):
+            detail["status_code"] = status_code
+        if current.output is None:
+            detail["status"] = "failed" if isinstance(error, Exception) else "cancelled"
+        previous = current.output
+        if isinstance(previous, dict):
+            detail = {**previous, **detail}
+        elif previous is not None:
+            detail["result"] = previous
+        current.update(level="ERROR", status_message=type(error).__name__, output=detail)
         raise
-    else:
+    finally:
+        if current.output is None:
+            current.update(output={"status": "completed"})
+        _current_observation.reset(token)
         try:
             manager.__exit__(None, None, None)
         except Exception:
@@ -137,13 +185,20 @@ def flush_traces() -> None:
 
 def update_current_observation(**updates: Any) -> None:
     """Update the active Langfuse observation without affecting the request."""
-    client = get_langfuse_client()
-    if client is None:
-        return
-    try:
-        client.update_current_span(**updates)
-    except Exception:
-        logger.exception("Could not update the active Langfuse observation.")
+    current = _current_observation.get()
+    if current is not None:
+        current.update(**updates)
+
+
+def update_request_observation(**updates: Any) -> None:
+    """Attach application results to the HTTP trace without changing its children."""
+    root = _request_observation.get()
+    if root is not None:
+        for key in ("input", "output"):
+            previous = getattr(root, key)
+            if isinstance(previous, dict) and isinstance(updates.get(key), dict):
+                updates[key] = {**previous, **updates[key]}
+        root.update(**updates)
 
 
 class RequestTracingMiddleware:
@@ -198,25 +253,34 @@ class RequestTracingMiddleware:
                 input={"method": method, "request_id": request_id},
                 metadata={"http.method": method, "request_id": request_id},
             ) as root:
+                root_token = _request_observation.set(root)
                 try:
                     await self.app(scope, receive, traced_send)
                 except Exception as error:
-                    status_code = 500
+                    if not headers_sent:
+                        status_code = 500
                     if root is not None:
-                        root.update(level="ERROR", status_message=type(error).__name__)
+                        root.update(output={**(root.output or {}), "error_type": type(error).__name__})
                     raise
                 finally:
+                    _request_observation.reset(root_token)
                     if root is not None:
                         route = scope.get("route")
                         route_template = getattr(route, "path", "<unmatched>")
                         level = "ERROR" if status_code >= 500 else "WARNING" if status_code >= 400 else "DEFAULT"
-                        output = {"status_code": status_code, "request_id": request_id}
+                        output = {
+                            **(root.output or {}),
+                            "status_code": status_code,
+                            "request_id": request_id,
+                            "response_started": headers_sent,
+                        }
                         guardrail_rejection = scope.get("state", {}).get("guardrail_rejection")
                         if guardrail_rejection is not None:
                             output["detail"] = guardrail_rejection
                         root.update(
                             level=level,
                             status_message=f"HTTP {status_code}",
+                            input={**root.input, "route": route_template},
                             metadata={"http.route": route_template},
                             output=output,
                         )

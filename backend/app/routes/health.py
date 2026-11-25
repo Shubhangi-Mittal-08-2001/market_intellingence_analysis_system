@@ -9,7 +9,7 @@ router = APIRouter()
 @router.get("/health")
 async def health_check() -> dict[str, str]:
     """Return a simple application health status."""
-    with observation("health.check") as span:
+    with observation("health.check", input={"endpoint": "/health"}) as span:
         result = {"status": "ok"}
         if span is not None:
             span.update(output=result)

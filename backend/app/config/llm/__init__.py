@@ -1,8 +1,9 @@
-"""Public LLM configuration exports."""
+﻿"""Public LLM configuration exports."""
 
 from app.config.llm.provider_factory import (
+    chat_completion,
+    complete_specialist,
     get_llama_index_llm,
-    initialize_azure_openai_client,
 )
 
-__all__ = ["get_llama_index_llm", "initialize_azure_openai_client"]
+__all__ = ["chat_completion", "complete_specialist", "get_llama_index_llm"]

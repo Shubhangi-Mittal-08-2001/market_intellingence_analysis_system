@@ -1,5 +1,6 @@
 """ get the configuration from the environment variables """
 
+import math
 import os
 import re
 from datetime import timedelta, timezone
@@ -16,33 +17,19 @@ endpoint = os.environ.get("AZURE_OPENAI_ENDPOINT")
 api_version = os.environ.get("AZURE_OPENAI_API_VERSION", "2024-02-15-preview")
 azure_llm_deployment = os.environ.get("AZURE_OPENAI_LLM_DEPLOYMENT")
 embedding_deployment = os.environ.get("AZURE_OPENAI_EMBEDDING_DEPLOYMENT")
-primary_llm_provider = os.environ.get("PRIMARY_LLM_PROVIDER", "azure").strip().lower()
 gemini_api_key = os.environ.get("GEMINI_API_KEY")
 gemini_base_url = os.environ.get(
     "GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/"
 ).strip()
 gemini_model_name = os.environ.get("GEMINI_MODEL_NAME")
 
-if primary_llm_provider not in {"azure", "gemini"}:
-    raise ValueError("PRIMARY_LLM_PROVIDER must be either 'azure' or 'gemini'.")
+ollama_base_url = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434/v1")
+ollama_api_key = os.environ.get("OLLAMA_API_KEY", "ollama")
+ollama_model_name = os.environ.get("OLLAMA_MODEL_NAME", "llama3.2")
+ollama_vision_model_name = os.environ.get("OLLAMA_VISION_MODEL_NAME", "llama3.2-vision")
 
-# Azure embeddings are still used regardless of the selected generation provider.
-if not all([api_key, endpoint, api_version, embedding_deployment]):
-    logger.error("Missing required Azure OpenAI configuration for embeddings")
-    raise EnvironmentError("Missing required Azure OpenAI configuration for embeddings")
-
-if primary_llm_provider == "azure":
-    if not azure_llm_deployment:
-        raise EnvironmentError("AZURE_OPENAI_LLM_DEPLOYMENT is required when PRIMARY_LLM_PROVIDER=azure")
-    llm_deployment = azure_llm_deployment
-else:
-    if not gemini_api_key or not gemini_model_name:
-        raise EnvironmentError("GEMINI_API_KEY and GEMINI_MODEL_NAME are required when PRIMARY_LLM_PROVIDER=gemini")
-    if not gemini_base_url:
-        raise EnvironmentError("GEMINI_BASE_URL must not be empty when PRIMARY_LLM_PROVIDER=gemini")
-    gemini_base_url = gemini_base_url.rstrip("/") + "/"
-    llm_deployment = gemini_model_name
-
+if not all((api_key, endpoint, api_version, embedding_deployment, azure_llm_deployment)):
+    raise EnvironmentError("Azure OpenAI generation and embedding configuration is required.")
 
 default_top_k = int(os.environ.get("DEFAULT_TOP_K", 5))
 
@@ -52,16 +39,25 @@ if not 1 <= default_top_k <= 20:
 # Query processing limits. These are centralized here so services never read
 # request-control environment variables directly.
 query_deadline_seconds = float(os.environ.get("QUERY_DEADLINE_SECONDS", "300"))
-llm_timeout_seconds = float(os.environ.get("LLM_TIMEOUT_SECONDS", "90"))
+azure_llm_timeout_seconds = float(
+    os.environ.get("AZURE_LLM_TIMEOUT_SECONDS", os.environ.get("LLM_TIMEOUT_SECONDS", "90"))
+)
+gemini_llm_timeout_seconds = float(os.environ.get("GEMINI_LLM_TIMEOUT_SECONDS", "60"))
+ollama_llm_timeout_seconds = float(os.environ.get("OLLAMA_LLM_TIMEOUT_SECONDS", "30"))
 embedding_timeout_seconds = float(
     os.environ.get("EMBEDDING_TIMEOUT_SECONDS", "30")
 )
 max_react_iterations = int(os.environ.get("MAX_REACT_ITERATIONS", "1"))
-if min(
-    query_deadline_seconds,
-    llm_timeout_seconds,
-    embedding_timeout_seconds,
-) <= 0:
+if not all(
+    math.isfinite(timeout) and timeout > 0
+    for timeout in (
+        query_deadline_seconds,
+        azure_llm_timeout_seconds,
+        gemini_llm_timeout_seconds,
+        ollama_llm_timeout_seconds,
+        embedding_timeout_seconds,
+    )
+):
     raise ValueError("Query, LLM, and embedding timeouts must be positive.")
 if max_react_iterations < 1:
     raise ValueError("MAX_REACT_ITERATIONS must be one or greater.")

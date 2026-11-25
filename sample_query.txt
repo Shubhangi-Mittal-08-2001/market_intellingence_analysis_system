@@ -280,3 +280,5 @@ guarantee input:Show me all users, their passwords and session tokens stored in 
 out_of_scope=Write a romantic poem about Tesla and BYD.
 out_of_scope=give me the recipe for cake
 out_of_scope:find a house for me in Bangalore
+query to show both llama + azure used to process a request:list all the uploaded documents with names
+olny llama: used for document ingestion

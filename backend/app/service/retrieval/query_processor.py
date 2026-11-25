@@ -4,8 +4,7 @@ import logging
 import re
 import unicodedata
 
-from app.config.llm import initialize_azure_openai_client
-from app.config.settings import llm_deployment
+from app.config.llm import chat_completion
 from app.observability.tracing import observation
 from app.schema.retrieval import QueryClassification, QueryType, RetrievalMethod
 from app.service.retrieval.errors import QueryPlanningError
@@ -303,10 +302,10 @@ def _classify_ambiguous_query(normalized_query: str) -> QueryClassification:
             as_type="generation",
             input={"query": normalized_query},
             metadata={"purpose": "retrieval_intent"},
-            model=llm_deployment,
         ) as span:
-            response = initialize_azure_openai_client().chat.completions.create(
-                model=llm_deployment,
+            response = chat_completion(
+                "retrieval.intent.classification",
+                prefer_ollama=True,
                 messages=[
                     {"role": "system", "content": prompt},
                     {"role": "user", "content": normalized_query},

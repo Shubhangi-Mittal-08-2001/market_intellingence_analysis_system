@@ -31,6 +31,7 @@ async def create_session(
     """Create a session ID and persist its authenticated owner."""
     with observation(
         "api.sessions.create",
+        input={"user_role": current_user.get("role", "unknown")},
         metadata={"user_role": current_user.get("role", "unknown")},
     ) as span:
         user_id = str(current_user.get("user_id", "anonymous"))

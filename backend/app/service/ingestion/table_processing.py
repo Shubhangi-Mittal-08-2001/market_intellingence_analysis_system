@@ -9,8 +9,7 @@ import logging
 from typing import List, Dict, Any
 
 from llama_index.core.schema import TextNode
-from app.config.llm import initialize_azure_openai_client
-from app.config.settings import llm_deployment
+from app.config.llm import chat_completion
 from app.observability.tracing import observation
 
 logger = logging.getLogger(__name__)
@@ -18,7 +17,6 @@ logger = logging.getLogger(__name__)
 _TRACE_TABLE_PREVIEW_CHARACTERS = 1200
 _TRACE_SUMMARY_PREVIEW_CHARACTERS = 700
 
-client = initialize_azure_openai_client()
 
 def summarize_table(table_md: str) -> str:
     """
@@ -51,14 +49,13 @@ def summarize_table(table_md: str) -> str:
                 "table_preview": table_md[:_TRACE_TABLE_PREVIEW_CHARACTERS],
             },
             metadata={
-                "deployment": llm_deployment,
                 "response_format": "single_sentence",
             },
             as_type="generation",
-            model=llm_deployment,
         ) as span:
-            response = client.chat.completions.create(
-                model=llm_deployment,
+            response = chat_completion(
+                "llm.table_summary",
+                prefer_ollama=True,
                 messages=[{"role": "user", "content": prompt}],
             )
             summary = response.choices[0].message.content

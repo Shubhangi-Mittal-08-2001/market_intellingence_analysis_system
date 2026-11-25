@@ -9,11 +9,9 @@ from typing import Optional
 from pathlib import Path
 import base64
 from dotenv import load_dotenv
-from app.config.llm import initialize_azure_openai_client
-from app.config.settings import llm_deployment, primary_llm_provider
+from app.config.llm import chat_completion
 from app.observability.tracing import observation
 
-client = initialize_azure_openai_client()
 
 logger = logging.getLogger(__name__)
 
@@ -64,12 +62,6 @@ def generate_caption(image_path: str, prompt: Optional[str] = None) -> str:
     logger.debug(f"Detected MIME type: {mime_type} for extension: {ext}")
     
     
-    # Make the vision API call using chat completions format
-    logger.debug(
-        "Calling LLM vision API provider=%s model=%s for caption generation.",
-        primary_llm_provider,
-        llm_deployment,
-    )
     with observation(
         "llm.image_caption",
         input={
@@ -77,12 +69,12 @@ def generate_caption(image_path: str, prompt: Optional[str] = None) -> str:
             "mime_type": mime_type,
             "caption_instructions": prompt[:500],
         },
-        metadata={"deployment": llm_deployment},
         as_type="generation",
-        model=llm_deployment,
     ) as span:
-        response = client.chat.completions.create(
-            model=llm_deployment,
+        response = chat_completion(
+            "llm.image_caption",
+            prefer_ollama=True,
+            vision=True,
             messages=[
                 {
                     "role": "user",

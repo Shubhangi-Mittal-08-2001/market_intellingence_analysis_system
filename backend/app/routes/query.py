@@ -5,7 +5,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any, Dict
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
@@ -41,6 +41,7 @@ from app.observability.tracing import (
     observation,
     request_id_context,
     update_current_observation,
+    update_request_observation,
 )
 
 class GuardedQueryRoute(APIRoute):
@@ -91,7 +92,6 @@ logger = logging.getLogger(__name__)
 )
 async def query_documents(
     request: RAGQueryRequest,
-    background_tasks: BackgroundTasks,
     http_response: Response,
     current_user: Dict[str, Any] = Depends(get_authenticated_query_user),
 ) -> RAGQueryResponse | RAGHandoffResponse:
@@ -102,9 +102,10 @@ async def query_documents(
         "request_id": request_id_context.get(),
         "session_id": str(request.session_id),
         "top_k": request.top_k,
+        "query_characters": len(request.query),
         "document_ids": [str(value) for value in request.document_ids],
     }
-    update_current_observation(input=trace_input)
+    update_request_observation(input=trace_input)
     with observation(
         "api.query.execute",
         input=trace_input,
@@ -131,17 +132,6 @@ async def query_documents(
                 str(current_user.get("user_id", "anonymous")),
                 user_email,
             )
-            # Session memory writes are temporarily disabled. Restore this block
-            # to resume updating memory for ongoing session_id queries.
-            # if result.answer_status in {
-            #     "ready", "clarification", "out_of_scope", "no_evidence"
-            # }:
-            #     background_tasks.add_task(
-            #         update_session_memory_after_response,
-            #         request.session_id,
-            #         str(current_user.get("user_id", "anonymous")),
-            #         result.query_id,
-            #     )
             http_response.status_code = (
                 200
                 if result.answer_status in {
@@ -151,9 +141,22 @@ async def query_documents(
                 if result.answer_status == "pending_human_review"
                 else 503
             )
+            model_usage = result.model_dump(
+                mode="json", include={"llm_provider", "llm_model", "llm_attempts"},
+            )
+            update_request_observation(output={
+                "query_id": str(result.query_id),
+                "answer_status": result.answer_status,
+                "evidence_status": result.evidence_status,
+                "citation_count": len(result.citations),
+                "llm_provider": result.llm_provider or "none",
+                "llm_model": result.llm_model or "none",
+                "llm_attempt_count": len(result.llm_attempts),
+            })
             if span is not None:
                 span.update(
                     output={
+                        **model_usage,
                         "query_id": str(result.query_id),
                         "query": result.query,
                         "answer": result.answer,
@@ -189,6 +192,9 @@ async def query_documents(
                     session_id=result.session_id,
                     query=result.query,
                     answer_status=result.answer_status,
+                    llm_provider=result.llm_provider,
+                    llm_model=result.llm_model,
+                    llm_attempts=result.llm_attempts,
                     handoff_reason=(
                         evaluation.handoff_reason
                         if evaluation and evaluation.handoff_reason

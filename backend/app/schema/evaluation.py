@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import AliasChoices, BaseModel, Field
 
+from app.schema.llm_usage import LLMUsage
+
 ANSWER_EVALUATOR_VERSION = "llm_judge_semantic_v6"
 
 MetricStatus = Literal["scored", "not_applicable", "partial", "unavailable"]
@@ -98,7 +100,7 @@ class HumanEvaluationReviewResponse(BaseModel):
     review: HumanEvaluationReview
 
 
-class EvaluationReviewContext(BaseModel):
+class EvaluationReviewContext(LLMUsage):
     """Full query, draft, and evidence bundle available to human reviewers."""
 
     query_id: UUID
