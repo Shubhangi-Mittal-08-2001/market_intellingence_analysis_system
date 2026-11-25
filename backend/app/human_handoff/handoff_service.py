@@ -12,7 +12,6 @@ from app.config.settings import (
     faithfulness_threshold as FAITHFULNESS_THRESHOLD,
     relevance_threshold as RELEVANCE_THRESHOLD,
     confidence_threshold as CONFIDENCE_THRESHOLD,
-    context_precision_threshold as CONTEXT_PRECISION_THRESHOLD,
     evaluation_threshold_tolerance as EVALUATION_THRESHOLD_TOLERANCE,
     smtp_host as SMTP_HOST,
     smtp_port as SMTP_PORT,
@@ -58,13 +57,11 @@ def evaluate_score(
     relevance: Optional[float],
     no_chunks: bool,
     confidence: Optional[float] = None,
-    context_precision: Optional[float] = None,
     faithfulness_status: str = "scored",
     relevance_status: str = "scored",
     confidence_status: str = "scored",
-    context_precision_status: str = "scored",
 ) -> Dict[str, Any]:
-    """Escalate when answer grounding, relevance, confidence, or precision fails."""
+    """Escalate when answer grounding, relevance, or confidence fails."""
     # Check triggers in order and return {"trigger": bool, "reason": str}:
     # 1. no_chunks → "retrieval returned no context"
     if no_chunks:
@@ -73,7 +70,6 @@ def evaluate_score(
         ("faithfulness", faithfulness, faithfulness_status),
         ("answer relevance", relevance, relevance_status),
         ("LLM judge confidence", confidence, confidence_status),
-        ("context precision", context_precision, context_precision_status),
     ):
         if metric_status in {"unavailable", "partial"} or (
             value is None and metric_status != "not_applicable"
@@ -100,12 +96,6 @@ def evaluate_score(
         < max(0.0, round(CONFIDENCE_THRESHOLD - EVALUATION_THRESHOLD_TOLERANCE, 2))
     ):
         return {"trigger": True, "reason": "LLM judge confidence below threshold"}
-    if (
-        context_precision is not None
-        and context_precision
-        < max(0.0, round(CONTEXT_PRECISION_THRESHOLD - EVALUATION_THRESHOLD_TOLERANCE, 2))
-    ):
-        return {"trigger": True, "reason": "context precision below threshold"}
     return {"trigger": False, "reason": "no escalation needed"}
 
 

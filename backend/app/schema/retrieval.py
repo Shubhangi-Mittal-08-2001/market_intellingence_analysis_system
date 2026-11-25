@@ -347,6 +347,10 @@ class RAGQueryResponse(LLMUsage):
         description="Withheld as null while the answer is pending human review."
     )
     answer_status: AnswerStatus = "ready"
+    session_memory_limit: int | None = Field(
+        default=None,
+        description="Memory window size when this answer fills or rolls the window.",
+    )
     evidence_status: EvidenceStatus = Field(
         description="Whether supplied evidence supports the answer."
     )

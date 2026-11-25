@@ -1,6 +1,7 @@
 """Persist and validate user-owned query sessions."""
 
 import hashlib
+import json
 import logging
 from functools import lru_cache
 from typing import Any
@@ -10,7 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.config.settings import query_session_table_name
+from app.config.settings import query_session_memory_limit, query_session_table_name
 from app.service.document_management.repository import get_document_engine
 from app.service.query_management.errors import (
     QuerySessionNotFoundError,
@@ -19,6 +20,61 @@ from app.service.query_management.errors import (
 from app.service.query_budget import set_local_statement_timeout
 
 logger = logging.getLogger(__name__)
+
+
+def get_session_summary(*, session_id: UUID, user_id: str) -> str:
+    """Read the recent summaries for an owned session."""
+    engine, table = _session_table()
+    _ensure_session_table(engine, table)
+    try:
+        with engine.begin() as connection:
+            set_local_statement_timeout(connection)
+            turns = connection.execute(
+                text(f"""
+                    SELECT context_summary -> 'turns' FROM {table}
+                    WHERE session_id = :session_id AND user_id = :user_id
+                """),
+                {"session_id": session_id, "user_id": user_id},
+            ).scalar_one_or_none()
+    except SQLAlchemyError as error:
+        raise QuerySessionPersistenceError() from error
+    recent_turns = (turns or [])[-query_session_memory_limit:]
+    return "\n".join(turn["summary"] for turn in recent_turns)
+
+
+def append_session_summary(
+    *, session_id: UUID, user_id: str, query_id: UUID, summary: str,
+) -> None:
+    """Append a bounded turn summary without losing concurrent updates."""
+    engine, table = _session_table()
+    _ensure_session_table(engine, table)
+    owner = {"session_id": session_id, "user_id": user_id}
+    try:
+        with engine.begin() as connection:
+            set_local_statement_timeout(connection)
+            row = connection.execute(
+                text(f"""
+                    SELECT context_summary -> 'turns' FROM {table}
+                    WHERE session_id = :session_id AND user_id = :user_id
+                    FOR UPDATE
+                """),
+                owner,
+            ).first()
+            if row is None:
+                return
+            turns = row[0] or []
+            if any(turn["query_id"] == str(query_id) for turn in turns):
+                return
+            turns.append({"query_id": str(query_id), "summary": summary})
+            connection.execute(
+                text(f"""
+                    UPDATE {table} SET context_summary = CAST(:summary AS JSONB)
+                    WHERE session_id = :session_id AND user_id = :user_id
+                """),
+                {**owner, "summary": json.dumps({"turns": turns[-query_session_memory_limit:]})},
+            )
+    except SQLAlchemyError as error:
+        raise QuerySessionPersistenceError() from error
 
 
 def create_query_session(*, user_id: str) -> dict[str, Any]:

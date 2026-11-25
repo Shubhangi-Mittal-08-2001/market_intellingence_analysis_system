@@ -5,7 +5,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any, Dict
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
@@ -36,6 +36,7 @@ from app.service.retrieval.errors import (
     InvalidQueryError,
     RetrievalPipelineError,
 )
+from app.service.retrieval.conversation_memory import store_completed_turn_summary
 from app.service.retrieval.query_service import execute_query
 from app.observability.tracing import (
     observation,
@@ -93,6 +94,7 @@ logger = logging.getLogger(__name__)
 async def query_documents(
     request: RAGQueryRequest,
     http_response: Response,
+    background_tasks: BackgroundTasks,
     current_user: Dict[str, Any] = Depends(get_authenticated_query_user),
 ) -> RAGQueryResponse | RAGHandoffResponse:
     """Return a grounded answer or a pending-review response without answer text."""
@@ -126,10 +128,11 @@ async def query_documents(
                 "none",
             }:
                 user_email = None
+            user_id = str(current_user.get("user_id", "anonymous"))
             result = await run_in_threadpool(
                 execute_query,
                 request,
-                str(current_user.get("user_id", "anonymous")),
+                user_id,
                 user_email,
             )
             http_response.status_code = (
@@ -206,6 +209,15 @@ async def query_documents(
                         else "failed"
                     ),
                 ))
+            if result.answer_status == "ready" and result.answer:
+                background_tasks.add_task(
+                    store_completed_turn_summary,
+                    session_id=result.session_id,
+                    user_id=user_id,
+                    query_id=result.query_id,
+                    query=result.query,
+                    answer=result.answer,
+                )
             return result
         except QueryGuardrailError as error:
             update_current_observation(

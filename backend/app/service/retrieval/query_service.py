@@ -6,7 +6,7 @@ from time import perf_counter
 from typing import Any
 from uuid import uuid4
 
-from app.config.settings import india_standard_timezone
+from app.config.settings import india_standard_timezone, query_session_memory_limit
 from app.guardrails.query import (
     UNSAFE_QUERY_MESSAGE,
     QueryGuardrailError,
@@ -41,6 +41,7 @@ from app.service.query_budget import QUERY_DEADLINE_SECONDS, query_budget
 from app.service.plain_text import to_plain_text
 from app.service.retrieval.query_engines import evidence_trace_details
 from app.service.retrieval.conversation_memory import classify_query_scope
+from app.service.query_management.session_repository import get_session_summary
 from app.service.retrieval.query_pipeline import process_in_scope_query
 from app.service.evaluation.answer_evaluation_service import evaluate_final_answer
 from app.human_handoff.handoff_service import (
@@ -58,7 +59,6 @@ def _handoff_priority(reason: str) -> str:
     if reason in {
         "retrieval returned no context",
         "faithfulness below threshold",
-        "context precision below threshold",
     }:
         return "high"
     return "normal"
@@ -205,8 +205,7 @@ def _execute_query(
             return response
 
         logger.info("In-scope query entering ReAct tool selection query_id=%s.", query_id)
-        conversation_context_used = None
-        follow_up_context_used = False
+        session_summary = get_session_summary(session_id=session_id, user_id=user_id)
         with observation(
             "query.processing",
             as_type="chain",
@@ -225,6 +224,7 @@ def _execute_query(
                 top_k=request.top_k,
                 document_ids=selected_document_ids,
                 query_id=str(query_id),
+                session_summary=session_summary,
             )
             plan = processing.plan
             evidence = processing.evidence
@@ -303,6 +303,7 @@ def _execute_query(
                 effective_query,
                 generated.validation_answer or generated.answer,
                 evidence,
+                session_summary=session_summary,
             )
             if evaluation_span is not None:
                 evaluation_span.update(
@@ -311,6 +312,7 @@ def _execute_query(
                         "relevance": evaluation.relevance,
                         "confidence": evaluation.confidence,
                         "context_precision": evaluation.context_precision,
+                        "context_precision_status": evaluation.context_precision_status,
                         "evaluation_status": evaluation.faithfulness_status,
                     }
                 )
@@ -318,12 +320,10 @@ def _execute_query(
             faithfulness=evaluation.faithfulness,
             relevance=evaluation.relevance,
             confidence=evaluation.confidence,
-            context_precision=evaluation.context_precision,
             no_chunks=not evidence,
             faithfulness_status=evaluation.faithfulness_status,
             relevance_status=evaluation.relevance_status,
             confidence_status=evaluation.confidence_status,
-            context_precision_status=evaluation.context_precision_status,
         )
         evaluation = evaluation.model_copy(
             update={
@@ -380,7 +380,6 @@ def _execute_query(
                         "faithfulness": evaluation.faithfulness,
                         "relevance": evaluation.relevance,
                         "confidence": evaluation.confidence,
-                        "context_precision": evaluation.context_precision,
                         "confidence_calibration_status": (
                             evaluation.confidence_calibration_status
                         ),
@@ -389,13 +388,11 @@ def _execute_query(
                         "faithfulness": evaluation.faithfulness_status,
                         "relevance": evaluation.relevance_status,
                         "confidence": evaluation.confidence_status,
-                        "context_precision": evaluation.context_precision_status,
                     },
                     "evaluation_rationales": {
                         "faithfulness": evaluation.faithfulness_rationale,
                         "relevance": evaluation.relevance_rationale,
                         "confidence": evaluation.confidence_rationale,
-                        "context_precision": evaluation.context_precision_rationale,
                     },
                     "retrieved_chunks": "\n\n".join(
                         redact_text(item.text)[:2000] for item in evidence[:10]
@@ -455,6 +452,12 @@ def _execute_query(
                 if generated.evidence_sufficient
                 else "insufficient"
             ),
+            session_memory_limit=(
+                query_session_memory_limit
+                if not handoff["trigger"]
+                and len(session_summary.splitlines()) + 1 >= query_session_memory_limit
+                else None
+            ),
             citations=citations,
             retrieval_summary=RetrievalSummary(
                 query_type=plan.query_type,
@@ -492,7 +495,6 @@ def _execute_query(
                     processing=processing,
                     answer_for_review=answer_for_delivery if handoff["trigger"] else None,
                     human_handoff=human_handoff,
-                    conversation_context_used=conversation_context_used,
                 )
             except QueryLogPersistenceError as persistence_error:
                 logger.error(

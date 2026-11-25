@@ -79,6 +79,7 @@ class SpecialistRefinement(TypedDict):
 class SpecialistState(TypedDict, total=False):
     task: dict[str, Any]
     query: str
+    session_summary: str
     focus: str
     user_id: str
     top_k: int

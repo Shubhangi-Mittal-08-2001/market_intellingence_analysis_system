@@ -39,6 +39,7 @@ def run_pricing_analysis(
     initial_retrieval_methods: list[str] | None = None,
     request_deadline: float | None = None,
     document_ids: list[str] | None = None,
+    session_summary: str = "",
 ) -> dict[str, Any]:
     """Analyze pricing evidence using the shared specialist loop and context."""
     specialist_task = SpecialistTask.model_validate(task)
@@ -57,6 +58,7 @@ def run_pricing_analysis(
         initial_retrieval_methods=initial_retrieval_methods,
         request_deadline=request_deadline,
         document_ids=document_ids,
+        session_summary=session_summary,
     )
     logger.info(
         "Pricing analysis workflow completed status=%s.",

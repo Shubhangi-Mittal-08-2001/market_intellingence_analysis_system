@@ -15,6 +15,7 @@ from app.schema.evaluation import AnswerEvaluation
 from app.schema.retrieval import (
     GeneratedAnswer,
     RAGQueryResponse,
+    RetrievedEvidence,
     RetrievalSummary,
     SourceCitation,
 )
@@ -98,27 +99,47 @@ class QueryGuardrailTests(unittest.TestCase):
         service = "app.service.retrieval.query_service"
         processing = SimpleNamespace(
             plan=SimpleNamespace(normalized_query="market size", query_type="semantic", retrieval_methods=["semantic"]),
-            evidence=[],
+            evidence=[RetrievedEvidence(text="Market research", source="Report", metadata={})],
             generated_answer=GeneratedAnswer(
                 answer="Contact analyst@example.com.", evidence_sufficient=False, citations=[]
             ),
         )
-        evaluation = AnswerEvaluation(rationale="Reviewer: reviewer@example.com.")
+        evaluation = AnswerEvaluation(
+            faithfulness=1.0,
+            faithfulness_status="scored",
+            relevance=1.0,
+            relevance_status="scored",
+            confidence=1.0,
+            confidence_status="scored",
+            context_precision=0.0,
+            context_precision_status="scored",
+            rationale="Reviewer: reviewer@example.com.",
+        )
         with (
             patch(f"{service}.classify_query_scope", return_value=QueryScopeDecision(disposition="in_scope")),
             patch(f"{service}.begin_query_log"),
-            patch(f"{service}.process_in_scope_query", return_value=processing),
+            patch(f"{service}.query_session_memory_limit", 2),
+            patch(f"{service}.get_session_summary", return_value="Earlier research covered Japan."),
+            patch(f"{service}.process_in_scope_query", return_value=processing) as process,
+            patch("app.routes.query.store_completed_turn_summary") as summarize,
             patch(f"{service}.evaluate_final_answer", return_value=evaluation),
-            patch(f"{service}.evaluate_score", return_value={"trigger": False}),
+            patch(f"{service}.send_handoff_email") as notify,
             patch(f"{service}.complete_query_log") as complete,
         ):
             response = self.client.post(
                 "/query", json={"query": "Market size in Japan?", "session_id": self.session_id}
             )
         self.assertEqual(response.status_code, 200)
+        notify.assert_not_called()
+        self.assertFalse(response.json()["evaluation"]["handoff_triggered"])
+        self.assertEqual(process.call_args.kwargs["session_summary"], "Earlier research covered Japan.")
+        summarize.assert_called_once()
+        self.assertEqual(summarize.call_args.kwargs["answer"], "Contact [redacted].")
+        self.assertEqual(summarize.call_args.kwargs["user_id"], "test-user")
         stored = complete.call_args.kwargs["response"].model_dump(mode="json")
         self.assertEqual(stored, response.json())
         self.assertEqual(stored["answer"], "Contact [redacted].")
+        self.assertEqual(stored["session_memory_limit"], 2)
         self.assertEqual(stored["evaluation"]["rationale"], "Reviewer: [redacted].")
 
     def test_answer_and_citation_keep_schema_after_redaction(self):

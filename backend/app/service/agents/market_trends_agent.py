@@ -34,6 +34,7 @@ def run_market_trends(
     initial_retrieval_methods: list[str] | None = None,
     request_deadline: float | None = None,
     document_ids: list[str] | None = None,
+    session_summary: str = "",
 ) -> dict[str, Any]:
     """Run market-trend analysis with upstream findings and shared evidence."""
     specialist_task = SpecialistTask.model_validate(task)
@@ -52,6 +53,7 @@ def run_market_trends(
         initial_retrieval_methods=initial_retrieval_methods,
         request_deadline=request_deadline,
         document_ids=document_ids,
+        session_summary=session_summary,
     )
     logger.info(
         "Market trends workflow completed status=%s.",

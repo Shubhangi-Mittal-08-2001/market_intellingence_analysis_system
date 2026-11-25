@@ -175,6 +175,10 @@ query_execution_table_name = os.environ.get(
 query_session_table_name = os.environ.get(
     "QUERY_SESSION_TABLE_NAME", "market_query_sessions"
 )
+query_session_memory_limit = int(os.environ.get("QUERY_SESSION_MEMORY_LIMIT", "5"))
+if query_session_memory_limit < 1:
+    raise ValueError("QUERY_SESSION_MEMORY_LIMIT must be a positive integer.")
+
 tavily_api_key = os.environ.get("TAVILY_API_KEY")
 tavily_mcp_url = os.environ.get(
     "TAVILY_MCP_URL", "https://mcp.tavily.com/mcp/"

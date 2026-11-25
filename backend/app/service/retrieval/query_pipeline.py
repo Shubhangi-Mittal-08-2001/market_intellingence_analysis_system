@@ -81,6 +81,7 @@ def _synthesize(state: dict[str, Any]) -> dict[str, Any]:
             evidence,
             agent_findings=agent_findings,
             query_id=state.get("query_id"),
+            session_summary=state.get("session_summary", ""),
         )
     }
 
@@ -168,6 +169,7 @@ def process_in_scope_query(
     top_k: int,
     document_ids: list[str] | None = None,
     query_id: str | None = None,
+    session_summary: str = "",
 ) -> QueryProcessingResult:
     """Run ReAct directly, then synthesize its selected tools' evidence.
 
@@ -199,9 +201,11 @@ def process_in_scope_query(
         top_k=top_k,
         document_ids=document_ids or [],
         request_deadline=budget.deadline if budget is not None else None,
+        session_summary=session_summary,
     )
     synthesis_state = {
         "query_id": query_id,
+        "session_summary": session_summary,
         "query": query,
         "top_k": top_k,
         **result,
