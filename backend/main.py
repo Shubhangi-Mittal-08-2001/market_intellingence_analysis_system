@@ -15,6 +15,7 @@ from app.routes.document import router as document_router
 from app.routes.query import router as query_router
 from app.routes.sessions import router as sessions_router
 from app.security.security import get_authenticated_user
+from app.service.orchestration.graph_diagram import export_graph_diagrams
 from app.service.query_management.repository import (
     initialize_query_history_storage,
 )
@@ -55,8 +56,9 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """Warm query dependencies before accepting requests."""
+    """Prepare query dependencies and graph diagrams before accepting requests."""
     logger.info("Application startup")
+    await asyncio.to_thread(export_graph_diagrams)
     for component, initializer in (
         ("query_history", initialize_query_history_storage),
         ("market_sql", initialize_market_query_engine),
