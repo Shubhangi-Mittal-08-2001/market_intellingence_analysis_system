@@ -10,6 +10,7 @@ import uvicorn
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.routes.calibration import router as calibration_router
 from app.routes.health import router as health_router
 from app.routes.document import router as document_router
 from app.routes.query import router as query_router
@@ -103,6 +104,10 @@ app.include_router(health_router, tags=["Health"])
 app.include_router(
     document_router,
     tags=["Documents"],
+    dependencies=[Depends(get_authenticated_user)],
+)
+app.include_router(
+    calibration_router,
     dependencies=[Depends(get_authenticated_user)],
 )
 app.include_router(
