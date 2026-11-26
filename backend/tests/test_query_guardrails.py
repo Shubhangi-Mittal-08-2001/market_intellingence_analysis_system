@@ -21,7 +21,7 @@ from app.schema.retrieval import (
 )
 from app.security.security import get_authenticated_query_user
 from app.service.query_management.repository import _json_dumps
-from app.service.retrieval.conversation_memory import QueryScopeDecision
+from app.service.retrieval.query_scope import QueryScopeDecision
 
 
 class QueryGuardrailTests(unittest.TestCase):

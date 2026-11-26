@@ -39,8 +39,8 @@ from app.service.document_management.repository import (
 from app.service.retrieval.errors import InvalidDocumentSelectionError
 from app.service.query_budget import QUERY_DEADLINE_SECONDS, query_budget
 from app.service.plain_text import to_plain_text
-from app.service.retrieval.query_engines import evidence_trace_details
-from app.service.retrieval.conversation_memory import classify_query_scope
+from app.service.retrieval.llamaindex_retrieval import evidence_trace_details
+from app.service.retrieval.query_scope import classify_query_scope
 from app.service.query_management.session_repository import get_session_summary
 from app.service.retrieval.query_pipeline import process_in_scope_query
 from app.service.evaluation.answer_evaluation_service import evaluate_final_answer

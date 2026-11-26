@@ -335,35 +335,23 @@ def _judge_evidence(
 def _validate_claim_judgments(
     claims: list[ClaimSupportJudgment],
     valid_ids: set[str],
-    # answer_citation_ids: set[str],
 ) -> list[ClaimSupportJudgment]:
     """Require valid support references from the judge's evidence context."""
     validated: list[ClaimSupportJudgment] = []
     for claim in claims:
         evidence_ids = list(dict.fromkeys(claim.evidence_ids))
-        # cited_ids = list(dict.fromkeys(claim.answer_citation_ids))
-        # if not cited_ids:
-        #     cited_ids = [item for item in evidence_ids if item in answer_citation_ids]
         invalid_ids = set(evidence_ids) - valid_ids
-        # invalid_cited_ids = set(cited_ids) - answer_citation_ids
         valid_claim_ids = [item for item in evidence_ids if item in valid_ids]
-        # valid_cited_ids = [item for item in cited_ids if item in answer_citation_ids]
         supported = (
             claim.supported
             and bool(valid_claim_ids)
-            # and bool(set(valid_claim_ids).intersection(valid_cited_ids))
             and not invalid_ids
-            # and not invalid_cited_ids
         )
         reason = claim.reason
         if invalid_ids:
             reason += " Invalid evidence IDs were returned and ignored."
         if not valid_claim_ids:
             reason += " No valid supporting evidence ID was provided."
-        # if invalid_cited_ids:
-        #     reason += " One or more answer citation IDs were not present in the answer."
-        # if not valid_cited_ids:
-        #     reason += " No valid citation was attached to the claim in the answer."
         validated.append(
             ClaimSupportJudgment(
                 claim=claim.claim,

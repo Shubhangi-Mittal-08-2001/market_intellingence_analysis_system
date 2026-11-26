@@ -69,7 +69,7 @@ def controlled_query(question, fixture):
     from app.schema.evaluation import AnswerEvaluation
     from app.schema.retrieval import GeneratedAnswer, RetrievedEvidence
     from app.service.retrieval import query_service
-    from app.service.retrieval.conversation_memory import QueryScopeDecision
+    from app.service.retrieval.query_scope import QueryScopeDecision
 
     scores = dict.fromkeys(("faithfulness", "relevance", "confidence"), 1.0)
     statuses = {f"{metric}_status": "scored" for metric in scores}

@@ -8,6 +8,7 @@ This module provides:
 import logging
 from typing import List, Dict, Any
 
+from langfuse import get_client
 from llama_index.core.schema import TextNode
 from app.config.llm import chat_completion
 from app.observability.tracing import observation
@@ -30,17 +31,8 @@ def summarize_table(table_md: str) -> str:
         Single-sentence summary of the table
     """
     logger.debug("Requesting summary for Markdown table (%d characters).", len(table_md))
-    # Use a more neutral, structured prompt to avoid content filter triggers
-    prompt = (
-        "Summarize the following Markdown table in one concise sentence for "
-        "search indexing. Use only labels and relationships explicit in the "
-        "table. Preserve exact figures, units, dates, segment names, and "
-        "qualifiers. Do not calculate, rank, infer causation, or add context. "
-        "If the table is ambiguous, describe its columns without interpreting "
-        "the values. The original table remains the source of truth.\n\n"
-        f"Table:\n{table_md}\n\n"
-        "Summary:"
-    )
+    prompt_name = "DOCUMENT_TABLE_SUMMARY"
+    failure_stage = "prompt_fetch"
     try:
         with observation(
             "llm.table_summary",
@@ -53,10 +45,29 @@ def summarize_table(table_md: str) -> str:
             },
             as_type="generation",
         ) as span:
+            prompt = get_client().get_prompt(
+                name=prompt_name,
+                type="chat",
+                label="production",
+            )
+            logger.info(
+                "Fetched Langfuse table summary prompt name=%s label=production.",
+                prompt_name,
+            )
+            failure_stage = "prompt_compile"
+            messages = prompt.compile(table_md=table_md)
+            if not messages or not any(
+                message.get("role") == "user"
+                and isinstance(message.get("content"), str)
+                and table_md in message["content"]
+                for message in messages
+            ):
+                raise ValueError("Table summary prompt must include the Markdown table in a user message.")
+            failure_stage = "request"
             response = chat_completion(
                 "llm.table_summary",
                 prefer_ollama=True,
-                messages=[{"role": "user", "content": prompt}],
+                messages=messages,
             )
             summary = response.choices[0].message.content
             if summary:
@@ -73,6 +84,14 @@ def summarize_table(table_md: str) -> str:
         logger.debug("Generated table summary (%d characters).", len(summary))
         return summary
     except Exception as e:
+        if failure_stage in {"prompt_fetch", "prompt_compile"}:
+            logger.warning(
+                "Langfuse table summary prompt failed name=%s stage=%s error_type=%s.",
+                prompt_name,
+                failure_stage,
+                type(e).__name__,
+            )
+            raise RuntimeError("The table summary prompt is unavailable.") from e
         error_msg = str(e)
         if "content_filter" in error_msg or "content management policy" in error_msg:
             logger.warning(

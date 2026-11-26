@@ -4,6 +4,8 @@ import logging
 import re
 import unicodedata
 
+from langfuse import get_client
+
 from app.config.llm import chat_completion
 from app.observability.tracing import observation
 from app.schema.retrieval import QueryClassification, QueryType, RetrievalMethod
@@ -279,23 +281,8 @@ def _classify_ambiguous_query(normalized_query: str) -> QueryClassification:
         "Using the configured LLM to classify an ambiguous query (length=%d).",
         len(normalized_query),
     )
-    prompt = (
-        "Classify the user query for document retrieval. Choose only the methods "
-        "needed: semantic for conceptual questions about document contents, bm25 "
-        "for keywords/exact text, and sql for counts or structured document "
-        "metadata such as status, file type, or upload date, or for questions "
-        "about competitor-specific structured data such as product details, "
-        "feature comparisons, market share, or pricing in the market dataset. "
-        "Industry-wide technology trends, disruption, competitive threats, "
-        "regulatory developments, and growth opportunities require semantic "
-        "document retrieval (with bm25 for coverage); do not route them to SQL "
-        "alone. Add SQL only when the query also asks for competitor-specific "
-        "structured facts. Use hybrid when multiple methods are needed. "
-        "Do not write SQL. Return only JSON with "
-        "query_type (semantic, keyword, structured, or hybrid), "
-        "retrieval_methods (an array containing semantic, bm25, and/or sql), "
-        "reason (brief), and exact_match (boolean)."
-    )
+    prompt_name = "CLASSIFY_INTENT"
+    failure_stage = "prompt_fetch"
     try:
         with observation(
             "retrieval.intent.classification",
@@ -303,15 +290,36 @@ def _classify_ambiguous_query(normalized_query: str) -> QueryClassification:
             input={"query": normalized_query},
             metadata={"purpose": "retrieval_intent"},
         ) as span:
+            prompt = get_client().get_prompt(
+                name=prompt_name,
+                type="chat",
+                label="production",
+            )
+            logger.info(
+                "Fetched Langfuse retrieval intent prompt name=%s label=production.",
+                prompt_name,
+            )
+            failure_stage = "prompt_compile"
+            messages = prompt.compile(query=normalized_query)
+            if (
+                len(messages) != 2
+                or messages[0].get("role") != "system"
+                or not isinstance(messages[0].get("content"), str)
+                or not messages[0]["content"].strip()
+                or messages[1].get("role") != "user"
+                or messages[1].get("content") != normalized_query
+            ):
+                raise ValueError(
+                    "Intent prompt must compile to system instructions and the normalized user query."
+                )
+            failure_stage = "request"
             response = chat_completion(
                 "retrieval.intent.classification",
                 prefer_ollama=True,
-                messages=[
-                    {"role": "system", "content": prompt},
-                    {"role": "user", "content": normalized_query},
-                ],
+                messages=messages,
                 response_format={"type": "json_object"},
             )
+            failure_stage = "response_validation"
             content = response.choices[0].message.content
             if not content:
                 raise ValueError("The classifier returned an empty response.")
@@ -333,7 +341,8 @@ def _classify_ambiguous_query(normalized_query: str) -> QueryClassification:
         return classification
     except Exception as error:
         logger.error(
-            "Ambiguous query classification failed (error_type=%s).",
+            "Ambiguous query classification failed stage=%s error_type=%s.",
+            failure_stage,
             type(error).__name__,
         )
         raise QueryPlanningError() from error

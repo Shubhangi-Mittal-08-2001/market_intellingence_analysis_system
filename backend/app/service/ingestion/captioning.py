@@ -9,6 +9,7 @@ from typing import Optional
 from pathlib import Path
 import base64
 from dotenv import load_dotenv
+from langfuse import get_client
 from app.config.llm import chat_completion
 from app.observability.tracing import observation
 
@@ -33,14 +34,39 @@ def generate_caption(image_path: str, prompt: Optional[str] = None) -> str:
     load_dotenv()
 
     if prompt is None:
-        prompt = (
-            "Describe only the visible content of this image in a concise "
-            "caption. For charts and tables, preserve legible labels, figures, "
-            "units, dates, and segment definitions exactly. Do not estimate "
-            "unreadable values, infer trends or causation, or add claims that "
-            "are not visible. State when key text is unreadable."
-        )
+        prompt_name = "DOCUMENT_IMAGE_CAPTION"
+        failure_stage = "prompt_fetch"
+        try:
+            managed_prompt = get_client().get_prompt(
+                name=prompt_name,
+                type="chat",
+                label="production",
+            )
+            logger.info(
+                "Fetched Langfuse image caption prompt name=%s label=production.",
+                prompt_name,
+            )
+            failure_stage = "prompt_compile"
+            messages = managed_prompt.compile()
+            if (
+                not messages
+                or messages[-1].get("role") != "user"
+                or not isinstance(messages[-1].get("content"), str)
+                or not messages[-1]["content"].strip()
+            ):
+                raise ValueError("Image caption prompt must end with a user text message.")
+        except Exception as error:
+            logger.warning(
+                "Langfuse image caption prompt failed name=%s stage=%s error_type=%s.",
+                prompt_name,
+                failure_stage,
+                type(error).__name__,
+            )
+            raise RuntimeError("The image caption prompt is unavailable.") from error
+    else:
+        messages = [{"role": "user", "content": prompt}]
 
+    caption_instructions = messages[-1]["content"]
     logger.debug(f"Reading and encoding image: {image_path}")
     with open(image_path, "rb") as image_file:
         image_bytes = image_file.read()
@@ -62,12 +88,23 @@ def generate_caption(image_path: str, prompt: Optional[str] = None) -> str:
     logger.debug(f"Detected MIME type: {mime_type} for extension: {ext}")
     
     
+    messages = [
+        *messages[:-1],
+        {
+            **messages[-1],
+            "content": [
+                {"type": "text", "text": caption_instructions},
+                {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{image_data}"}},
+            ],
+        },
+    ]
+
     with observation(
         "llm.image_caption",
         input={
             "image_bytes": len(image_bytes),
             "mime_type": mime_type,
-            "caption_instructions": prompt[:500],
+            "caption_instructions": caption_instructions[:500],
         },
         as_type="generation",
     ) as span:
@@ -75,20 +112,7 @@ def generate_caption(image_path: str, prompt: Optional[str] = None) -> str:
             "llm.image_caption",
             prefer_ollama=True,
             vision=True,
-            messages=[
-                {
-                    "role": "user",
-                    "content": [
-                        {"type": "text", "text": prompt},
-                        {
-                            "type": "image_url",
-                            "image_url": {
-                                "url": f"data:{mime_type};base64,{image_data}"
-                            }
-                        }
-                    ]
-                }
-            ],
+            messages=messages,
         )
         caption_text = response.choices[0].message.content
         if span is not None:

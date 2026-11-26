@@ -36,7 +36,7 @@ from app.service.retrieval.errors import (
     InvalidQueryError,
     RetrievalPipelineError,
 )
-from app.service.retrieval.conversation_memory import store_completed_turn_summary
+from app.service.retrieval.session_summary import store_completed_turn_summary
 from app.service.retrieval.query_service import execute_query
 from app.observability.tracing import (
     observation,

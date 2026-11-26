@@ -18,7 +18,7 @@ from app.service.document_management.repository import (
 from app.service.retrieval.errors import RetrievalMethodError
 from app.service.retrieval.keyword_retriever import create_keyword_retriever
 from app.service.retrieval.market_sql_retriever import retrieve_market_data
-from app.service.retrieval.query_engines import (
+from app.service.retrieval.llamaindex_retrieval import (
     EvidenceRetriever,
     create_retriever_query_engine,
     evidence_trace_details,
