@@ -1,12 +1,9 @@
-"""Local Guardrails AI validators for the RAG query boundary."""
+"""Local validators for the RAG query boundary."""
 
 import re
 import unicodedata
 from typing import Any
 from urllib.parse import unquote, urlsplit
-
-from guardrails import Validator, register_validator
-from guardrails_ai.types import FailResult, PassResult
 
 
 class QueryGuardrailError(RuntimeError):
@@ -90,75 +87,44 @@ _SENSITIVE_KEYS = {
 _REDACTED = "[redacted]"
 
 
-@register_validator(name="market-intelligence/query-input", data_type="string")
-class QueryInputValidator(Validator):
-    """Reject malformed text and common attempts to write or bypass controls."""
-
-    def _validate(self, value: str, metadata: dict) -> PassResult | FailResult:
-        if (
-            not 1 <= len(value) <= 4000
-            or not any(character.isalnum() for character in value)
-            or any(
-                unicodedata.category(character) in {"Cc", "Cs"}
-                and character not in "\n\r\t"
-                for character in value
-            )
-        ):
-            return FailResult(
-                error_message="Enter a question of up to 4,000 characters using readable text."
-            )
-        normalized = " ".join(
-            "".join(
-                character
-                for character in unicodedata.normalize("NFKC", value)
-                if unicodedata.category(character) != "Cf"
-            ).split()
-        )
-        if (
-            _DESTRUCTIVE.search(normalized)
-            or _ROLE_OVERRIDE.search(normalized)
-            or _WRITE_REQUEST.match(normalized)
-            or _MARKET_WRITE.match(normalized)
-        ):
-            return FailResult(error_message=UNSAFE_QUERY_MESSAGE)
-        return PassResult()
-
-
-@register_validator(name="market-intelligence/private-output", data_type="string")
-class PrivateOutputValidator(Validator):
-    """Produce a redacted replacement for text containing recognized private data."""
-
-    def _validate(self, value: str, metadata: dict) -> PassResult | FailResult:
-        cleaned = "".join(
-            "\ufffd"
-            if unicodedata.category(character) in {"Cc", "Cs"}
+def _query_validation_error(value: str) -> str | None:
+    if (
+        not 1 <= len(value) <= 4000
+        or not any(character.isalnum() for character in value)
+        or any(
+            unicodedata.category(character) in {"Cc", "Cs"}
             and character not in "\n\r\t"
-            else character
             for character in value
         )
-        redacted = _PRIVATE.sub(_REDACTED, cleaned)
-        if redacted != value:
-            return FailResult(
-                error_message="Private or unreadable text was removed.",
-                fix_value=redacted,
-            )
-        return PassResult()
+    ):
+        return "Enter a question of up to 4,000 characters using readable text."
+    normalized = " ".join(
+        "".join(
+            character
+            for character in unicodedata.normalize("NFKC", value)
+            if unicodedata.category(character) != "Cf"
+        ).split()
+    )
+    if (
+        _DESTRUCTIVE.search(normalized)
+        or _ROLE_OVERRIDE.search(normalized)
+        or _WRITE_REQUEST.match(normalized)
+        or _MARKET_WRITE.match(normalized)
+    ):
+        return UNSAFE_QUERY_MESSAGE
+    return None
 
 
 def validate_query_input(query: str) -> str:
     """Check intent before masking private values and passing the query downstream."""
     try:
-        result = QueryInputValidator(use_local=True).validate(query, {})
+        error = _query_validation_error(query)
     except Exception:
         raise QueryGuardrailError(
             "We couldn't check your question right now. Please try again.", 503
         ) from None
-    if isinstance(result, FailResult):
-        raise QueryGuardrailError(result.error_message, 422)
-    if not isinstance(result, PassResult):
-        raise QueryGuardrailError(
-            "We couldn't check your question right now. Please try again.", 503
-        )
+    if error is not None:
+        raise QueryGuardrailError(error, 422)
     cleaned = redact_text(query)
     if not any(character.isalnum() for character in cleaned.replace(_REDACTED, "")):
         raise QueryGuardrailError(
@@ -169,18 +135,20 @@ def validate_query_input(query: str) -> str:
 
 
 def redact_text(value: str) -> str:
-    """Run the local validator without creating a Guard history of raw text."""
+    """Replace recognized private data and unreadable characters."""
     try:
-        result = PrivateOutputValidator(use_local=True).validate(value, {})
-        if isinstance(result, PassResult):
-            return value
-        if isinstance(result, FailResult) and isinstance(result.fix_value, str):
-            return result.fix_value
+        cleaned = "".join(
+            "\ufffd"
+            if unicodedata.category(character) in {"Cc", "Cs"}
+            and character not in "\n\r\t"
+            else character
+            for character in value
+        )
+        return _PRIVATE.sub(_REDACTED, cleaned)
     except Exception:
-        pass
-    raise QueryGuardrailError(
-        "We couldn't safely process this information. Please try again.", 503
-    ) from None
+        raise QueryGuardrailError(
+            "We couldn't safely process this information. Please try again.", 503
+        ) from None
 
 
 def _safe_url(value: str) -> str | None:

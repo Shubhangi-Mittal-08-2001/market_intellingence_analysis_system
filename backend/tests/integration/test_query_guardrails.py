@@ -8,7 +8,7 @@ from uuid import uuid4
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.guardrails.query import PrivateOutputValidator, QueryGuardrailError, redact_text
+from app.guardrails.query import QueryGuardrailError, redact_text
 from app.guardrails.responses import guard_response
 from app.routes.query import router
 from app.schema.evaluation import AnswerEvaluation
@@ -176,7 +176,7 @@ class QueryGuardrailTests(unittest.TestCase):
 
     def test_validator_failure_does_not_return_raw_text(self):
         with (
-            patch.object(PrivateOutputValidator, "validate", side_effect=RuntimeError),
+            patch("app.guardrails.query._PRIVATE", **{"sub.side_effect": RuntimeError}),
             self.assertRaises(QueryGuardrailError) as raised,
         ):
             redact_text("analyst@example.com")

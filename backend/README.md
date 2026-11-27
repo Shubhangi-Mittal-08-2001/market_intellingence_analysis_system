@@ -12,7 +12,7 @@ MarketLens is a market and competitive intelligence API for researching markets,
 | Area | Implementation |
 | --- | --- |
 | Runtime and dependencies | Python 3.13+, uv, and a checked-in `uv.lock` |
-| HTTP and validation | FastAPI, Uvicorn, Pydantic, and Guardrails AI |
+| HTTP and validation | FastAPI, Uvicorn, Pydantic, and local query validation |
 | Persistence | PostgreSQL, pgvector, SQLAlchemy, psycopg2, and asyncpg |
 | Ingestion | LlamaParse, PyMuPDF, semantic text chunking, table summaries, and image captions |
 | Retrieval and orchestration | LlamaIndex ReAct, semantic and BM25 search, reciprocal rank fusion, read-only market SQL, and conditional LangGraph specialist workflows |
