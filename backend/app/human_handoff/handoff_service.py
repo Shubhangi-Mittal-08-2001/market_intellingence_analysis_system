@@ -191,13 +191,18 @@ User ID: {context['user_metadata'].get('user_id') or 'Unavailable'}
 USER QUESTION
 {context['query']}
 """
+    confidence_score = context["evaluation_scores"]["confidence"]
+    confidence_rationale = to_plain_text(
+        context["evaluation_rationales"].get("confidence")
+    ) or "No confidence rationale was recorded."
+
     after_answer = f"""
 Faithfulness: {context['evaluation_scores']['faithfulness']}
 Relevance: {context['evaluation_scores']['relevance']}
-LLM judge confidence (uncalibrated): {context['evaluation_scores']['confidence']}
+LLM judge confidence (uncalibrated): {confidence_score if confidence_score is not None else 'Unavailable'}
 Faithfulness rationale: {_plain_text_answer(context['evaluation_rationales'].get('faithfulness') or 'Unavailable')}
 Relevance rationale: {_plain_text_answer(context['evaluation_rationales'].get('relevance') or 'Unavailable')}
-Confidence rationale: {_plain_text_answer(context['evaluation_rationales'].get('confidence') or 'Unavailable')}
+Confidence rationale: {confidence_rationale}
 
 RETRIEVED EVIDENCE
 Included {context.get('included_chunk_count', 0)} of {context.get('retrieved_chunk_count', 0)} retrieved chunks; each excerpt is limited to 2,000 characters.

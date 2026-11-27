@@ -70,6 +70,9 @@ class AnswerEvaluationTests(TestCase):
         self.assertEqual(result.faithfulness_status, "unavailable")
         self.assertEqual(result.relevance_status, "unavailable")
         self.assertEqual(result.confidence_status, "unavailable")
+        self.assertEqual(
+            result.confidence_rationale, "The evaluator could not complete its assessment."
+        )
         self.assertIn("human review", result.rationale)
 
     def test_score_publishing_uses_the_current_trace(self):

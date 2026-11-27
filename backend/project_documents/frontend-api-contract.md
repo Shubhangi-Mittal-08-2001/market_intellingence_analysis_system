@@ -284,7 +284,7 @@ All four operations require the `admin` role.
 
 | Operation | Request | Result |
 | --- | --- | --- |
-| `GET /queries/{query_id}/evaluation-review` | Query UUID in the path. | `ReviewContext` with the stored draft, evidence, and automated evaluation. |
+| `GET /queries/{query_id}/evaluation-review` | Query UUID in the path. | `ReviewContext` with the stored draft, retrieved evidence, saved citations, and automated evaluation. |
 | `POST /queries/{query_id}/evaluation-review` | Query UUID in the path and `ReviewRequest` JSON. | `ReviewSaved` with saved labels. |
 | `GET /evaluation/pending-reviews` | Optional `limit` (1–100, default 50) and `offset` (minimum 0, default 0). | `PendingReview[]` for handoffs awaiting human labels. Check `notification_status` for the email outcome. |
 | `GET /evaluation/calibration` | No application parameters. | `CalibrationReport` comparing automated scores with human labels. |
@@ -311,6 +311,7 @@ interface ReviewContext extends LLMUsage {
   query: string
   generated_answer: string
   retrieved_evidence: Record<string, unknown>[]
+  citations: SourceCitation[]
   evaluation: AnswerEvaluation
 }
 
@@ -342,7 +343,7 @@ interface CalibrationReport {
 }
 ```
 
-Scores submitted in a review must be between 0 and 1 inclusive. Comments may contain up to 4,000 characters. The evidence items in `ReviewContext` are persisted JSON objects whose nested keys can vary. Render nullable calibration metrics as unavailable when no value is returned. [Review routes](../app/routes/calibration.py) · [Evaluation schemas](../app/schema/evaluation.py)
+Scores submitted in a review must be between 0 and 1 inclusive. Comments may contain up to 4,000 characters. The evidence items in `ReviewContext` are persisted JSON objects whose nested keys can vary. The `citations` array is empty when no citations were saved for the draft. Render nullable calibration metrics as unavailable when no value is returned. [Review routes](../app/routes/calibration.py) · [Evaluation schemas](../app/schema/evaluation.py)
 
 ### Automated evaluation fields
 

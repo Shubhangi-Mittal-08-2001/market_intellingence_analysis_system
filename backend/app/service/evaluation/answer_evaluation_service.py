@@ -186,6 +186,7 @@ def evaluate_final_answer(
             type(error).__name__,
         )
         result = AnswerEvaluation(
+            confidence_rationale="The evaluator could not complete its assessment.",
             rationale=(
                 "Evaluation failed; scores are unavailable and require human review."
             ),

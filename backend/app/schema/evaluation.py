@@ -107,6 +107,7 @@ class EvaluationReviewContext(LLMUsage):
     query: str
     generated_answer: str
     retrieved_evidence: list[dict[str, Any]]
+    citations: list[dict[str, Any]] = Field(default_factory=list)
     evaluation: AnswerEvaluation
 
 

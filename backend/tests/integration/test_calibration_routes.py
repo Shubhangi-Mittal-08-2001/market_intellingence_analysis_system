@@ -42,15 +42,19 @@ class CalibrationRoutesTests(TestCase):
                 storage.assert_not_called()
 
     def test_read_and_save_review_use_query_id_and_authenticated_reviewer(self):
+        citation = {"citation_id": "S1", "source_name": "Market report", "page_number": 2}
         self.get_review.return_value = {
             "query_id": self.query_id, "query": "Market demand", "generated_answer": "Demand grew.",
-            "retrieved_evidence": [{"text": "Market report"}], "evaluation": {"relevance": 0.6},
+            "retrieved_evidence": [{"text": "Market report"}], "evaluation": {"relevance": 0.6, "confidence_rationale": "Limited evidence."},
+            "citations": [citation],
         }
         self.save.return_value = True
         context = self.client.get(self.review_path)
         self.assertEqual(context.status_code, 200)
         self.assertEqual(context.json()["retrieved_evidence"], [{"text": "Market report"}])
         self.assertEqual(context.json()["evaluation"]["relevance"], 0.6)
+        self.assertEqual(context.json()["evaluation"]["confidence_rationale"], "Limited evidence.")
+        self.assertEqual(context.json()["citations"], [citation])
         saved = self.client.post(self.review_path, json={**self.label, "faithfulness": None})
         self.assertEqual(saved.status_code, 200)
         self.assertTrue(saved.json()["saved"])

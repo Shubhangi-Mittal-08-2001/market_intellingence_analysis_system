@@ -599,7 +599,7 @@ def get_evaluation_review_context(query_id: UUID) -> dict[str, Any] | None:
         SELECT q.query_id, q.query_text, q.llm_attempts,
                COALESCE(x.orchestration ->> 'generated_answer_for_review', q.answer)
                    AS generated_answer,
-               x.retrieved_evidence,
+               x.retrieved_evidence, q.sources AS citations,
                x.orchestration -> 'answer_evaluation' AS evaluation
         FROM {quoted_table} AS q
         JOIN {quoted_execution_table} AS x USING (query_id)
@@ -628,6 +628,9 @@ def get_evaluation_review_context(query_id: UUID) -> dict[str, Any] | None:
     for field in ("retrieved_evidence", "evaluation", "llm_attempts"):
         if isinstance(result.get(field), str):
             result[field] = json.loads(result[field])
+    if isinstance(result.get("citations"), str):
+        result["citations"] = json.loads(result["citations"])
+    result["citations"] = result.get("citations") or []
     _populate_llm_summary(result)
     return result
 

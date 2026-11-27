@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useAuth0 } from '@auth0/auth0-react'
 import { appUrl } from './appUrl'
 import './App.css'
@@ -8,8 +8,23 @@ type DocumentRow = { document_id: string; filename: string; content_type: string
 type SessionRow = { session_id: string; user_id?: string; created_at: string; last_activity_at: string; question_preview?: string | null }
 type QueryRow = { query_id: string; session_id: string; query: string; answer: string | null; response_kind?: string; human_handoff?: { notification_status?: string } | null; status: string; created_at: string; completed_at?: string | null; sources?: Citation[]; document_selection?: { scope: 'all' | 'selected'; documents: { document_id: string; filename: string }[] } | null }
 type PendingReviewRow = { query_id: string; session_id: string; user_id: string; query: string; created_at: string; handoff_reason?: string | null; handoff_priority?: string | null; notification_status?: 'sent' | 'failed' | null }
-type ReviewEvidence = { evidence_id?: string; source_name?: string; text?: string; retrieval_phases?: string[] }
-type ReviewContext = { query_id: string; query: string; generated_answer: string; retrieved_evidence: ReviewEvidence[]; evaluation: { faithfulness?: number | null; relevance?: number | null; confidence?: number | null; handoff_reason?: string | null; rationale?: string | null; faithfulness_rationale?: string | null; relevance_rationale?: string | null } }
+type ReviewEvidence = {
+  evidence_id?: string
+  stable_evidence_id?: string
+  source_name?: string
+  text?: string
+  source_references?: string[]
+  metadata?: {
+    evidence_origin?: string
+    evidence_type?: string
+    publisher?: string
+    publication_date?: string
+    page_number?: number
+    page?: number
+    original_url?: string
+  } | null
+}
+type ReviewContext = { query_id: string; query: string; generated_answer: string; retrieved_evidence: ReviewEvidence[]; citations?: Citation[]; evaluation: { faithfulness?: number | null; relevance?: number | null; context_precision?: number | null; context_precision_rationale?: string | null; confidence?: number | null; confidence_rationale?: string | null; handoff_reason?: string | null; rationale?: string | null; faithfulness_rationale?: string | null; relevance_rationale?: string | null } }
 type Citation = { citation_id: string; evidence_id?: string; source_name: string; publisher?: string | null; original_url?: string | null; publication_date?: string | null; page_number?: number | null; excerpt: string; evidence_origin?: string; evidence_type?: string; source_references?: string[] }
 type Answer = { query_id: string; session_id: string; query: string; answer?: string | null; answer_status?: string; session_memory_limit?: number | null; failure_message?: string; response_kind?: string; human_handoff?: { notification_status?: string } | null; handoff_notification_status?: string; handoff_reason?: string; citations?: Citation[]; retrieval_summary?: { cited_evidence_count: number; retrieved_evidence_count: number }; evaluation?: { confidence?: number | null; faithfulness?: number | null; relevance?: number | null } }
 type Page = 'overview' | 'knowledge' | 'conversations' | 'profile' | 'reviews'
@@ -55,7 +70,7 @@ function AnswerState({ message }: { message: Answer }) {
 
 function plainText(value: string, preserveBullets = false) {
   // Repair the apostrophe in previously saved answers as well.
-  const text = value.replace(/(\p{L})\u0002(?=\p{L})/gu, "$1'")
+  const text = value.replace(new RegExp(`(\\p{L})${String.fromCharCode(2)}(?=\\p{L})`, 'gu'), "$1'")
   const lines = text.split(/\r?\n/).map(rawLine => {
     let line = rawLine.trim()
     if (/^```/.test(line) || /^(?:-{3,}|\*{3,}|_{3,})$/.test(line) || /^\|?\s*:?-{3,}/.test(line)) return ''
@@ -107,6 +122,132 @@ function SourceList({ citations }: { citations: Citation[] }) {
     </details>)}
     {citations.length > 2 && <button className="citations-toggle" type="button" onClick={() => setShowAll(value => !value)}>{showAll ? 'Show fewer sources' : `More sources (${citations.length - 2})`}</button>}
   </section>
+}
+
+function reviewSourceKind(origin?: string) {
+  switch (origin) {
+    case 'SQL': return 'Market database'
+    case 'MCP': return 'Web source'
+    case 'indexed_document': return 'Uploaded document'
+    default: return 'Supporting evidence'
+  }
+}
+
+function ReviewSources({ context }: { context: ReviewContext }) {
+  const citations = context.citations ?? []
+  const citedIds = new Set(citations.map(citation => citation.evidence_id).filter(Boolean))
+  const sources = [
+    ...citations.map(citation => ({
+      id: citation.citation_id,
+      title: citation.source_name,
+      excerpt: (citation.evidence_id && context.retrieved_evidence.find(item => item.stable_evidence_id === citation.evidence_id)?.text) || citation.excerpt,
+      origin: citation.evidence_origin,
+      publisher: citation.publisher,
+      date: citation.publication_date,
+      page: citation.page_number,
+      references: [...(citation.source_references ?? []), citation.original_url],
+    })),
+    ...context.retrieved_evidence.filter(item => !citedIds.has(item.stable_evidence_id)).map((item, index) => {
+      const metadata = item.metadata
+      return {
+        id: item.evidence_id || `Evidence ${index + 1}`,
+        title: item.source_name,
+        excerpt: item.text,
+        origin: metadata?.evidence_origin,
+        publisher: metadata?.publisher,
+        date: metadata?.publication_date,
+        page: metadata?.page_number ?? (typeof metadata?.page === 'number' ? metadata.page + 1 : null),
+        references: [...(item.source_references ?? []), metadata?.original_url],
+      }
+    }),
+  ]
+
+  return <section className="review-sources" aria-labelledby="review-sources-title">
+    <h3 id="review-sources-title">Sources <span>{sources.length}</span></h3>
+    {sources.length === 0 && <p>No supporting sources were saved for this review.</p>}
+    {sources.map((source, index) => {
+      const references = new Set<string>()
+      for (const value of source.references) {
+        if (value && value !== 'unavailable') references.add(value)
+      }
+      const link = [...references].find(value => /^https?:\/\//i.test(value))
+      const databaseReferences = source.origin === 'SQL' ? [...references].filter(value => !/^https?:\/\//i.test(value)) : []
+      const metadata = [
+        reviewSourceKind(source.origin),
+        source.publisher,
+        source.page != null ? `Page ${source.page}` : null,
+        source.date,
+      ].filter(value => value && value !== 'unavailable')
+      return <details className="citation source-card" key={`${source.id}-${index}`} open={index === 0 || undefined}>
+        <summary>
+          <span className="citation-number">{source.id}</span>
+          <span className="source-title"><b>{source.title || 'Source title unavailable'}</b><small>{metadata.join(' ? ')}</small></span>
+          <span className="source-chevron" aria-hidden="true">?</span>
+        </summary>
+        <div className="source-detail">
+          <p>{plainText(source.excerpt ?? '') || 'No excerpt was saved for this source.'}</p>
+          {databaseReferences.length > 0 && <p className="review-data-reference">Database references ? {databaseReferences.join(', ')}</p>}
+          {link && <a href={link} target="_blank" rel="noreferrer">Open original source <span aria-hidden="true">?</span></a>}
+        </div>
+      </details>
+    })}
+  </section>
+}
+
+function ReviewDialog({ context, busy, error, onDismiss, children }: { context: ReviewContext; busy: boolean; error: string; onDismiss: () => void; children: ReactNode }) {
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = dialogRef.current
+    dialog?.showModal()
+    return () => dialog?.close()
+  }, [])
+
+  const evaluation = context.evaluation
+  return <dialog className="review-modal" ref={dialogRef} aria-labelledby="review-title" onCancel={event => {
+    event.preventDefault()
+    if (!busy) onDismiss()
+  }}>
+    <header className="review-header">
+      <h2 id="review-title">Human evaluation</h2>
+      <button type="button" className="modal-close" onClick={onDismiss} disabled={busy} aria-label="Close review">?</button>
+    </header>
+    <div className="review-layout">
+      <div className="review-material">
+        <section className="review-question">
+          <h3>Question</h3>
+          <p>{context.query}</p>
+        </section>
+        {evaluation.handoff_reason && <div className="review-handoff"><strong>Handoff reason</strong><p>{evaluation.handoff_reason}</p></div>}
+        <section className="review-draft">
+          <h3>Draft answer</h3>
+          <FormattedAnswer text={context.generated_answer || 'No draft answer was saved.'}/>
+        </section>
+        <ReviewSources context={context}/>
+      </div>
+      <aside className="review-sidebar">
+        <h3>Reviewer assessment</h3>
+        <div className="review-metrics" aria-label="Automated evaluation scores and rationales">
+          {([
+            ['Relevance', evaluation.relevance, evaluation.relevance_rationale],
+            ['Faithfulness', evaluation.faithfulness, evaluation.faithfulness_rationale],
+            ['Context precision', evaluation.context_precision, evaluation.context_precision_rationale],
+            ['Judge confidence', evaluation.confidence, evaluation.confidence_rationale],
+          ] as const).map(([label, score, rationale]) => (
+            <details className="review-rationale" key={label}>
+              <summary><span>{label}</span><strong>{score == null ? 'Unavailable' : `${Math.round(score * 100)}%`}</strong></summary>
+              <p>{rationale?.trim() || 'No rationale was recorded for this metric.'}</p>
+            </details>
+          ))}
+          {evaluation.rationale && <details className="review-rationale">
+            <summary>Overall evaluator rationale</summary>
+            <p>{evaluation.rationale}</p>
+          </details>}
+        </div>
+        {error && <p className="review-error" role="alert">{error}</p>}
+        {children}
+      </aside>
+    </div>
+  </dialog>
 }
 
 function DocumentScopeSelector({ documents, selected, onChange }: { documents: DocumentRow[]; selected: string[]; onChange: (ids: string[]) => void }) {
@@ -494,7 +635,18 @@ function App() {
       {page === 'knowledge' && <><div className="page-heading"><div><p className="eyebrow">YOUR SOURCES</p><h1>Knowledge library</h1><p className="subheading">A trusted home for the information behind your decisions.</p></div></div><div className="upload-callout"><div className="upload-visual"><Icon name="upload"/></div><div><b>Bring your research into focus.</b><p>Upload PDF, Word, text, or Excel files up to 200 MB. We’ll make them searchable for your conversations.</p></div><label className="button secondary">Choose a file<input type="file" accept=".pdf,.docx,.txt,.xlsx" onChange={e => { void upload(e.target.files?.[0]); e.currentTarget.value = '' }} disabled={busy}/></label></div><section className="panel library-panel"><div className="panel-heading library-heading"><div><h2>All sources <span className="subtle-count">{documents.length}</span></h2><p>Only you can access files in your library.</p></div><div className="search-box"><Icon name="search"/><input aria-label="Search sources" placeholder="Find a source…" value={search} onChange={e => { setSearch(e.target.value); setDocumentsPage(0) }}/></div></div>{filteredDocs.length ? <><div className="table-wrap"><table><thead><tr><th>NAME</th><th>STATUS</th><th>SIZE</th><th>ADDED</th><th></th></tr></thead><tbody>{pagedDocuments.map(doc => <tr key={doc.document_id}><td><button className="file-cell" onClick={() => void openDocument(doc)}><span className="file-icon">{doc.filename.split('.').pop()?.slice(0,4).toUpperCase()}</span><span><b>{doc.filename}</b><small>{doc.chunks_created} searchable sections</small></span></button></td><td><span className={`pill ${doc.status}`}>{doc.status === 'processed' ? 'Ready' : doc.status === 'processing' ? 'Processing' : 'Needs attention'}</span></td><td>{fileSize(doc.size_bytes)}</td><td>{friendlyDate(doc.created_at)}</td><td><button className="row-arrow" aria-label={`Open ${doc.filename}`} onClick={() => void openDocument(doc)}>↗</button></td></tr>)}</tbody></table></div><PaginationControls page={documentsPage} pageCount={documentsPageCount} onPageChange={setDocumentsPage} label="Knowledge library pages"/></> : <div className="empty-state"><span className="empty-icon"><Icon name="book"/></span><b>{search ? 'No sources match that search.' : 'Your knowledge library is empty.'}</b><span>{search ? 'Try a different name.' : 'Upload your first document to get started.'}</span></div>}</section></>}
       {page === 'conversations' && <><div className="page-heading"><div><p className="eyebrow">THINK WITH YOUR SOURCES</p><h1>Conversations</h1><p className="subheading">Ask a question. Get a clear answer with its sources.</p></div><button className="button primary" onClick={() => void startChat()} disabled={busy}><Icon name="plus"/> New conversation</button></div><div className="chat-layout"><section className="panel chat-panel"><div className="chat-top"><div><span className="chat-status"><i className="tiny-dot green-dot"/> Grounded in your knowledge</span><h2>{sessions.find(s => s.session_id === activeSession) ? `Research conversation` : 'A new line of inquiry'}</h2></div></div><div className="message-area" ref={messageAreaRef} aria-busy={loadingConversation || loadingOlderMessages}>{loadingConversation ? <div className="workspace-loading" role="status"><span className="loading-spinner"/>Loading conversation?</div> : messages.length || pendingPrompt ? <>{messagesHasMore && <div className="load-more-control"><button className="button secondary" type="button" onClick={() => void loadOlderMessages()} disabled={busy}>{loadingOlderMessages ? <><span className="loading-spinner"/>Loading older messages?</> : 'Load older messages'}</button></div>}{messages.map((message,i) => <div className="message-pair" key={`${message.query_id}-${i}`}><div className="user-message"><span className="avatar small-avatar">{displayName.slice(0,1).toUpperCase()}</span><div><span className="message-author">You</span><p>{message.query}</p></div></div><div className="assistant-message"><span className="assistant-mark">M</span><div className="answer-body"><span className="message-author">MarketLens <span className="grounded-tag">SOURCE-GROUNDED</span></span><AnswerState message={message}/>{i === messages.length - 1 && message.session_memory_limit && <div className="handoff-note memory-notice" role="status"><b>Conversation memory limit</b><p>Conversation memory keeps summaries of the latest {message.session_memory_limit} {message.session_memory_limit === 1 ? 'answered question' : 'answered questions'}. If you keep chatting here, each new summary replaces the oldest one. Your full chat history stays visible. Start a new conversation for a fresh topic, or restate older details here if you still need them.</p><button className="button secondary" type="button" onClick={() => void startChat()} disabled={busy}>New conversation</button></div>}{message.answer_status === 'ready' && message.answer && message.citations?.length ? <SourceList citations={message.citations}/> : null}</div></div></div>)}</> : <div className="chat-welcome"><div className="chat-welcome-icon">✳</div><h3>What would you like to understand?</h3><p>Ask about your market, competitors, or the research in your library.</p><div className="suggestion-list">{['What are the biggest market trends in my research?', 'Compare the competitors mentioned in my sources', 'Summarize the most important findings'].map(question => <button key={question} onClick={() => setPrompt(question)}>{question}<span>↗</span></button>)}</div></div>}{pendingPrompt && <div className="message-pair pending-message"><div className="user-message"><span className="avatar small-avatar">{displayName.slice(0,1).toUpperCase()}</span><div><span className="message-author">You</span><p>{pendingPrompt}</p></div></div><div className="assistant-message" role="status"><span className="assistant-mark">M</span><div className="answer-body"><span className="message-author">MarketLens <span className="grounded-tag">SOURCE-GROUNDED</span></span><div className="searching-state"><span className="loading-spinner"/>Searching your sources and preparing an answer…</div></div></div></div>}</div><form className="composer" onSubmit={e => void sendPrompt(e)}><textarea aria-label="Ask a question" placeholder="Ask a question about your research…" value={prompt} onChange={e => setPrompt(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }} rows={2} maxLength={4000}/><DocumentScopeSelector documents={documents} selected={selectedDocumentIds} onChange={setSelectedDocumentIds}/><div className="composer-footer"><span>Answers include links to supporting sources.</span><button className="button primary send-button" type="submit" disabled={busy || !prompt.trim()}>{busy ? 'Thinking…' : 'Ask MarketLens'} <span>↑</span></button></div></form></section><aside className="panel chat-history"><div className="panel-heading"><div><h2>Your conversations</h2><p>Private to your account</p></div></div>{sessions.length ? <>{visibleConversationSessions.map((s,i) => <button className={`history-item ${activeSession === s.session_id ? 'selected' : ''}`} key={s.session_id} onClick={() => void loadConversation(s.session_id)} disabled={busy}><span className={`conversation-symbol tone-${i%4}`}><Icon name="chat"/></span><span><b>{s.question_preview || 'New conversation'}</b><small>{friendlyDate(s.last_activity_at)}</small></span></button>)}</> : loadingData ? <div className="workspace-loading" role="status"><span className="loading-spinner"/>Loading conversations?</div> : <p className="history-empty">Your saved conversations will appear here.</p>}{role === 'admin' ? <PaginationControls page={conversationSessionsPage} pageCount={conversationSessionsPageCount} onPageChange={setConversationSessionsPage} label="Conversation pages"/> : sessionsHasMore ? <div className="load-more-control"><button className="button secondary" type="button" onClick={() => void loadMoreSessions()} disabled={loadingMoreSessions}>{loadingMoreSessions ? <><span className="loading-spinner"/>Loading conversations?</> : 'Load more conversations'}</button></div> : null}</aside></div></>}
       {page === 'profile' && <><div className="page-heading"><div><p className="eyebrow">ACCOUNT</p><h1>Your profile</h1><p className="subheading">Your account details and personal workspace.</p></div></div><section className="panel profile-panel"><div className="profile-hero"><span className="profile-avatar">{displayName.slice(0,1).toUpperCase()}</span><div><h2>{displayName}</h2><p>{user?.email}</p><span className="role-badge"><Icon name={role === 'admin' ? 'shield' : 'user'}/>{role === 'admin' ? 'Administrator' : 'Researcher'}</span></div></div><div className="profile-details"><div><span>Full name</span><b>{user?.name || 'Not provided'}</b></div><div><span>Email address</span><b>{user?.email || 'Not provided'}</b></div><div><span>Workspace access</span><b>{role === 'admin' ? 'Administrator access' : 'Personal research workspace'}</b></div><div><span>Account security</span><b><i className="tiny-dot green-dot"/> Signed in securely with Auth0</b></div></div><div className="profile-note"><Icon name="shield"/><span>Your documents and conversations are tied to your account. Only you can access your personal research.</span></div><button className="button secondary signout-button" onClick={() => logout({ logoutParams: { returnTo: appUrl } })}><Icon name="logout"/> Sign out of your account</button></section></>}
-      {page === 'reviews' && role === 'admin' && <><div className="page-heading"><div><p className="eyebrow">ADMIN WORKSPACE</p><h1>Quality & reviews</h1><p className="subheading">Understand how answer quality checks align with reviewer feedback.</p></div><span className="role-badge admin-role"><Icon name="shield"/> Administrator</span></div><div className="stat-grid admin-stats"><div className="stat-card"><div className="stat-head"><span>Reviewed answers</span><span className="stat-icon lilac"><Icon name="shield"/></span></div><strong>{String(calibration?.reviewed_query_count ?? '—')}</strong><small>Human-reviewed responses</small></div><div className="stat-card"><div className="stat-head"><span>Evaluator version</span><span className="stat-icon peach">✳</span></div><strong className="version-number">{String(calibration?.evaluator_version ?? '—')}</strong><small>Current quality evaluator</small></div><div className="stat-card"><div className="stat-head"><span>Service health</span><span className="stat-icon blue">{serviceHealthy ? '✓' : '!'}</span></div><strong className="health-number">{serviceHealthy === null ? 'Checking…' : serviceHealthy ? 'Operational' : 'Unavailable'}</strong><small><i className={`tiny-dot ${serviceHealthy ? 'green-dot' : ''}`}/> {serviceHealthy ? 'API is responding' : serviceHealthy === null ? 'Checking connection' : 'Check the backend connection'}</small></div></div><section className="panel calibration-panel"><div className="panel-heading"><div><h2>Evaluator calibration</h2><p>Average difference between automated scores and reviewer labels. Lower is closer.</p></div></div>{calibration ? <div className="calibration-grid">{['faithfulness','relevance','context_precision'].map(metric => { const item = calibration[metric] as { sample_count?: number; mean_absolute_error?: number | null } | undefined; return <div className="calibration-card" key={metric}><span>{metric.replaceAll('_',' ')}</span><strong>{item?.mean_absolute_error == null ? 'Not enough reviews yet' : `${(item.mean_absolute_error*100).toFixed(1)}%`}</strong><small>{item?.sample_count || 0} reviewed answers</small></div> })}</div> : <div className="loading-line">Loading review insights…</div>}<div className="review-hint"><span>✳</span><p>Review handed-off answers to monitor quality and evaluator agreement.</p></div></section><section className="panel admin-sessions"><div className="panel-heading"><div><h2>Users &amp; sessions</h2><p>Accounts with recent workspace activity. Expand a user to see their sessions.</p></div><span className="user-count">{adminUsers.length} users</span></div>{adminUsers.length ? <><div className="admin-user-list">{pagedAdminUsers.map(account => <details className="admin-user-card" key={account.userId}><summary><span className="admin-user-avatar">{account.userId.slice(-1).toUpperCase()}</span><span className="admin-user-main"><b>User …{account.userId.slice(-8)}</b><small>Account ID: {account.userId}</small></span><span className="admin-user-meta"><b>{account.sessions.length} {account.sessions.length === 1 ? "session" : "sessions"}</b><small>Last active {friendlyDate(account.lastActivity)}</small></span><span className="expand-indicator">⌄</span></summary><AdminSessionList sessions={account.sessions}/></details>)}</div><PaginationControls page={adminUsersPage} pageCount={adminUsersPageCount} onPageChange={setAdminUsersPage} label="Admin user pages"/></> : <div className="empty-state compact"><span className="empty-icon"><Icon name="user"/></span><b>No user sessions to show yet.</b><span>Sessions will appear here as people use MarketLens.</span></div>}</section><section className="panel admin-sessions pending-review-panel"><div className="panel-heading"><div><h2>Queries awaiting review</h2><p>Human handoffs waiting for administrator inspection.</p></div><span className="user-count">{pendingReviews.length} pending</span></div>{pendingReviews.length ? <><div className="table-wrap"><table><thead><tr><th>QUERY</th><th>USER</th><th>HANDOFF REASON</th><th>NOTIFICATION</th><th>SUBMITTED</th><th></th></tr></thead><tbody>{pendingReviews.map(item => <tr key={item.query_id}><td className="admin-question" title={item.query}>{item.query}</td><td title={item.user_id}>User ...{item.user_id.slice(-8)}</td><td>{item.handoff_reason || 'Quality review required'}</td><td><span className={`pill ${item.notification_status === 'failed' ? 'failed' : 'processing'}`}>{item.notification_status === 'failed' ? 'Notification failed' : 'Notified'}</span></td><td>{friendlyDate(item.created_at)}</td><td><button className="text-link" onClick={() => void openReview(item.query_id)}>Inspect and review</button></td></tr>)}</tbody></table></div>{pendingReviewsHasMore && <div className="load-more-control"><button className="button secondary" type="button" onClick={() => void loadMorePendingReviews()} disabled={loadingMoreReviews}>{loadingMoreReviews ? 'Loading handoffs...' : 'Load more handoffs'}</button></div>}</> : <div className="empty-state compact"><b>No handed-off queries are waiting for review.</b><span>New handoffs will appear here when an answer needs human inspection.</span>{pendingReviewsHasMore && <div className="load-more-control"><button className="button secondary" type="button" onClick={() => void loadMorePendingReviews()} disabled={loadingMoreReviews}>{loadingMoreReviews ? 'Loading handoffs...' : 'Load more handoffs'}</button></div>}</div>}</section>{reviewContext && <div className="modal-backdrop" role="presentation" onMouseDown={e => { if(e.target === e.currentTarget) setReviewContext(null) }}><section className="review-modal" role="dialog" aria-modal="true" aria-labelledby="review-title"><button className="modal-close" onClick={() => setReviewContext(null)} aria-label="Close">×</button><p className="eyebrow">ANSWER QUALITY</p><h2 id="review-title">Review this answer</h2><div className="review-quote"><b>Question</b><p>{reviewContext.query}</p>{reviewContext.evaluation.handoff_reason && <><b>Handoff reason</b><p>{reviewContext.evaluation.handoff_reason}</p></>}<b>Draft answer for inspection</b><FormattedAnswer text={reviewContext.generated_answer || 'No draft answer was saved.'}/>{reviewContext.evaluation.rationale && <><b>Evaluator rationale</b><p>{reviewContext.evaluation.rationale}</p></>}</div>{reviewContext.retrieved_evidence.length > 0 && <div className="review-evidence"><b>Retrieved evidence ({reviewContext.retrieved_evidence.length})</b>{reviewContext.retrieved_evidence.map((evidence, index) => <details key={evidence.evidence_id || index}><summary>{evidence.evidence_id || `Evidence ${index + 1}`} : {evidence.source_name || 'Source'}</summary><p>{plainText(evidence.text || 'No evidence excerpt available.')}</p></details>)}</div>}<form onSubmit={e => void saveReview(e)}><label>How relevant was this answer? <select value={reviewRelevance} onChange={e=>setReviewRelevance(e.target.value)}>{[1,.8,.6,.4,.2,0].map(n=><option key={n} value={n}>{Math.round(n*100)}%</option>)}</select></label><label>How well supported was it by evidence? <select value={reviewFaithfulness} onChange={e=>setReviewFaithfulness(e.target.value)}>{[1,.8,.6,.4,.2,0].map(n=><option key={n} value={n}>{Math.round(n*100)}%</option>)}</select></label><label>How relevant was the retrieved evidence? <select value={reviewContextPrecision} onChange={e=>setReviewContextPrecision(e.target.value)}>{[1,.8,.6,.4,.2,0].map(n=><option key={n} value={n}>{Math.round(n*100)}%</option>)}</select></label><label>Did the automated evaluator get the answer right? <select value={reviewEvaluatorCorrect} onChange={e=>setReviewEvaluatorCorrect(e.target.value)}><option value="true">Yes</option><option value="false">No</option></select></label><label>Notes for the review record<textarea value={reviewComments} onChange={e=>setReviewComments(e.target.value)} maxLength={4000} placeholder="Optional feedback" rows={3}/></label><div className="modal-actions"><button type="button" className="button secondary" onClick={()=>setReviewContext(null)}>Cancel</button><button className="button primary" disabled={busy}>{busy ? 'Saving…' : 'Save review'}</button></div></form></section></div>}</>}
+      {page === 'reviews' && role === 'admin' && <><div className="page-heading"><div><p className="eyebrow">ADMIN WORKSPACE</p><h1>Quality & reviews</h1><p className="subheading">Understand how answer quality checks align with reviewer feedback.</p></div><span className="role-badge admin-role"><Icon name="shield"/> Administrator</span></div><div className="stat-grid admin-stats"><div className="stat-card"><div className="stat-head"><span>Reviewed answers</span><span className="stat-icon lilac"><Icon name="shield"/></span></div><strong>{String(calibration?.reviewed_query_count ?? '—')}</strong><small>Human-reviewed responses</small></div><div className="stat-card"><div className="stat-head"><span>Evaluator version</span><span className="stat-icon peach">✳</span></div><strong className="version-number">{String(calibration?.evaluator_version ?? '—')}</strong><small>Current quality evaluator</small></div><div className="stat-card"><div className="stat-head"><span>Service health</span><span className="stat-icon blue">{serviceHealthy ? '✓' : '!'}</span></div><strong className="health-number">{serviceHealthy === null ? 'Checking…' : serviceHealthy ? 'Operational' : 'Unavailable'}</strong><small><i className={`tiny-dot ${serviceHealthy ? 'green-dot' : ''}`}/> {serviceHealthy ? 'API is responding' : serviceHealthy === null ? 'Checking connection' : 'Check the backend connection'}</small></div></div><section className="panel calibration-panel"><div className="panel-heading"><div><h2>Evaluator calibration</h2><p>Average difference between automated scores and reviewer labels. Lower is closer.</p></div></div>{calibration ? <div className="calibration-grid">{['faithfulness','relevance','context_precision'].map(metric => { const item = calibration[metric] as { sample_count?: number; mean_absolute_error?: number | null } | undefined; return <div className="calibration-card" key={metric}><span>{metric.replaceAll('_',' ')}</span><strong>{item?.mean_absolute_error == null ? 'Not enough reviews yet' : `${(item.mean_absolute_error*100).toFixed(1)}%`}</strong><small>{item?.sample_count || 0} reviewed answers</small></div> })}</div> : <div className="loading-line">Loading review insights…</div>}<div className="review-hint"><span>✳</span><p>Review handed-off answers to monitor quality and evaluator agreement.</p></div></section><section className="panel admin-sessions"><div className="panel-heading"><div><h2>Users &amp; sessions</h2><p>Accounts with recent workspace activity. Expand a user to see their sessions.</p></div><span className="user-count">{adminUsers.length} users</span></div>{adminUsers.length ? <><div className="admin-user-list">{pagedAdminUsers.map(account => <details className="admin-user-card" key={account.userId}><summary><span className="admin-user-avatar">{account.userId.slice(-1).toUpperCase()}</span><span className="admin-user-main"><b>User …{account.userId.slice(-8)}</b><small>Account ID: {account.userId}</small></span><span className="admin-user-meta"><b>{account.sessions.length} {account.sessions.length === 1 ? "session" : "sessions"}</b><small>Last active {friendlyDate(account.lastActivity)}</small></span><span className="expand-indicator">⌄</span></summary><AdminSessionList sessions={account.sessions}/></details>)}</div><PaginationControls page={adminUsersPage} pageCount={adminUsersPageCount} onPageChange={setAdminUsersPage} label="Admin user pages"/></> : <div className="empty-state compact"><span className="empty-icon"><Icon name="user"/></span><b>No user sessions to show yet.</b><span>Sessions will appear here as people use MarketLens.</span></div>}</section><section className="panel admin-sessions pending-review-panel"><div className="panel-heading"><div><h2>Queries awaiting review</h2><p>Human handoffs waiting for administrator inspection.</p></div><span className="user-count">{pendingReviews.length} pending</span></div>{pendingReviews.length ? <><div className="table-wrap"><table><thead><tr><th>QUERY</th><th>USER</th><th>HANDOFF REASON</th><th>NOTIFICATION</th><th>SUBMITTED</th><th></th></tr></thead><tbody>{pendingReviews.map(item => <tr key={item.query_id}><td className="admin-question" title={item.query}>{item.query}</td><td title={item.user_id}>User ...{item.user_id.slice(-8)}</td><td>{item.handoff_reason || 'Quality review required'}</td><td><span className={`pill ${item.notification_status === 'failed' ? 'failed' : 'processing'}`}>{item.notification_status === 'failed' ? 'Notification failed' : 'Notified'}</span></td><td>{friendlyDate(item.created_at)}</td><td><button className="text-link" onClick={() => void openReview(item.query_id)}>Inspect and review</button></td></tr>)}</tbody></table></div>{pendingReviewsHasMore && <div className="load-more-control"><button className="button secondary" type="button" onClick={() => void loadMorePendingReviews()} disabled={loadingMoreReviews}>{loadingMoreReviews ? 'Loading handoffs...' : 'Load more handoffs'}</button></div>}</> : <div className="empty-state compact"><b>No handed-off queries are waiting for review.</b><span>New handoffs will appear here when an answer needs human inspection.</span>{pendingReviewsHasMore && <div className="load-more-control"><button className="button secondary" type="button" onClick={() => void loadMorePendingReviews()} disabled={loadingMoreReviews}>{loadingMoreReviews ? 'Loading handoffs...' : 'Load more handoffs'}</button></div>}</div>}</section>{reviewContext && (
+        <ReviewDialog context={reviewContext} busy={busy} error={error} onDismiss={() => setReviewContext(null)}>
+          <form onSubmit={e => void saveReview(e)}>
+            <label>Answer relevance <select value={reviewRelevance} onChange={e=>setReviewRelevance(e.target.value)}>{[1,.8,.6,.4,.2,0].map(n=><option key={n} value={n}>{Math.round(n*100)}%</option>)}</select></label>
+            <label>Support from evidence <select value={reviewFaithfulness} onChange={e=>setReviewFaithfulness(e.target.value)}>{[1,.8,.6,.4,.2,0].map(n=><option key={n} value={n}>{Math.round(n*100)}%</option>)}</select></label>
+            <label>Evidence relevance <select value={reviewContextPrecision} onChange={e=>setReviewContextPrecision(e.target.value)}>{[1,.8,.6,.4,.2,0].map(n=><option key={n} value={n}>{Math.round(n*100)}%</option>)}</select></label>
+            <label>Was the evaluator correct? <select value={reviewEvaluatorCorrect} onChange={e=>setReviewEvaluatorCorrect(e.target.value)}><option value="true">Yes</option><option value="false">No</option></select></label>
+            <label>Notes for the review record<textarea value={reviewComments} onChange={e=>setReviewComments(e.target.value)} maxLength={4000} placeholder="Optional feedback" rows={3}/></label>
+            <div className="modal-actions"><button type="button" className="button secondary" disabled={busy} onClick={()=>setReviewContext(null)}>Cancel</button><button className="button primary" disabled={busy}>{busy ? 'Saving…' : 'Save review'}</button></div>
+          </form>
+        </ReviewDialog>
+      )}</>}
     </section></main></div>
 }
 

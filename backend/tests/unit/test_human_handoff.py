@@ -84,11 +84,22 @@ class HandoffEmailTests(TestCase):
         self.assertIn("using semantic, sql", plain)
         self.assertIn("answer relevance: unavailable", plain)
         self.assertIn("judge confidence: partial", plain)
+        self.assertIn("Confidence rationale: Limited sample", plain)
+        self.assertIn("Confidence rationale: Limited sample", html)
         self.assertIn("Prices increased.", plain)
         self.assertIn("<h3>Pricing</h3>", html)
         self.assertIn("Review &lt;details&gt;.", html)
         self.assertIn("Compare &lt;retail&gt; pricing", html)
         self.span.update.assert_called_once_with(output={"notification_status": "sent"})
+
+    def test_missing_confidence_explanation_is_explicit(self):
+        self.context["evaluation_scores"]["confidence"] = None
+        self.context["evaluation_rationales"] = {}
+        self.assertTrue(handoff.send_handoff_email(self.context))
+        message = Parser(policy=policy.default).parsestr(self.server.sendmail.call_args.args[2])
+        plain = message.get_body(preferencelist=("plain",)).get_content()
+        self.assertIn("LLM judge confidence (uncalibrated): Unavailable", plain)
+        self.assertIn("Confidence rationale: No confidence rationale was recorded.", plain)
 
     def test_missing_smtp_configuration_stops_before_connection(self):
         with patch.object(handoff, "EMAIL_TO", ""):
