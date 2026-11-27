@@ -50,7 +50,7 @@ def get_session_summary(*, session_id: UUID, user_id: str) -> str:
 
 def append_session_summary(
     *, session_id: UUID, user_id: str, query_id: UUID, summary: str,
-) -> None:
+) -> bool:
     """Append a bounded turn summary without losing concurrent updates."""
     engine, table = _session_table()
     _ensure_session_table(engine, table)
@@ -67,10 +67,10 @@ def append_session_summary(
                 owner,
             ).first()
             if row is None:
-                return
+                return False
             turns = row[0] or []
             if any(turn["query_id"] == str(query_id) for turn in turns):
-                return
+                return True
             turns.append({"query_id": str(query_id), "summary": summary})
             connection.execute(
                 text(f"""
@@ -79,6 +79,7 @@ def append_session_summary(
                 """),
                 {**owner, "summary": json.dumps({"turns": turns[-query_session_memory_limit:]})},
             )
+        return True
     except SQLAlchemyError as error:
         raise QuerySessionPersistenceError() from error
 

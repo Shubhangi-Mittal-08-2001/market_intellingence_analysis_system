@@ -429,3 +429,11 @@ body { background: #f6f7fa; color: var(--ink); font-size: 14px; }
 
 .answer-text h3,.answer-text h4{color:#363845;line-height:1.4;margin:17px 0 7px}.answer-text p{margin:7px 0}.answer-text ul,.answer-text ol{padding-left:20px;margin:8px 0}.answer-text li{padding-left:3px;margin:4px 0}.answer-text code{background:#f4f3f7;border-radius:4px;padding:1px 4px;font-size:.95em}.answer-text a{color:#6253c3;text-decoration:underline}
 .answer-table-wrap{overflow-x:auto;margin:10px 0}.answer-table{border-collapse:collapse;width:100%;white-space:normal}.answer-table th,.answer-table td{padding:8px 10px;border:1px solid #eceef3;text-align:left;vertical-align:top;font-size:9px}.answer-table th{background:#f7f6fc;color:#555866}
+.handoff-note.memory-notice > b {
+  font-size: 1rem;
+}
+
+.handoff-note.memory-notice > p {
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}

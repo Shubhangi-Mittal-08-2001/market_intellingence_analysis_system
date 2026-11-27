@@ -30,7 +30,15 @@ class SpecialistWorkflowTests(TestCase):
             build_retrieval_plan(self.query, selected_methods=["semantic"]), [self.shared, self.retrieved],
         )))
         self.search = self.enterContext(patch.object(workflow, "research_with_tavily", return_value=([self.external], "completed")))
-        self.enterContext(patch.object(workflow, "observation", side_effect=lambda *a, **kw: nullcontext(Mock())))
+        self.check_spans = []
+
+        def trace(name, **kwargs):
+            span = Mock()
+            if name == "specialist.check_refine":
+                self.check_spans.append(span)
+            return nullcontext(span)
+
+        self.enterContext(patch.object(workflow, "observation", side_effect=trace))
         self.enterContext(patch.object(workflow, "max_refinement_attempts", 1))
         self.graph = workflow.build_specialist_workflow()
 
@@ -83,6 +91,15 @@ class SpecialistWorkflowTests(TestCase):
         self.assertEqual(result["status"], "completed")
         self.assertEqual(result["finding"], "The exact Cedar price is unavailable.")
         self.assertEqual(len(result["check_history"]), 2)
+        first, second = [span.update.call_args.kwargs["output"] for span in self.check_spans]
+        self.assertEqual(first["scores"]["answer_faithful"], 0.1)
+        self.assertGreater(first["thresholds"]["answer_faithful"], 0.1)
+        self.assertEqual(first["refinement_decision"], "refine")
+        self.assertEqual(first["refinement_reason"], "scores_below_threshold")
+        self.assertIn("Explain the claim", first["evidence_gaps"])
+        self.assertEqual(second["attempt"], 2)
+        self.assertEqual(second["scores"]["answer_faithful"], 1)
+        self.assertEqual(second["refinement_decision"], "finalize")
         self.assertIn("Explain the claim", self.complete.call_args_list[3].args[1])
         self.retrieve.assert_not_called()
         self.search.assert_not_called()

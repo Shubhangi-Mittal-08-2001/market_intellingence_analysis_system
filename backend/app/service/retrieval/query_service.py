@@ -309,11 +309,16 @@ def _execute_query(
                 evaluation_span.update(
                     output={
                         "faithfulness": evaluation.faithfulness,
+                        "faithfulness_rationale": evaluation.faithfulness_rationale,
                         "relevance": evaluation.relevance,
+                        "relevance_rationale": evaluation.relevance_rationale,
                         "confidence": evaluation.confidence,
+                        "confidence_rationale": evaluation.confidence_rationale,
                         "context_precision": evaluation.context_precision,
+                        "context_precision_rationale": evaluation.context_precision_rationale,
                         "context_precision_status": evaluation.context_precision_status,
                         "evaluation_status": evaluation.faithfulness_status,
+                        "rationale": evaluation.rationale,
                     }
                 )
         handoff = evaluate_score(

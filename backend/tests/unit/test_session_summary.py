@@ -1,4 +1,5 @@
 import json
+from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
@@ -14,7 +15,7 @@ class SessionSummaryTests(TestCase):
             "query": "Market data for analyst@example.com", "answer": "Demand grew.",
         }
         self.prompt = Mock()
-        self.prompt.compile.side_effect = lambda *, turn: [
+        self.prompt.compile.side_effect = lambda *, turn, **kwargs: [
             {"role": "system", "content": "Summarize the turn."},
             {"role": "user", "content": turn},
         ]
@@ -22,7 +23,13 @@ class SessionSummaryTests(TestCase):
         self.client.get_prompt.return_value = self.prompt
         self.enterContext(patch.object(session_summary, "get_client", return_value=self.client))
         self.complete = self.enterContext(patch.object(session_summary, "chat_completion"))
-        self.append = self.enterContext(patch.object(session_summary, "append_session_summary"))
+        self.append = self.enterContext(
+            patch.object(session_summary, "append_session_summary", return_value=True)
+        )
+        self.span = Mock()
+        self.enterContext(
+            patch.object(session_summary, "observation", side_effect=lambda *args, **kwargs: nullcontext(self.span))
+        )
 
     def test_redacts_input_and_caps_normalized_output(self):
         content = " Contact   reviewer@example.com.\n" + "Market " * 90
@@ -43,6 +50,7 @@ class SessionSummaryTests(TestCase):
         self.assertTrue(stored["summary"].startswith("Contact [redacted]. Market"))
         self.assertLessEqual(len(stored["summary"]), 500)
         self.assertNotIn("\n", stored["summary"])
+        self.span.update.assert_called_once_with(output={"status": "persisted"})
 
     def test_empty_model_response_is_never_stored(self):
         for choices in ([], [SimpleNamespace(message=SimpleNamespace(content=" \n "))]):
@@ -50,6 +58,21 @@ class SessionSummaryTests(TestCase):
                 self.complete.return_value = SimpleNamespace(choices=choices)
                 session_summary.store_completed_turn_summary(**self.turn)
         self.append.assert_not_called()
+
+    def test_accepts_the_production_query_and_answer_placeholders(self):
+        self.prompt.compile.side_effect = lambda *, query, answer, **kwargs: [
+            {"role": "system", "content": "Summarize the turn."},
+            {"role": "user", "content": f"Question: {query}\nAnswer: {answer}"},
+        ]
+        self.complete.return_value = SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content="Demand grew."))]
+        )
+        session_summary.store_completed_turn_summary(**self.turn)
+        self.assertEqual(
+            self.complete.call_args.kwargs["messages"][1]["content"],
+            "Question: Market data for [redacted]\nAnswer: Demand grew.",
+        )
+        self.append.assert_called_once()
 
     def test_invalid_prompt_prevents_generation_and_storage(self):
         self.prompt.compile.side_effect = None
@@ -63,7 +86,7 @@ class SessionSummaryTests(TestCase):
         self.complete.assert_not_called()
         self.append.assert_not_called()
 
-    def test_storage_failure_does_not_escape_background_task(self):
+    def test_storage_failure_is_traced_without_interrupting_the_response(self):
         self.complete.return_value = SimpleNamespace(
             choices=[SimpleNamespace(message=SimpleNamespace(content="Demand grew."))]
         )
@@ -72,3 +95,7 @@ class SessionSummaryTests(TestCase):
             session_summary.store_completed_turn_summary(**self.turn)
         self.assertIn("stage=storage", captured.output[0])
         self.append.assert_called_once()
+        self.span.update.assert_called_once_with(
+            level="WARNING",
+            output={"status": "failed", "stage": "storage", "error_type": "RuntimeError"},
+        )

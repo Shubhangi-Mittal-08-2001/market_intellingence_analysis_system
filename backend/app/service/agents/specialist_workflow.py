@@ -958,6 +958,15 @@ def _check_specialist(state: SpecialistState) -> dict[str, Any]:
     )
     score = (4 * int(citation_integrity)) + sum(judgment_checks.values())
     best_score = state.get("best_attempt_score", -1)
+    refinements_used = state.get("refinement_count", 0)
+    decision = "finalize"
+    if not below_threshold:
+        decision_reason = "scores_unavailable" if check_error else "score_thresholds_met"
+    elif refinements_used < max_refinement_attempts:
+        decision = "refine"
+        decision_reason = "scores_below_threshold"
+    else:
+        decision_reason = "refinement_limit_reached"
     result: dict[str, Any] = {
         "check_result": {
             "passed": passed,
@@ -974,6 +983,8 @@ def _check_specialist(state: SpecialistState) -> dict[str, Any]:
                 gaps, state.get("working_evidence", [])
             ),
             "check_error": check_error,
+            "refinement_decision": decision,
+            "refinement_reason": decision_reason,
         },
         "retrieval_retry_reason": retrieval_retry_reason,
         "check_history": [
@@ -1033,50 +1044,21 @@ def _check_specialist(state: SpecialistState) -> dict[str, Any]:
 
 def _should_refine(state: SpecialistState) -> str:
     """Refine only when a scored metric misses its configured threshold."""
-    check_result = state.get("check_result", {})
-    below_threshold = check_result.get("below_threshold", [])
-    scores = check_result.get("scores", {})
-    thresholds = _format_thresholds(
-        check_result.get("thresholds", agent_refine_thresholds)
-    )
-    attempt = state.get("refinement_count", 0) + 1
-    if not below_threshold:
-        logger.info(
-            "Specialist refinement decision agent=%s attempt=%d "
-            "decision=finalize reason=%s scores=%s thresholds=%s.",
-            state["task"]["agent"],
-            attempt,
-            "scores_unavailable" if check_result.get("check_error") else "thresholds_met",
-            scores,
-            thresholds,
-        )
-        return "finalize"
-    if state.get("refinement_count", 0) < max_refinement_attempts:
-        logger.info(
-            "Specialist refinement decision agent=%s attempt=%d "
-            "decision=refine below_threshold=%s scores=%s thresholds=%s "
-            "additional_search_hint=%s refinements_used=%d refinements_allowed=%d.",
-            state["task"]["agent"],
-            attempt,
-            below_threshold,
-            scores,
-            thresholds,
-            state.get("retrieval_retry_reason") or "none; reuse evidence if sufficient",
-            state.get("refinement_count", 0),
-            max_refinement_attempts,
-        )
-        return "refine"
+    check_result = state["check_result"]
+    decision = check_result["refinement_decision"]
     logger.info(
-        "Specialist refinement decision agent=%s attempt=%d "
-        "decision=finalize reason=refinement_limit_reached "
-        "below_threshold=%s scores=%s thresholds=%s.",
+        "Specialist refinement decision agent=%s attempt=%d decision=%s "
+        "reason=%s below_threshold=%s scores=%s thresholds=%s additional_search_hint=%s.",
         state["task"]["agent"],
-        attempt,
-        below_threshold,
-        scores,
-        thresholds,
+        state.get("refinement_count", 0) + 1,
+        decision,
+        check_result["refinement_reason"],
+        check_result["below_threshold"],
+        check_result["scores"],
+        _format_thresholds(check_result["thresholds"]),
+        state.get("retrieval_retry_reason"),
     )
-    return "finalize"
+    return decision
 
 
 def _prepare_refinement(state: SpecialistState) -> dict[str, Any]:
@@ -1287,10 +1269,16 @@ def _traced_stage(name: str, node: Any) -> Any:
                     or state.get("check_result")
                     or {}
                 )
-                if "thresholds" in check_result_data:
-                    check_result_data = {
-                        **check_result_data,
-                        "thresholds": _format_thresholds(check_result_data["thresholds"]),
+                refinement_output = {}
+                if "check_result" in result:
+                    refinement_output = {
+                        "attempt": state.get("refinement_count", 0) + 1,
+                        "scores": check_result_data["scores"],
+                        "thresholds": check_result_data["thresholds"],
+                        "below_threshold": check_result_data["below_threshold"],
+                        "refinement_decision": check_result_data["refinement_decision"],
+                        "refinement_reason": check_result_data["refinement_reason"],
+                        "refinements_allowed": max_refinement_attempts,
                     }
                 span.update(
                     output={
@@ -1319,6 +1307,7 @@ def _traced_stage(name: str, node: Any) -> Any:
                             else []
                         ),
                         "check_result": check_result_data,
+                        **refinement_output,
                         "evidence_gaps": check_result_data.get(
                             "evidence_gaps", []
                         ),

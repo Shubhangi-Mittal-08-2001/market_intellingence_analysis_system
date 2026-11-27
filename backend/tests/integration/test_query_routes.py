@@ -28,6 +28,29 @@ class QueryRoutesTests(TestCase):
         self.summarize = self.enterContext(patch.object(query, "store_completed_turn_summary"))
         self.question = {"query": "How large is the market?", "session_id": str(self.session_id)}
 
+    def test_ready_answer_saves_summary_for_request_owner_and_session(self):
+        self.execute.return_value = RAGQueryResponse(
+            query_id=self.query_id,
+            session_id=self.session_id,
+            query=self.question["query"],
+            answer="Demand grew.",
+            answer_status="ready",
+            evidence_status="sufficient",
+            citations=[],
+            retrieval_summary=RetrievalSummary(
+                retrieval_methods=[], retrieved_evidence_count=0, cited_evidence_count=0,
+            ),
+        )
+        response = self.client.post("/query", json=self.question)
+        self.assertEqual(response.status_code, 200)
+        self.summarize.assert_called_once_with(
+            session_id=self.session_id,
+            user_id="owner",
+            query_id=self.query_id,
+            query=self.question["query"],
+            answer="Demand grew.",
+        )
+
     def test_pending_or_failed_handoff_keeps_draft_private(self):
         for status, notification, http_status in (
             ("pending_human_review", "sent", 202),

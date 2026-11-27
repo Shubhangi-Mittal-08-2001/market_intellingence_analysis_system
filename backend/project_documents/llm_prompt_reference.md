@@ -27,7 +27,7 @@ These seven templates are fetched as Chat prompts with the `production` label. S
 | `CLASSIFY_INTENT` | System instructions followed by a user message containing exactly `{{query}}`. The backend passes the normalized query. |
 | `DOCUMENT_IMAGE_CAPTION` | End with a nonempty user text message. The backend attaches the image to that message. |
 | `DOCUMENT_TABLE_SUMMARY` | Include `{{table_md}}` in a user message. |
-| `SESSION_SUMMARY` | System instructions followed by a user message containing exactly `{{turn}}`. The backend supplies JSON with the redacted query and generated answer. |
+| `SESSION_SUMMARY` | System instructions followed by a user message using `{{query}}` and `{{answer}}`, or exactly `{{turn}}` for the JSON form. The backend redacts the question and answer before compiling the prompt. |
 | `DOCUMENT_SUMMARY_PROMPT` | System summary instructions followed by a user message with `{{context_str}}` and `{{query_str}}`. LlamaIndex fills them during synthesis. |
 | `ANSWER_GENERATION_PROMPT` | System grounded-answer instructions followed by a user message with `{{context_str}}` and `{{query_str}}`. LlamaIndex fills them during synthesis. |
 
