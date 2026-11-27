@@ -24,3 +24,4 @@ class QuerySessionSummary(BaseModel):
     user_id: str
     created_at: datetime
     last_activity_at: datetime
+    question_preview: str | None = None

@@ -9,6 +9,7 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.service.query_management import session_repository as repository
+from app.service.query_management import repository as query_repository
 from app.service.query_management.errors import QuerySessionNotFoundError, QuerySessionPersistenceError
 
 
@@ -26,6 +27,7 @@ class SessionRepositoryTests(TestCase):
         )
         self.enterContext(patch.object(repository, "query_session_table_name", "query sessions"))
         self.enterContext(patch.object(repository, "query_session_memory_limit", 2))
+        self.enterContext(patch.object(query_repository, "initialize_query_history_storage"))
         self.addCleanup(repository._ensure_session_table.cache_clear)
         repository.initialize_query_session_storage()
         self.connection.reset_mock()
@@ -50,12 +52,20 @@ class SessionRepositoryTests(TestCase):
         self.assertEqual(parameters, self.owner)
 
     def test_list_binds_pagination_and_optional_owner(self):
-        self.connection.execute.return_value.mappings.return_value = [{"user_id": "owner"}]
+        self.connection.execute.return_value.mappings.return_value = [
+            {"user_id": "owner", "question_preview": "Compare reports for owner@example.com"},
+            {"user_id": "owner", "question_preview": None},
+        ]
         for owner in ("owner", None):
             with self.subTest(owner=owner):
-                self.assertEqual(repository.list_query_sessions(user_id=owner, limit=5, offset=2), [{"user_id": "owner"}])
+                self.assertEqual(repository.list_query_sessions(user_id=owner, limit=5, offset=2), [
+                    {"user_id": "owner", "question_preview": "Compare reports for [redacted]"},
+                    {"user_id": "owner", "question_preview": None},
+                ])
                 statement, parameters = self.connection.execute.call_args.args
                 self.assertEqual("WHERE user_id = :user_id" in str(statement), owner is not None)
+                self.assertIn("q.session_id = page.session_id AND q.user_id = page.user_id", str(statement))
+                self.assertIn("ORDER BY q.created_at ASC, q.query_id ASC", str(statement))
                 self.assertEqual(parameters, {"limit": 5, "offset": 2} | ({"user_id": owner} if owner else {}))
 
     def test_summary_reads_only_the_latest_turns(self):

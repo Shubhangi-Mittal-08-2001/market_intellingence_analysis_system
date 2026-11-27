@@ -11,9 +11,15 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.config.settings import query_session_memory_limit, query_session_table_name
+from app.config.settings import (
+    query_session_memory_limit,
+    query_session_table_name,
+    query_table_name,
+)
+from app.guardrails.query import QueryGuardrailError, redact_text
 from app.service.document_management.repository import get_document_engine
 from app.service.query_management.errors import (
+    QueryLogPersistenceError,
     QuerySessionNotFoundError,
     QuerySessionPersistenceError,
 )
@@ -115,8 +121,10 @@ def list_query_sessions(
     offset: int,
 ) -> list[dict[str, Any]]:
     """List sessions for one user, or all sessions for an authorized admin."""
+    from app.service.query_management.repository import initialize_query_history_storage
+
     engine, quoted_table = _session_table()
-    _ensure_session_table(engine, quoted_table)
+    query_table = engine.dialect.identifier_preparer.quote(query_table_name)
     conditions = []
     parameters: dict[str, Any] = {"limit": limit, "offset": offset}
     if user_id is not None:
@@ -125,20 +133,36 @@ def list_query_sessions(
     where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
     statement = text(
         f"""
-        SELECT session_id, user_id, created_at, last_activity_at
-        FROM {quoted_table}
-        {where_clause}
-        ORDER BY created_at DESC, session_id DESC
-        LIMIT :limit OFFSET :offset
+        SELECT page.*, (
+            SELECT q.query_text
+            FROM {query_table} q
+            WHERE q.session_id = page.session_id AND q.user_id = page.user_id
+            ORDER BY q.created_at ASC, q.query_id ASC
+            LIMIT 1
+        ) AS question_preview
+        FROM (
+            SELECT session_id, user_id, created_at, last_activity_at
+            FROM {quoted_table}
+            {where_clause}
+            ORDER BY created_at DESC, session_id DESC
+            LIMIT :limit OFFSET :offset
+        ) page
+        ORDER BY page.created_at DESC, page.session_id DESC
         """
     )
     try:
+        initialize_query_history_storage()
         with engine.connect() as connection:
-            return [
+            rows = [
                 dict(row)
                 for row in connection.execute(statement, parameters).mappings()
             ]
-    except SQLAlchemyError as error:
+        for row in rows:
+            question = row["question_preview"]
+            if question is not None:
+                row["question_preview"] = redact_text(question).strip()[:160]
+        return rows
+    except (SQLAlchemyError, QueryGuardrailError, QueryLogPersistenceError) as error:
         logger.error(
             "Could not list query sessions error_type=%s.",
             type(error).__name__,

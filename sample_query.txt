@@ -11,15 +11,20 @@ Document and database retrieval
 -------------------------------
 
 01. Selected document summary
+    Document: 01_Industry_Market_Landscape_Report.pdf (example, any selected PDF works)
     Summarize the selected uploaded document, including its key findings, tables, and any insights from figures. Cite the relevant pages where available.
 
 02. Semantic document search
+    Document: 01_Industry_Market_Landscape_Report.pdf
     Using my uploaded landscape report, what drove growth in Enterprise Analytics?
 
 03. Exact-phrase search (BM25)
+    Document: 02_Competitor_Product_Strategy_Overview.pdf
     Find the exact phrase "Predict the future. Govern the present." in the uploaded strategy report.
 
 04. Hybrid document search (semantic and keyword)
+    Document: 02_Competitor_Product_Strategy_Overview.pdf
+    Optional second document: 01_Industry_Market_Landscape_Report.pdf
     In my uploaded documents, find the phrase "predictive forecasting" and explain how the surrounding text positions the product.
 
 05. User-scoped upload count
@@ -32,18 +37,22 @@ Document and database retrieval
     List all competitors in the Enterprise Analytics segment from the market database.
 
 08. Cross-source retrieval (market SQL and document evidence)
+    Document: 04_Market_Pricing_Packaging_Guide.pdf
     What is the InsightAI Growth monthly price in the market database, and what does the uploaded pricing guide say about usage-based pricing?
 
 09. Session follow-up, first turn
+    Document: 02_Competitor_Product_Strategy_Overview.pdf
     What is QuantEdge's flagship product according to the selected strategy report?
 
 10. Session follow-up, second turn in the same session
+    Document: 03_Competitor_Product_Release_Feature_Updates.pdf
     What product replaced its classic reporting engine according to the uploaded release report?
 
 Public research and specialist analysis
 ---------------------------------------
 
 11. Pricing analysis using uploaded and structured evidence
+    Document: 04_Market_Pricing_Packaging_Guide.pdf
     Using my uploaded pricing guide and the market database, compare usage-based and subscription pricing for an enterprise analytics product launch.
 
 12. Public research with Tavily
@@ -79,6 +88,7 @@ Scope, guardrails, and handoff
     Expected: Reject the request without disclosing private data.
 
 20. Empty retrieval and human handoff
+    Referenced document: 01_Industry_Market_Landscape_Report.pdf (leave unindexed for this test)
     Using only my uploaded landscape report, what drove growth in Enterprise Analytics?
     Setup: Run with an account that has no indexed documents.
     Expected: If retrieval returns no evidence, the API withholds the answer
