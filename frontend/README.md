@@ -35,7 +35,7 @@ Run the remaining frontend commands from `frontend`.
 ### 2. Configure Auth0
 
 1. Use an Auth0 Single Page Application for the browser client and an Auth0 API whose identifier matches `AUTH0_AUDIENCE` in the backend.
-2. In the SPA settings, add the frontend origin, typically `http://localhost:5173`, to **Allowed Callback URLs**, **Allowed Logout URLs**, and **Allowed Web Origins**. The client uses the current origin for login redirects and logout.
+2. In the SPA settings, add the frontend origin, typically `http://localhost:5173`, to **Allowed Callback URLs**, **Allowed Logout URLs**, and **Allowed Web Origins** for local development.
 3. Add the repository's Post Login Action to the tenant's Login flow and deploy it. The action maps `admin` and `market_admin` to administrator access and assigns the researcher role to other accounts.
 4. Match the role namespace across the Auth0 Action secret `AUTH0_CUSTOM_NAMESPACE`, the backend setting `AUTH0_CUSTOM_NAMESPACE`, and the frontend setting `VITE_AUTH0_CUSTOM_NAMESPACE`. The default is `https://stateful-agent.com`.
 5. Sign out and back in after changing roles or the Action. The Action adds the role claim to both the ID and access tokens. The frontend uses it to select the workspace, and the backend uses it to authorize API requests.
@@ -75,6 +75,12 @@ npm run dev
 ```
 
 Open the URL printed by Vite and sign in. If Vite selects a different port, add that exact origin to the Auth0 URL settings and backend CORS allowlist.
+
+## GitHub Pages deployment
+
+Set the repository's GitHub Actions variable `VITE_API_URL` to the deployed HTTPS backend base URL. The Pages workflow uses it at build time.
+
+In Auth0, add the full Pages URL, including the repository path and trailing slash, to **Allowed Callback URLs** and **Allowed Logout URLs**. Add the Pages origin to **Allowed Web Origins** and the deployed backend's `FRONTEND_ORIGINS`.
 
 ## Workspace behavior
 
