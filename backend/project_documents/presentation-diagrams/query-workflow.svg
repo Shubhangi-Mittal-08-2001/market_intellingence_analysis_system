@@ -1,0 +1,121 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title desc">
+<title id="title">MarketLens Query Workflow</title>
+<desc id="desc">Six horizontal bands show the implemented request, scope checks, ReAct orchestration, tools, synthesis and evaluation, and delivery. The green sidebar lists cross-cutting controls.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#344b69"/></marker></defs>
+<rect width="1920" height="1080" fill="#fff"/>
+<rect x="396" y="22" width="1128" height="69" rx="13" fill="#14234f" stroke="#14234f" stroke-width="1.5"/>
+<text x="960" y="57" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="middle">MarketLens Query Workflow</text>
+<rect x="31" y="107" width="1528" height="77" rx="13" fill="#f3ebff" stroke="#b4c4dc" stroke-width="1.5"/>
+<rect x="45" y="117" width="220" height="57" rx="13" fill="#f3ebff" stroke="#b4c4dc" stroke-width="1.5"/>
+<path d="M3 4h18v13H9l-5 4v-4H3zM7 9h10m-10 4h6" transform="translate(57 133.5)" fill="none" stroke="#285b94" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="170" y="145.5" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Request</text>
+<rect x="31" y="196" width="1528" height="160" rx="13" fill="#eaf3ff" stroke="#b4c4dc" stroke-width="1.5"/>
+<rect x="45" y="206" width="220" height="140" rx="13" fill="#eaf3ff" stroke="#b4c4dc" stroke-width="1.5"/>
+<path d="m12 2 8 3v6c0 5-3 8-8 11-5-3-8-6-8-11V5zm-4 9 3 3 5-6" transform="translate(57 264)" fill="none" stroke="#285b94" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="170" y="276" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Scope and access</text>
+<rect x="31" y="368" width="1528" height="85" rx="13" fill="#eaf3ff" stroke="#b4c4dc" stroke-width="1.5"/>
+<rect x="45" y="378" width="220" height="65" rx="13" fill="#eaf3ff" stroke="#b4c4dc" stroke-width="1.5"/>
+<path d="M12 3v5m-7 12v-5h14v5m-7-12v12M3 20h4m3 0h4m3 0h4" transform="translate(57 398.5)" fill="none" stroke="#285b94" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="170" y="410.5" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Orchestration</text>
+<rect x="31" y="465" width="1528" height="154" rx="13" fill="#fff4df" stroke="#b4c4dc" stroke-width="1.5"/>
+<rect x="45" y="475" width="220" height="134" rx="13" fill="#fff4df" stroke="#b4c4dc" stroke-width="1.5"/>
+<path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 5 5" transform="translate(57 530)" fill="none" stroke="#285b94" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="170" y="542" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Selected tools</text>
+<rect x="31" y="631" width="1528" height="126" rx="13" fill="#eaf3ff" stroke="#b4c4dc" stroke-width="1.5"/>
+<rect x="45" y="641" width="220" height="106" rx="13" fill="#eaf3ff" stroke="#b4c4dc" stroke-width="1.5"/>
+<path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8m-8 4h8" transform="translate(57 682)" fill="none" stroke="#285b94" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="170" y="694" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Draft and evaluation</text>
+<rect x="31" y="769" width="1528" height="233" rx="13" fill="#f3ebff" stroke="#b4c4dc" stroke-width="1.5"/>
+<rect x="45" y="779" width="220" height="213" rx="13" fill="#f3ebff" stroke="#b4c4dc" stroke-width="1.5"/>
+<path d="m4 12 5 5L20 6" transform="translate(57 873.5)" fill="none" stroke="#285b94" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="170" y="885.5" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Delivery</text>
+<rect x="1577" y="107" width="312" height="895" rx="13" fill="#eaf8ee" stroke="#86b49b" stroke-width="1.5"/>
+<text x="1733" y="145" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Cross-cutting controls</text>
+<rect x="1593" y="180" width="280" height="86" rx="13" fill="#f8fffa" stroke="#90bba3" stroke-width="1.5"/>
+<text x="1733" y="211" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Auth0 and access</text>
+<text x="1733" y="236" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">User role and data ownership</text>
+<path d="m12 2 8 3v6c0 5-3 8-8 11-5-3-8-6-8-11V5zm-4 9 3 3 5-6" transform="translate(1606 188)" fill="none" stroke="#297151" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1593" y="288" width="280" height="86" rx="13" fill="#f8fffa" stroke="#90bba3" stroke-width="1.5"/>
+<text x="1733" y="319" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Observability</text>
+<text x="1733" y="344" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Request logs and Langfuse traces</text>
+<path d="M3 4v16h18M5 15l5-7 4 4 6-6" transform="translate(1606 296)" fill="none" stroke="#297151" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1593" y="396" width="280" height="86" rx="13" fill="#f8fffa" stroke="#90bba3" stroke-width="1.5"/>
+<text x="1733" y="427" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Redaction</text>
+<text x="1733" y="452" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Responses, traces, and handoff</text>
+<path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3" transform="translate(1606 404)" fill="none" stroke="#297151" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="666" y="121" width="570" height="49" rx="13" fill="#fff" stroke="#a8bad4" stroke-width="1.5"/>
+<text x="951" y="133.5" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Submit a research question</text>
+<text x="951" y="158.5" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Chat session and optional document selection</text>
+<path d="M951 170V209" fill="none" stroke="#344b69" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="758" y="209" width="386" height="45" rx="13" fill="#fff" stroke="#a8bad4" stroke-width="1.5"/>
+<text x="951" y="231.5" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Validate input and classify scope</text>
+<rect x="295" y="209" width="336" height="45" rx="13" fill="#fff" stroke="#a8bad4" stroke-width="1.5"/>
+<text x="463" y="231.5" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Guarded or blocked · HTTP 422</text>
+<path d="M758 231H631" fill="none" stroke="#344b69" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="1205" y="204" width="327" height="52" rx="13" fill="#fff" stroke="#a8bad4" stroke-width="1.5"/>
+<text x="1368.5" y="218" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Out of scope · HTTP 200</text>
+<text x="1368.5" y="243" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Return scope guidance</text>
+<path d="M1144 227H1205" fill="none" stroke="#344b69" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="1205" y="272" width="327" height="55" rx="13" fill="#fff" stroke="#a8bad4" stroke-width="1.5"/>
+<text x="1368.5" y="287.5" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Scope check failed · HTTP 503</text>
+<text x="1368.5" y="312.5" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Return retry guidance</text>
+<path d="M1144 242H1175V299H1205" fill="none" stroke="#344b69" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="951" y="270" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="600" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">In scope or mixed research excerpts</text>
+<path d="M951 254V260" fill="none" stroke="#344b69" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M951 282V295" fill="none" stroke="#344b69" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="659" y="295" width="504" height="48" rx="13" fill="#fff" stroke="#a8bad4" stroke-width="1.5"/>
+<text x="951" y="307" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Prepare query context</text>
+<text x="951" y="332" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Validate documents · Start history · Load session summary</text>
+<path d="M951 343V380" fill="none" stroke="#344b69" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="705" y="380" width="492" height="57" rx="13" fill="#fff" stroke="#a8bad4" stroke-width="1.5"/>
+<text x="951" y="396.5" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">LlamaIndex ReAct supervisor</text>
+<text x="951" y="421.5" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Select tools within the configured action limit</text>
+<path d="M775 437V459H484V483" fill="none" stroke="#344b69" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<path d="M945 437V483" fill="none" stroke="#344b69" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<path d="M1130 437V459H1296V483" fill="none" stroke="#344b69" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<rect x="290" y="483" width="388" height="91" rx="13" fill="#fff" stroke="#a8bad4" stroke-width="1.5"/>
+<text x="484" y="504.5" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Internal retrieval</text>
+<text x="484" y="529.5" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Semantic, BM25, or hybrid document search</text>
+<text x="484" y="551.5" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Read-only market SQL or upload metadata</text>
+<rect x="750" y="483" width="390" height="91" rx="13" fill="#fff" stroke="#a8bad4" stroke-width="1.5"/>
+<text x="945" y="504.5" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Public research</text>
+<text x="945" y="529.5" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Tavily MCP search and extraction</text>
+<text x="945" y="551.5" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Return source evidence when available</text>
+<rect x="1154" y="483" width="285" height="91" rx="13" fill="#fff" stroke="#a8bad4" stroke-width="1.5"/>
+<text x="1296.5" y="504.5" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">LangGraph specialists</text>
+<text x="1296.5" y="529.5" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Competitor, trends, and pricing</text>
+<text x="1296.5" y="551.5" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Plan → Execute → Check</text>
+<path d="M484 574V591H1482V408H1197" fill="none" stroke="#344b69" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M945 574V591" fill="none" stroke="#344b69" stroke-width="2.5"/>
+<path d="M1296 574V591" fill="none" stroke="#344b69" stroke-width="2.5"/>
+<text x="1160" y="605" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Evidence and findings return to ReAct</text>
+<path d="M705 408H279V698H303" fill="none" stroke="#344b69" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="560" y="652" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="600" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">After ReAct completes tool selection</text>
+<rect x="303" y="669" width="365" height="57" rx="13" fill="#fff" stroke="#a8bad4" stroke-width="1.5"/>
+<text x="485.5" y="697.5" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Merge retained evidence</text>
+<path d="M668 698H722" fill="none" stroke="#344b69" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="722" y="669" width="389" height="57" rx="13" fill="#fff" stroke="#a8bad4" stroke-width="1.5"/>
+<text x="916.5" y="697.5" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Generate draft and validate citations</text>
+<path d="M1111 698H1165" fill="none" stroke="#344b69" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="1165" y="669" width="365" height="57" rx="13" fill="#fff" stroke="#a8bad4" stroke-width="1.5"/>
+<text x="1347.5" y="697.5" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Evaluate the final draft</text>
+<path d="M1347 726V774H582V804" fill="none" stroke="#344b69" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M1347 774V804" fill="none" stroke="#344b69" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="304" y="804" width="556" height="65" rx="13" fill="#f7fff9" stroke="#90bba3" stroke-width="1.5"/>
+<text x="582" y="824.5" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Ready answer · HTTP 200</text>
+<text x="582" y="849.5" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Persist and return the answer with available citations</text>
+<rect x="1037" y="804" width="493" height="65" rx="13" fill="#fff9ed" stroke="#d8b97f" stroke-width="1.5"/>
+<text x="1283.5" y="824.5" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Human review required</text>
+<text x="1283.5" y="849.5" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Attempt reviewer email and persist the withheld draft</text>
+<path d="M582 869V909" fill="none" stroke="#344b69" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<path d="M1284 869V909" fill="none" stroke="#344b69" stroke-width="2.5" marker-end="url(#arrow)"/>
+<rect x="304" y="909" width="556" height="63" rx="13" fill="#f7fff9" stroke="#90bba3" stroke-width="1.5"/>
+<text x="582" y="928.5" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Background turn summary</text>
+<text x="582" y="953.5" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Schedule for a ready answer</text>
+<rect x="1037" y="909" width="493" height="63" rx="13" fill="#fff9ed" stroke="#d8b97f" stroke-width="1.5"/>
+<text x="1283.5" y="928.5" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Return handoff status</text>
+<text x="1283.5" y="953.5" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">HTTP 202 if email is sent · HTTP 503 if it fails</text>
+<text x="1450" y="789" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Handoff</text>
+<text x="685" y="789" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Delivery checks pass</text>
+<text x="959" y="1043" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="600" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Dashed arrows show conditional tool selection or background work.</text>
+</svg>

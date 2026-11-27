@@ -6,6 +6,15 @@ The diagrams describe the application processes and dependency connections defin
 
 ## System context and runtime boundaries
 
+![MarketLens system architecture](presentation-diagrams/system-architecture.svg)
+
+The diagram shows the browser workspace, the API, the database, and the services MarketLens connects to. The diagrams below show how uploads and research queries move through the system.
+
+- **Sign-in and access.** Auth0 signs users in and issues access tokens. When authentication is enabled, FastAPI checks the tokens and controls access based on roles and data ownership.
+- **Storage and search.** PostgreSQL stores uploaded files and application records. Its pgvector extension stores embeddings and helps find related passages in indexed documents.
+- **AI models.** Azure OpenAI handles core query tasks and creates embeddings. The backend can use Gemini for specialist analysis and Ollama for selected text and image tasks, with Azure OpenAI as a fallback.
+
+
 ```mermaid
 flowchart LR
     Researcher["Researcher"] --> UI
