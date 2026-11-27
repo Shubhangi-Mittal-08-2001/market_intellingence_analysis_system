@@ -299,9 +299,8 @@ function App() {
       setDocuments(docs); setSessions(chats); setQueries(history)
       setPendingReviews(pending); setPendingReviewsOffset(pending.length); setPendingReviewsHasMore(role === 'admin' && pending.length === 50)
       setDocumentsPage(0); setConversationSessionsPage(0); setAdminUsersPage(0)
-      if (!activeSession && chats.length) setActiveSession(chats[0].session_id)
     } catch (e) { setError(humanError(e)) } finally { setLoadingData(false) }
-  }, [api, isAuthenticated, activeSession, role])
+  }, [api, isAuthenticated, role])
 
   // The effect synchronizes the authenticated view with backend data; refresh updates state after its requests resolve.
   // eslint-disable-next-line react-hooks/set-state-in-effect
