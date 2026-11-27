@@ -344,11 +344,11 @@ function App() {
     try {
       const previousScrollHeight = messageAreaRef.current?.scrollHeight ?? 0
       const savedMessageCount = messages.filter(message => !message.query_id.startsWith('failed-')).length
-      const history = await api<QueryRow[]>(`/queries?session_id=${encodeURIComponent(activeSession)}&limit=21&offset=${savedMessageCount}`)
-      const details = await Promise.all(history.slice(0, 20).map(row => api<QueryRow>(`/queries/${row.query_id}`).catch(() => row)))
+      const history = await api<QueryRow[]>(`/queries?session_id=${encodeURIComponent(activeSession)}&limit=20&offset=${savedMessageCount}`)
+      const details = await Promise.all(history.map(row => api<QueryRow>(`/queries/${row.query_id}`).catch(() => row)))
       const olderMessages = details.reverse().map(row => ({ ...row, answer_status: historyAnswerStatus(row.status, row.response_kind, row.human_handoff), citations: row.sources }))
       setMessages(current => [...olderMessages, ...current])
-      setMessagesHasMore(history.length > 20)
+      setMessagesHasMore(history.length === 20)
       requestAnimationFrame(() => {
         const messageArea = messageAreaRef.current
         if (messageArea) messageArea.scrollTop += messageArea.scrollHeight - previousScrollHeight
@@ -397,14 +397,14 @@ function App() {
     setMessagesHasMore(false)
     setPendingPrompt(null)
     try {
-      const history = await api<QueryRow[]>(`/queries?session_id=${encodeURIComponent(sessionId)}&limit=21&offset=0`)
-      const details = await Promise.all(history.slice(0, 20).map(row => api<QueryRow>(`/queries/${row.query_id}`).catch(() => row)))
+      const history = await api<QueryRow[]>(`/queries?session_id=${encodeURIComponent(sessionId)}&limit=20&offset=0`)
+      const details = await Promise.all(history.map(row => api<QueryRow>(`/queries/${row.query_id}`).catch(() => row)))
       setMessages(details.reverse().map(row => ({
         ...row,
         answer_status: historyAnswerStatus(row.status, row.response_kind, row.human_handoff),
         citations: row.sources,
       })))
-      setMessagesHasMore(history.length > 20)
+      setMessagesHasMore(history.length === 20)
     } catch (e) {
       setError(humanError(e))
     } finally {
