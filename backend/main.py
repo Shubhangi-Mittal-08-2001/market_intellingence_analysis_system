@@ -35,21 +35,25 @@ LOG_FORMAT = (
 )
 DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
 
-logs_dir = Path(__file__).resolve().parent / "app" / "logs"
-logs_dir.mkdir(parents=True, exist_ok=True)
+running_on_vercel = os.environ.get("VERCEL") == "1"
 
 console_handler = logging.StreamHandler()
 console_handler.setLevel(logging.INFO)
 console_handler.addFilter(RequestIdLogFilter())
-file_handler = logging.FileHandler(logs_dir / "application.log", encoding="utf-8")
-file_handler.setLevel(logging.DEBUG)
-file_handler.addFilter(RequestIdLogFilter())
+log_handlers: list[logging.Handler] = [console_handler]
+if not running_on_vercel:
+    logs_dir = Path(__file__).resolve().parent / "app" / "logs"
+    logs_dir.mkdir(parents=True, exist_ok=True)
+    file_handler = logging.FileHandler(logs_dir / "application.log", encoding="utf-8")
+    file_handler.setLevel(logging.DEBUG)
+    file_handler.addFilter(RequestIdLogFilter())
+    log_handlers.append(file_handler)
 
 logging.basicConfig(
     level=logging.DEBUG,
     format=LOG_FORMAT,
     datefmt=DATE_FORMAT,
-    handlers=[console_handler, file_handler],
+    handlers=log_handlers,
     force=True,  # Override uvicorn's default logging config
 )
 logger = logging.getLogger(__name__)
@@ -59,7 +63,8 @@ logger = logging.getLogger(__name__)
 async def lifespan(_: FastAPI):
     """Prepare query dependencies and graph diagrams before accepting requests."""
     logger.info("Application startup")
-    await asyncio.to_thread(export_graph_diagrams)
+    if not running_on_vercel:
+        await asyncio.to_thread(export_graph_diagrams)
     for component, initializer in (
         ("query_history", initialize_query_history_storage),
         ("market_sql", initialize_market_query_engine),
