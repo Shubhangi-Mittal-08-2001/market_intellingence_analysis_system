@@ -52,6 +52,7 @@ class ApplicationTests(TestCase):
                 "/documents": {"get"},
                 "/documents/{document_id}/content": {"get"},
                 "/query": {"post"},
+                "/query/stream": {"post"},
                 "/queries": {"get"},
                 "/queries/{query_id}": {"get"},
                 "/queries/{query_id}/evaluation-review": {"get", "post"},

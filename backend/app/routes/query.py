@@ -1,5 +1,7 @@
 """API route for document-grounded retrieval queries."""
 
+import asyncio
+import json
 import logging
 from collections.abc import Awaitable, Callable
 from typing import Any, Dict
@@ -8,6 +10,7 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import StreamingResponse
 from fastapi.routing import APIRoute
 
 from app.guardrails.query import QueryGuardrailError
@@ -37,6 +40,7 @@ from app.service.retrieval.errors import (
     RetrievalPipelineError,
 )
 from app.service.retrieval.session_summary import store_completed_turn_summary
+from app.service.retrieval.query_progress import QueryStage, progress_listener, tool_options_listener
 from app.service.retrieval.query_service import execute_query
 from app.observability.tracing import (
     observation,
@@ -264,6 +268,75 @@ async def query_documents(
                     "Please try again."
                 ),
             ) from error
+
+
+@router.post(
+    "/query/stream",
+    tags=["Retrieval"],
+    response_class=StreamingResponse,
+    responses={200: {"content": {"application/x-ndjson": {"schema": {"type": "string"}}}}},
+)
+async def stream_query(
+    request: RAGQueryRequest,
+    current_user: Dict[str, Any] = Depends(get_authenticated_query_user),
+) -> StreamingResponse:
+    """Stream public milestones followed by the same guarded query result."""
+    async def events():
+        loop = asyncio.get_running_loop()
+        queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
+
+        def report(stage: QueryStage) -> None:
+            loop.call_soon_threadsafe(queue.put_nowait, {"type": "stage", "stage": stage})
+
+        def report_options(options: list[QueryStage]) -> None:
+            loop.call_soon_threadsafe(queue.put_nowait, {"type": "tool_options", "options": options})
+
+        async def execute():
+            background_tasks = BackgroundTasks()
+            listener = progress_listener.set(report)
+            options_listener = tool_options_listener.set(report_options)
+            try:
+                result = await query_documents(
+                    request, Response(), background_tasks, current_user,
+                )
+                terminal = {"type": "result", "data": result.model_dump(mode="json")}
+            except QueryGuardrailError as error:
+                terminal = {"type": "error", "message": str(error)}
+            except HTTPException as error:
+                terminal = {"type": "error", "message": error.detail}
+            except Exception:
+                logger.exception("Could not produce streamed query response.")
+                terminal = {
+                    "type": "error",
+                    "message": "We couldn't complete your answer right now. Please try again.",
+                }
+            finally:
+                tool_options_listener.reset(options_listener)
+                progress_listener.reset(listener)
+            queue.put_nowait(terminal)
+            # Keep summary persistence with the query even if the stream closes early.
+            try:
+                await background_tasks()
+            except Exception:
+                logger.exception("Could not finish streamed query background work.")
+
+        worker = asyncio.create_task(execute())
+        while True:
+            try:
+                event = await asyncio.wait_for(queue.get(), timeout=15)
+            except TimeoutError:
+                yield '{"type":"heartbeat"}\n'
+                continue
+            yield json.dumps(event) + "\n"
+            if event["type"] in {"result", "error"}:
+                await asyncio.shield(worker)
+                break
+
+    return StreamingResponse(
+        events(),
+        media_type="application/x-ndjson",
+        headers={"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.get(

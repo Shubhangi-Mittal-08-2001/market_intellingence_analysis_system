@@ -23,6 +23,7 @@ from app.schema.retrieval import RetrievedEvidence, evidence_registry_key
 from app.service.mcp.tavily_client import research_with_tavily
 from app.service.plain_text import to_plain_text
 from app.service.query_budget import query_budget_until, remaining_seconds
+from app.service.retrieval.query_progress import report_progress
 from app.service.retrieval.retrieval_service import retrieve
 
 logger = logging.getLogger(__name__)
@@ -293,6 +294,7 @@ def _context_items(
 
 def _plan_specialist(state: SpecialistState) -> dict[str, Any]:
     """Assess shared context and plan internal retrieval, Tavily, and analysis."""
+    report_progress("specialist_plan")
     task = SpecialistTask.model_validate(state["task"])
     refinement_count = state.get("refinement_count", 0)
     refinement = state.get("refinement")
@@ -606,6 +608,7 @@ def _specialist_prompt(
 
 def _act_specialist(state: SpecialistState) -> dict[str, Any]:
     """Execute planned retrieval and external search, then draft a sourced finding."""
+    report_progress("specialist_analyze")
     task = SpecialistTask.model_validate(state["task"])
     evidence = list(state.get("working_evidence", []))
     actions: list[str] = []
@@ -834,6 +837,7 @@ def _act_specialist(state: SpecialistState) -> dict[str, Any]:
 
 def _check_specialist(state: SpecialistState) -> dict[str, Any]:
     """Judge query coverage and faithfulness, then validate citation integrity."""
+    report_progress("specialist_check")
     task = SpecialistTask.model_validate(state["task"])
     draft_data = state.get("attempt_draft")
     context_items = _context_items(

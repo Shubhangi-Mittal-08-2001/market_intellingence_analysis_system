@@ -23,7 +23,8 @@ flowchart LR
     subgraph MarketLens["MarketLens"]
         UI["React + TypeScript browser application"]
         API["FastAPI application on Uvicorn"]
-        UI -->|"HTTP JSON, multipart uploads and file responses"| API
+        UI -->|"HTTP JSON, NDJSON query streams, multipart uploads and file responses"| API
+        API -->|"Query milestones and terminal result or error"| UI
     end
 
     UI <-->|"Sign-in and API access tokens"| Auth["Auth0"]
@@ -49,7 +50,7 @@ See [frontend entry point](../../frontend/src/main.tsx), [workspace client](../.
 | --- | --- | --- |
 | Document management | Accept original files, persist ownership and ingestion status, return document metadata and original bytes. | `POST /upload`, `GET /documents`, `GET /documents/{document_id}/content` |
 | Ingestion | Parse documents, build searchable text, table and image-caption nodes, embed them, and write them to pgvector. Runs within the upload request. | Invoked by `POST /upload` |
-| Query orchestration | Validate and classify requests, run ReAct-selected tools, synthesize grounded answers, evaluate, and decide delivery or handoff. | `POST /query` |
+| Query orchestration | Validate and classify requests, run ReAct-selected tools, synthesize grounded answers, evaluate, and decide delivery or handoff. The chat client receives live progress. | `POST /query`, `POST /query/stream` |
 | Sessions and history | Create and list sessions, load query summaries and details, and maintain bounded summaries of completed turns. | `POST /sessions`, `GET /sessions`, `GET /queries`, `GET /queries/{query_id}` |
 | Evaluation and review | Evaluate answers during query execution. Give administrators access to pending reviews, drafts and evidence, human labels, and calibration reports. | `GET /evaluation/pending-reviews`, `GET /evaluation/calibration`, `GET` and `POST /queries/{query_id}/evaluation-review` |
 | Health | Return a simple application response. | `GET /health` |
@@ -90,11 +91,12 @@ See [upload route](../app/routes/document.py), [document repository](../app/serv
 
 ```mermaid
 flowchart TD
-    Request["Authenticated query request"] --> Gate["Input guardrails and scope classification"]
-    Gate -->|"Blocked input"| Reject["HTTP 422"]
+    Request["Authenticated JSON or streaming query"] --> Gate["Input guardrails and scope classification"]
+    Gate -->|"Blocked input"| Reject["HTTP 422 or terminal stream error"]
     Gate -->|"Out of scope or classifier unavailable"| Scope["Complete history and return scope response"]
     Gate -->|"In scope or mixed research excerpts"| Context["Validate document selection, start history and load session summary"]
     Context --> React["LlamaIndex ReAct supervisor"]
+    React -.->|"Tool options and progress events"| Chat["Live chat progress"]
     React -->|"Internal search"| Internal["Semantic, BM25, hybrid, or structured SQL"]
     React -->|"Public research"| External["Tavily MCP"]
     React -->|"Delegated analysis"| Specialist["Specialist LangGraph"]
@@ -106,15 +108,17 @@ flowchart TD
     Synthesis --> Evaluate["Final evaluator and handoff decision"]
     Evaluate -->|"Delivery gates pass"| Ready["Persist and deliver answer"]
     Ready --> Memory["Summarize ready turn in background"]
+    Ready -.->|"Terminal result"| Chat
     Evaluate -->|"Handoff triggered"| Notify["Attempt reviewer email and persist draft for review"]
     Notify --> Status["Return handoff status to researcher"]
+    Status -.->|"Terminal result"| Chat
     Notify --> Review["Administrator inspects draft and submits labels"]
     Review --> Calibration["Calibration report compares human and automated scores"]
 ```
 
 Semantic search uses pgvector similarity, and BM25 ranks indexed document chunks by keywords. Hybrid search runs both and combines ranked results using reciprocal rank fusion. The SQL tool routes between user-scoped upload metadata and allowlisted shared market tables. ReAct can call Tavily independently or delegate competitor intelligence, market trends, or pricing analysis to a specialist. Each selected specialist runs a plan, execution, and check graph with a bounded refinement path.
 
-Synthesis merges direct and specialist evidence, assigns citation IDs, and validates the draft. The final evaluator uses the retained evidence to measure faithfulness, answer relevance, judge confidence, and context precision. Empty retrieval, unavailable required metrics, or scores below the delivery thresholds trigger handoff. Context precision is reported for diagnostics. The researcher receives HTTP 202 if notification succeeds or HTTP 503 if notification fails. The review API stores human labels for calibration. The researcher-facing handoff response contains status and reason, with the draft retained in the review record.
+Synthesis merges direct and specialist evidence, assigns citation IDs, and validates the draft. The final evaluator uses the retained evidence to measure faithfulness, answer relevance, judge confidence, and context precision. Empty retrieval, unavailable required metrics, or scores below the delivery thresholds trigger handoff. Context precision is reported for diagnostics. The JSON route returns HTTP 202 if notification succeeds or HTTP 503 if it fails. The streaming route delivers the outcome in its terminal result. The researcher-facing payload contains the handoff status and reason, with the draft retained in the review record. The review API stores human labels for calibration.
 
 See [detailed query workflow](query-processing-workflow.md), [specialist workflow](../app/service/agents/specialist_workflow.py), [answer evaluator](../app/service/evaluation/answer_evaluation_service.py), and [calibration service](../app/service/evaluation/calibration_service.py).
 

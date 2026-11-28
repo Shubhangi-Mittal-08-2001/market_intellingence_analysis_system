@@ -90,7 +90,7 @@ In Auth0, add the full Pages URL, including the repository path and trailing sla
 | Administrator | View the quality and reviews dashboard, inspect pending handoffs with stored drafts and evidence, submit review labels, view calibration metrics, and browse user sessions. |
 | Profile | View account and workspace role details and sign out. |
 
-The conversation view can create a session when a question is submitted without an active session. It sends the session ID and selected document IDs to `POST /query`, then renders the answer or handoff status. Query history is loaded separately when a conversation is opened.
+The conversation view can create a session when a question is submitted without an active session. It sends the session ID and selected document IDs to `POST /query/stream`, renders the live query path as milestones arrive, and displays the final answer or handoff status. Query history is loaded separately when a conversation is opened.
 
 Uploads show browser transfer progress followed by a processing state while the API finishes ingestion. The browser rejects empty files and files larger than 200 MiB. The API applies its own configured extension and size limits. Original files are fetched with a bearer token and opened from a browser Blob URL.
 

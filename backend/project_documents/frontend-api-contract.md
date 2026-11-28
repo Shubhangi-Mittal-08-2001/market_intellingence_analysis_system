@@ -22,6 +22,7 @@ This contract describes the routes and JSON fields implemented by the FastAPI ba
 | POST | `/sessions` | 201 with `SessionCreated` |
 | GET | `/sessions` | 200 with `SessionSummary[]` |
 | POST | `/query` | 200 with `QueryResponse`, or 202 with `HandoffResponse` |
+| POST | `/query/stream` | 200 with an `application/x-ndjson` stream of progress and a terminal result or error |
 | GET | `/queries` | 200 with `HistorySummary[]` |
 | GET | `/queries/{query_id}` | 200 with `HistoryDetail` |
 | GET | `/queries/{query_id}/evaluation-review` | 200 with `ReviewContext` |
@@ -121,7 +122,7 @@ interface SessionSummary extends SessionCreated {
 
 ## Submit a query
 
-**`POST /query`** accepts this JSON body.
+`POST /query` and `POST /query/stream` accept the same authenticated JSON request.
 
 ```ts
 interface QueryRequest {
@@ -151,6 +152,20 @@ interface QueryRequest {
 | 502 | Error with `detail` | Mapped retrieval or persistence failure. |
 
 Inspect the 503 body for `answer_status` or `detail` before choosing what to display. The route and schema also recognize `clarification` and `no_evidence` as HTTP 200 statuses, although the current query service does not emit them. Empty evidence on the research path triggers handoff.
+
+### Live query stream
+
+The chat client submits to `POST /query/stream`. Authentication and request-body validation take place before the stream opens and can return HTTP errors. An open stream uses HTTP 200 and sends one JSON object per newline. Read `answer_status` in a terminal result to distinguish an answer, scope reply, or handoff.
+
+| Event `type` | Fields and behavior |
+| --- | --- |
+| `stage` | `stage` identifies an active milestone, such as `scope`, `plan`, `records`, `competitor_analysis`, or `evaluate`. Stages can repeat across ReAct passes. |
+| `tool_options` | `options` lists stage IDs for the tools available to the supervisor for this request. |
+| `heartbeat` | Sent after 15 seconds without a queued event. The client can ignore it. |
+| `result` | Terminal event. `data` contains the same `QueryResponse` or `HandoffResponse` payload as the JSON route. |
+| `error` | Terminal event. `message` contains the public error from query processing. |
+
+Progress events carry stage identifiers only. A disconnect can leave a submitted query running, so check conversation history before resubmitting an interrupted request. [Stream route](../app/routes/query.py) · [Frontend stream reader](../../frontend/src/queryProgressStream.ts)
 
 ```ts
 type QueryType = "semantic" | "keyword" | "structured" | "hybrid"

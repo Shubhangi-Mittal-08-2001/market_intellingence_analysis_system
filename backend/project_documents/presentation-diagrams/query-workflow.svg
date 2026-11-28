@@ -1,6 +1,6 @@
 ﻿<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title desc">
 <title id="title">MarketLens Query Workflow</title>
-<desc id="desc">Six horizontal bands show the implemented request, scope checks, ReAct orchestration, tools, synthesis and evaluation, and delivery. The green sidebar lists cross-cutting controls.</desc>
+<desc id="desc">Six horizontal bands show the shared query workflow. HTTP status labels describe the JSON route. The chat route streams public milestones and a terminal result or error as NDJSON.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#344b69"/></marker></defs>
 <rect width="1920" height="1080" fill="#fff"/>
 <rect x="396" y="22" width="1128" height="69" rx="13" fill="#14234f" stroke="#14234f" stroke-width="1.5"/>
@@ -43,6 +43,10 @@
 <text x="1733" y="427" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Redaction</text>
 <text x="1733" y="452" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Responses, traces, and handoff</text>
 <path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3" transform="translate(1606 404)" fill="none" stroke="#297151" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1593" y="504" width="280" height="106" rx="13" fill="#f8fffa" stroke="#90bba3" stroke-width="1.5"/>
+<text x="1733" y="534" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle">Live chat progress</text>
+<text x="1733" y="560" font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#172a4c" text-anchor="middle">POST /query/stream</text>
+<text x="1733" y="586" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#172a4c" text-anchor="middle">NDJSON milestones, result or error</text>
 <rect x="666" y="121" width="570" height="49" rx="13" fill="#fff" stroke="#a8bad4" stroke-width="1.5"/>
 <text x="951" y="133.5" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Submit a research question</text>
 <text x="951" y="158.5" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Chat session and optional document selection</text>
@@ -111,11 +115,11 @@
 <path d="M1284 869V909" fill="none" stroke="#344b69" stroke-width="2.5" marker-end="url(#arrow)"/>
 <rect x="304" y="909" width="556" height="63" rx="13" fill="#f7fff9" stroke="#90bba3" stroke-width="1.5"/>
 <text x="582" y="928.5" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Background turn summary</text>
-<text x="582" y="953.5" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Schedule for a ready answer</text>
+<text x="582" y="953.5" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Ready turns are summarized even if chat disconnects</text>
 <rect x="1037" y="909" width="493" height="63" rx="13" fill="#fff9ed" stroke="#d8b97f" stroke-width="1.5"/>
 <text x="1283.5" y="928.5" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Return handoff status</text>
 <text x="1283.5" y="953.5" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="400" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">HTTP 202 if email is sent · HTTP 503 if it fails</text>
 <text x="1450" y="789" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Handoff</text>
 <text x="685" y="789" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Delivery checks pass</text>
-<text x="959" y="1043" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="600" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">Dashed arrows show conditional tool selection or background work.</text>
+<text x="959" y="1043" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="600" fill="#172a4c" text-anchor="middle" dominant-baseline="middle">HTTP statuses apply to POST /query. Dashed arrows show conditional tool selection or background work.</text>
 </svg>

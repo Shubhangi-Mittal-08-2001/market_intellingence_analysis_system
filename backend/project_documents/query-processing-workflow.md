@@ -1,15 +1,24 @@
 ﻿# Query Processing Workflow
 
-The backend handles market-entry and product-launch research through `POST /query`. It validates the request, classifies scope, lets a LlamaIndex ReAct supervisor choose tools, synthesizes a grounded draft, and evaluates that draft before delivery. LangGraph runs inside a specialist tool when ReAct delegates an analysis task.
+The backend handles market-entry and product-launch research through `POST /query` and the chat client's `POST /query/stream`. Both routes share request validation, scope classification, LlamaIndex ReAct tool selection, grounded synthesis, and draft evaluation. LangGraph runs inside a specialist tool when ReAct delegates an analysis task.
+
+The streaming route sends request-body validation and authentication errors before the stream opens. Once open, it sends public milestones and available tool labels, followed by the result or a public error. A ready answer schedules the same turn summary on both routes. For streaming requests, the query task owns the summary so it can run after a client disconnect.
 
 ```mermaid
 flowchart TD
-    A["POST /query"] --> B["Authenticate and validate input"]
-    B --> C["Classify scope with the current query"]
+    A["POST /query or POST /query/stream"] --> B["Authenticate and validate request body"]
+    B --> C["Validate query input and classify scope"]
+    B -.->|Streaming route| Stream["Open HTTP 200 NDJSON stream"]
+    C -.->|Scope milestones| Stream
+    K -.->|Tool options and progress| Stream
+    P -.->|Evaluation milestones| Stream
+    Stream --> Chat["Chat displays progress, then a terminal result or error"]
     C --> D{"Scope disposition"}
-    D -->|Blocked| E["Reject with HTTP 422"]
+    D -->|Blocked| E["Return HTTP 422 or a terminal stream error"]
+    E -.->|Streaming route| Stream
     D -->|Out of scope or unavailable| F["Start and complete history without retrieval"]
-    F --> G["Return scope response with HTTP 200 or 503"]
+    F --> G["Return scope response as JSON or a terminal stream result"]
+    G -.->|Streaming route| Stream
     D -->|Mixed| H["Extract and validate research excerpts"]
     D -->|In scope| I["Validate selected document access"]
     H --> I
@@ -24,9 +33,11 @@ flowchart TD
     O --> P["Run final evaluator"]
     P --> Q{"Handoff triggered?"}
     Q -->|No| R["Commit ready answer and execution record"]
-    R --> S["Return HTTP 200 and schedule turn summary"]
+    R --> S["Deliver result and run the turn summary"]
+    S -.->|Streaming route| Stream
     Q -->|Yes| T["Attempt reviewer email and commit handoff record"]
-    T --> U["Return HTTP 202 if sent or 503 if failed"]
+    T --> U["Deliver handoff status as JSON or a terminal stream result"]
+    U -.->|Streaming route| Stream
     J -.-> V["On processing failure, attempt to mark started history failed"]
     K -.-> V
     O -.-> V

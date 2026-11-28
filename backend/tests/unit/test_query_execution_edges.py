@@ -8,6 +8,7 @@ from app.schema.retrieval import RAGQueryRequest, RetrievedEvidence
 from app.service.query_management.errors import QueryLogPersistenceError
 from app.service.retrieval import query_service
 from app.service.retrieval.errors import InvalidDocumentSelectionError
+from app.service.retrieval.query_progress import progress_listener
 from app.service.retrieval.query_scope import QueryScopeDecision
 
 
@@ -23,6 +24,9 @@ class QueryExecutionEdgesTests(TestCase):
         self.enterContext(patch("app.observability.tracing.tracing_enabled", return_value=False))
         self.session = UUID(int=1)
         self.document = UUID(int=2)
+        self.stages = []
+        token = progress_listener.set(self.stages.append)
+        self.addCleanup(progress_listener.reset, token)
 
     def request(self, text, documents=()):
         return RAGQueryRequest(query=text, session_id=self.session, document_ids=list(documents))
@@ -33,6 +37,15 @@ class QueryExecutionEdgesTests(TestCase):
             query_service.execute_query(self.request("Compare pricing", [self.document]), "owner")
         self.documents.assert_not_called()
         self.begin.assert_not_called()
+        self.assertEqual(self.stages, ["validate", "scope"])
+
+    def test_out_of_scope_query_takes_scope_reply_path(self):
+        self.scope.return_value = QueryScopeDecision(disposition="out_of_scope")
+        with patch.object(query_service, "complete_nonretrieval_query_log"):
+            response = query_service.execute_query(self.request("Write a baking book"), "owner")
+        self.assertEqual(response.answer_status, "out_of_scope")
+        self.assertEqual(self.stages, ["validate", "scope", "scope_reply", "finalize"])
+        self.process.assert_not_called()
 
     def test_owned_selection_is_required_before_persistence(self):
         self.scope.return_value = QueryScopeDecision(disposition="in_scope")
@@ -54,6 +67,7 @@ class QueryExecutionEdgesTests(TestCase):
         self.assertEqual(self.begin.call_args.kwargs["query"], "Compare pricing and tell a joke")
         self.assertEqual(self.process.call_args.kwargs["query"], "Compare pricing")
         self.assertEqual(self.process.call_args.kwargs["session_summary"], "Earlier research")
+        self.assertEqual(self.stages, ["validate", "scope", "mixed_scope", "context"])
         self.assertEqual(self.fail.call_args.kwargs["error_stage"], "processing")
         self.assertEqual(self.fail.call_args.kwargs["query_id"], self.begin.call_args.kwargs["query_id"])
 

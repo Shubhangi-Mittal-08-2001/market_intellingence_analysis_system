@@ -12,6 +12,7 @@ from app.schema.retrieval import (
 from app.service.agents.react_supervisor import run_react_supervisor
 from app.service.retrieval.answer_service import generate_answer
 from app.service.retrieval.retrieval_planner import build_retrieval_plan
+from app.service.retrieval.query_progress import report_progress
 from app.service.query_budget import current_query_budget
 
 logger = logging.getLogger(__name__)
@@ -176,6 +177,7 @@ def process_in_scope_query(
     This path has no always-on LangGraph. ReAct-selected specialist tools invoke
     their own Plan-Act-Check graph from inside the selected tool call.
     """
+    report_progress("plan")
     logger.info("Starting ReAct tool selection top_k=%d.", top_k)
     plan = build_retrieval_plan(
         query,
@@ -210,6 +212,7 @@ def process_in_scope_query(
         "top_k": top_k,
         **result,
     }
+    report_progress("draft")
     synthesized = _synthesize(synthesis_state)
     logger.info(
         "In-scope query processing completed selected_tools=%s "

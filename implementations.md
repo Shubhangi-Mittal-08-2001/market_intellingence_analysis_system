@@ -43,7 +43,7 @@ The upload request waits for ingestion and status persistence. Re-uploading a ma
 
 ### 3. Ask a research question
 
-1. The browser submits a question with a session ID and optional document IDs.
+1. The browser submits a question with a session ID and optional document IDs to `POST /query/stream`. The chat shows live progress as the workflow runs, then renders the terminal answer or handoff status.
 2. The backend validates the input and classifies scope before using session memory. A blocked request returns a validation error. An out-of-scope request receives guidance. A mixed request proceeds using the identified research excerpts and discloses the skipped portion in the delivery text.
 3. For research requests, the backend verifies selected document access, starts query history, and loads recent session summaries. The summaries help interpret the conversation. Retrieved sources support factual claims.
 4. ReAct chooses tools from semantic search, BM25, hybrid document search, structured SQL, Tavily, and the specialist agents. Hybrid document search combines ranks using reciprocal rank fusion. SQL can retrieve user upload metadata or query the supported shared market tables. Tavily can supply public sources and reports source or identity limitations.

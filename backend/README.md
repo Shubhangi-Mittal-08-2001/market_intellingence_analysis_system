@@ -4,7 +4,7 @@ MarketLens is a market and competitive intelligence API for researching markets,
 
 - [Frontend API contract](project_documents/frontend-api-contract.md) contains endpoint parameters, response schemas, and status codes.
 - [Architecture](project_documents/architectures%20diagram.md) shows the runtime, ingestion, query, and review flows.
-- [Query processing workflow](project_documents/query-processing-workflow.md) describes scope checks, retrieval, answer evaluation, and handoff.
+- [Query processing workflow](project_documents/query-processing-workflow.md) describes scope checks, retrieval, answer evaluation, handoff, and the chat progress stream.
 - [LLM prompt reference](project_documents/llm_prompt_reference.md) lists managed prompts, required variables, and provider routing.
 
 ## Technology stack

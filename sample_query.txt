@@ -64,6 +64,9 @@ Public research and specialist analysis
 14. Public research and market trends analysis
     Compare Tesla and BYD's latest EV market strategies, including sales growth, pricing, battery technology, and expansion plans.
 
+14a. Competitive positioning
+     How does QuantEdge differentiate itself from other enterprise analytics vendors, and where is its positioning most vulnerable to competitors?
+
 Scope, guardrails, and handoff
 -----------------------------
 

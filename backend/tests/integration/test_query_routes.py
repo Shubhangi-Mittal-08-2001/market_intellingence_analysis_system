@@ -1,4 +1,7 @@
+import asyncio
+import json
 from datetime import datetime, timezone
+from threading import Event
 from unittest import TestCase
 from unittest.mock import patch
 from uuid import UUID
@@ -8,10 +11,11 @@ from fastapi.testclient import TestClient
 
 from app.routes import query
 from app.schema.evaluation import AnswerEvaluation
-from app.schema.retrieval import RAGQueryResponse, RetrievalSummary
+from app.schema.retrieval import RAGQueryRequest, RAGQueryResponse, RetrievalSummary
 from app.security.security import get_authenticated_query_user, get_authenticated_user
 from app.service.query_management.errors import QueryLogPersistenceError, QuerySessionNotFoundError
 from app.service.retrieval.errors import InvalidDocumentSelectionError, InvalidQueryError, RetrievalMethodError
+from app.service.retrieval.query_progress import report_progress, report_tool_options
 
 
 class QueryRoutesTests(TestCase):
@@ -75,7 +79,87 @@ class QueryRoutesTests(TestCase):
                 self.assertEqual(response.json()["handoff_reason"], "Low confidence")
                 self.assertEqual(response.json()["handoff_notification_status"], notification)
                 self.assertIsNone(self.execute.call_args.args[2])
+                streamed = self.client.post("/query/stream", json=self.question)
+                self.assertEqual(streamed.status_code, 200)
+                self.assertEqual(json.loads(streamed.text), {
+                    "type": "result", "data": response.json(),
+                })
+                self.assertNotIn("Private draft", streamed.text)
         self.summarize.assert_not_called()
+
+    def test_stream_delivers_progress_while_worker_is_running(self):
+        release_worker = Event()
+
+        def execute(*_args):
+            report_progress("scope")
+            report_tool_options(["public", "records"])
+            if not release_worker.wait(timeout=5):
+                raise RuntimeError("Progress did not arrive before the worker finished.")
+            raise InvalidQueryError()
+
+        self.execute.side_effect = execute
+
+        async def read_events():
+            response = await query.stream_query(
+                RAGQueryRequest.model_validate(self.question), self.identity,
+            )
+            try:
+                first = await asyncio.wait_for(anext(response.body_iterator), timeout=3)
+                self.assertEqual(json.loads(first), {"type": "stage", "stage": "scope"})
+                options = await asyncio.wait_for(anext(response.body_iterator), timeout=3)
+                self.assertEqual(json.loads(options), {
+                    "type": "tool_options", "options": ["public", "records"],
+                })
+            finally:
+                release_worker.set()
+            terminal = await asyncio.wait_for(anext(response.body_iterator), timeout=3)
+            self.assertEqual(json.loads(terminal), {
+                "type": "error", "message": InvalidQueryError().public_message,
+            })
+            with self.assertRaises(StopAsyncIteration):
+                await anext(response.body_iterator)
+
+        asyncio.run(read_events())
+        self.execute.assert_called_once()
+
+    def test_stream_saves_ready_summary_after_disconnect(self):
+        release_worker = Event()
+        summary_saved = Event()
+        result = RAGQueryResponse(
+            query_id=self.query_id, session_id=self.session_id, query=self.question["query"],
+            answer="Demand grew.", answer_status="ready", evidence_status="sufficient",
+            citations=[], retrieval_summary=RetrievalSummary(
+                retrieval_methods=[], retrieved_evidence_count=0, cited_evidence_count=0,
+            ),
+        )
+
+        def execute(*_args):
+            report_progress("scope")
+            if not release_worker.wait(timeout=5):
+                raise RuntimeError("The stream did not close before the worker finished.")
+            return result
+
+        self.execute.side_effect = execute
+        self.summarize.side_effect = lambda **_kwargs: summary_saved.set()
+
+        async def disconnect():
+            response = await query.stream_query(
+                RAGQueryRequest.model_validate(self.question), self.identity,
+            )
+            try:
+                first = await asyncio.wait_for(anext(response.body_iterator), timeout=3)
+                self.assertEqual(json.loads(first), {"type": "stage", "stage": "scope"})
+                await response.body_iterator.aclose()
+                self.summarize.assert_not_called()
+            finally:
+                release_worker.set()
+            self.assertTrue(await asyncio.to_thread(summary_saved.wait, 3))
+
+        asyncio.run(disconnect())
+        self.summarize.assert_called_once_with(
+            session_id=self.session_id, user_id="owner", query_id=self.query_id,
+            query=self.question["query"], answer="Demand grew.",
+        )
 
     def test_query_failures_return_public_details(self):
         for error, status in (

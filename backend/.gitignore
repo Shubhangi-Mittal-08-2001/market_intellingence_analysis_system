@@ -14,3 +14,6 @@ wheels/
 
 # Generated LangGraph Mermaid diagrams
 graph_diagrams/
+
+# Runtime logs
+/app/logs/application.log

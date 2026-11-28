@@ -27,6 +27,7 @@ from app.service.agents.market_trends_agent import run_market_trends
 from app.service.agents.pricing_analysis_agent import run_pricing_analysis
 from app.service.mcp.tavily_client import research_with_tavily
 from app.service.query_budget import remaining_seconds
+from app.service.retrieval.query_progress import QueryStage, report_progress, report_tool_options
 from app.service.retrieval.retrieval_planner import build_retrieval_plan
 from app.service.retrieval.retrieval_service import retrieve
 
@@ -41,6 +42,11 @@ _UPLOAD_COUNT_REQUEST = re.compile(
 
 
 class _MarketLensReActAgent(ReActAgent):
+    async def take_step(self, ctx, llm_input, tools, memory):
+        """Show when control returns to the supervisor after a tool call."""
+        report_progress("plan")
+        return await super().take_step(ctx, llm_input, tools, memory)
+
     async def _get_llm_response(self, ctx, llm_input, llm=None):
         """Use Azure for the framework's final generation at the iteration limit."""
         azure = get_llama_index_llm(
@@ -160,19 +166,22 @@ def run_react_supervisor(
         )
 
     tools: list[FunctionTool] = []
-    method_tools: tuple[tuple[RetrievalMethod, str, str], ...] = (
+    method_tools: tuple[tuple[RetrievalMethod, QueryStage, str, str], ...] = (
         (
             "semantic",
+            "documents",
             "vector_semantic_search",
             "Search indexed user documents by semantic similarity.",
         ),
         (
             "bm25",
+            "keyword_documents",
             "bm25_search",
             "Search indexed user documents with BM25 keyword ranking.",
         ),
         (
             "sql",
+            "records",
             "sql_search",
             "Query the MarketLens database using read-only natural-language-to-SQL. "
             "Use for structured lists, counts, filters, and comparisons of stored "
@@ -190,9 +199,20 @@ def run_react_supervisor(
         "bm25",
         "sql",
     }
-    for method, tool_name, description in method_tools:
+    tool_stages: dict[str, QueryStage] = {
+        name: stage for _, stage, name, _ in method_tools
+    }
+    tool_stages.update({
+        "hybrid_search_tool": "hybrid_documents",
+        "tavily_search": "public",
+        "competitor_intelligence_agent": "competitor_analysis",
+        "market_trends_agent": "market_analysis",
+        "pricing_analysis_agent": "pricing_analysis",
+    })
+    for method, stage, tool_name, description in method_tools:
         def make_retrieval_tool(
             selected_method: RetrievalMethod,
+            search_stage: QueryStage,
             selected_name: str,
         ) -> Callable[..., str]:
             """Create one retrieval tool bound to its method and public name."""
@@ -230,6 +250,7 @@ def run_react_supervisor(
                         len(prior),
                     )
                     return evidence_observation(selected_name, prior)
+                report_progress(search_stage)
                 with observation(
                     f"react_tool.{selected_name}",
                     as_type="tool",
@@ -273,7 +294,7 @@ def run_react_supervisor(
 
         tools.append(
             FunctionTool.from_defaults(
-                fn=make_retrieval_tool(method, tool_name),
+                fn=make_retrieval_tool(method, stage, tool_name),
                 name=tool_name,
                 return_direct=standalone_upload_count and method == "sql",
                 description=(
@@ -310,6 +331,7 @@ def run_react_supervisor(
                 "evidence_count": len(prior or evidence),
             }
             return evidence_observation(selected_name, prior or evidence)
+        report_progress("hybrid_documents")
         with observation(
             f"react_tool.{selected_name}",
             as_type="tool",
@@ -390,6 +412,7 @@ def run_react_supervisor(
                 in query.casefold()
             }
         )
+        report_progress("public")
         with observation(
             "react_tool.tavily_search",
             as_type="tool",
@@ -503,6 +526,7 @@ def run_react_supervisor(
                 blocked = blocked_action_observation(action)
                 if blocked is not None:
                     return blocked
+                report_progress(tool_stages[selected_name])
                 with observation(
                     f"react_tool.{selected_name}",
                     as_type="agent",
@@ -652,6 +676,7 @@ def run_react_supervisor(
             f"Prior session context: {json.dumps(session_summary, ensure_ascii=False)}"
         )
 
+    report_tool_options([tool_stages[tool.metadata.name] for tool in tools])
     with observation(
         "react_supervisor.run",
         as_type="agent",

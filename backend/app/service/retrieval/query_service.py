@@ -41,6 +41,7 @@ from app.service.query_budget import QUERY_DEADLINE_SECONDS, query_budget
 from app.service.plain_text import to_plain_text
 from app.service.retrieval.llamaindex_retrieval import evidence_trace_details
 from app.service.retrieval.query_scope import classify_query_scope
+from app.service.retrieval.query_progress import report_progress
 from app.service.query_management.session_repository import get_session_summary
 from app.service.retrieval.query_pipeline import process_in_scope_query
 from app.service.evaluation.answer_evaluation_service import evaluate_final_answer
@@ -70,6 +71,7 @@ def execute_query(
     user_email: str | None = None,
 ) -> RAGQueryResponse:
     """Run retrieval and answer services and shape the API response."""
+    report_progress("validate")
     request = request.model_copy(update={"query": validate_query_input(request.query)})
     update_request_observation(input={"query": request.query})
     with query_budget(QUERY_DEADLINE_SECONDS), collect_llm_usage():
@@ -85,14 +87,20 @@ def _execute_query(
     started_at = perf_counter()
     query_id = uuid4()
     session_id = request.session_id
+    report_progress("scope")
     scope = classify_query_scope(request.query)
     if scope.disposition == "blocked":
         raise QueryGuardrailError(UNSAFE_QUERY_MESSAGE, 422)
     effective_query = request.query
     skipped_request = None
     if scope.disposition == "mixed":
+        report_progress("mixed_scope")
         research_query, skipped_request = scope.mixed_parts(request.query)
         effective_query = validate_query_input(research_query)
+    if scope.disposition in {"in_scope", "mixed"}:
+        report_progress("context")
+    else:
+        report_progress("scope_reply")
     selected_document_ids = [str(value) for value in request.document_ids]
     selected_document_names: dict[str, str] = {}
     if selected_document_ids and scope.disposition in {"in_scope", "mixed"}:
@@ -147,6 +155,7 @@ def _execute_query(
             span.update(output={"status": "started"})
     try:
         if scope.disposition in {"out_of_scope", "unavailable"}:
+            report_progress("finalize")
             unavailable = scope.disposition == "unavailable"
             response_text = redact_text(to_plain_text(scope.response)) or (
                 "I can help with market-entry and product-launch research, "
@@ -286,6 +295,7 @@ def _execute_query(
             )
         answer_for_delivery = redact_text(answer_for_delivery)
 
+        report_progress("evaluate")
         # Evaluate the research answer without scoring the scope disclosure as a claim.
         with observation(
             "query.answer.evaluate",
@@ -354,6 +364,7 @@ def _execute_query(
             "priority": handoff_priority,
         }
         if handoff["trigger"]:
+            report_progress("review")
             logger.warning(
                 "Human handoff triggered query_id=%s reason=%s faithfulness=%s "
                 "relevance=%s judge_confidence=%s.",
@@ -484,6 +495,7 @@ def _execute_query(
             ),
             evaluation=evaluation,
         ))
+        report_progress("finalize")
         with observation(
             "query.history.complete",
             input={
