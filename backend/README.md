@@ -43,7 +43,7 @@ Create a development database with pgvector available and make the `vector` exte
 CREATE EXTENSION IF NOT EXISTS vector;
 ```
 
-The repositories initialize application tables during startup or on first use. The development database role needs permission to create or update the application schema and read and write its records. Vector-store setup runs through ingestion. Use the same configured database for uploaded originals, embeddings, sessions, query history, and evaluation records.
+The repositories initialize application tables during startup or on first use. The development database role needs permission to create or update the application schema and read and write its records. Vector-store setup runs through ingestion. Use the same configured database for uploaded originals, embeddings, the Auth0 user email mapping, sessions, query history, and evaluation records.
 
 Structured market retrieval requires four existing tables with compatible columns and data. They are `competitors`, `competitor_products`, `pricing_intelligence`, and `product_feature_comparison`. Provision these separately from the application tables. The repository's [market dataset generator](../Project-4-Market%20%26%20Competitive%20Intelligence%20System/generate_capstone_sql_data.sql) contains Python generator code that emits inserts for those tables. It expects the target schema to exist.
 
@@ -137,7 +137,9 @@ For frontend login and administrator review, enable Auth0 in the backend, config
 | `FAITHFULNESS_THRESHOLD`, `RELEVANCE_THRESHOLD`, `CONFIDENCE_THRESHOLD`, `EVALUATION_THRESHOLD_TOLERANCE` | Default delivery thresholds of 0.80, 0.75, and 0.80, with tolerance 0.01. |
 | `CONTEXT_PRECISION_THRESHOLD`, `AGENT_REFINE_FAITHFULNESS_THRESHOLD`, `AGENT_REFINE_COMPLETENESS_THRESHOLD`, `AGENT_REFINE_RELEVANCE_THRESHOLD` | Diagnostic context precision threshold 0.70 and specialist thresholds 0.80, 0.75, and 0.75. |
 
-See [application settings](app/config/settings.py), [embeddings](app/config/embeddings.py), and [vector-store setup](app/config/vector_store.py).
+The backend creates `market_user_identities` during query-history startup or when it first saves an email. The table uses the Auth0 subject as its `user_id` primary key and stores one email per subject. Authenticated requests to `/sessions`, `/query`, and `/query/stream` use the access token's email claim when available or retrieve it from Auth0's `/userinfo` endpoint. The upsert updates the existing row only when the email changes. Anonymous requests and requests without an available email skip the write. Existing users acquire a mapping on their next eligible request.
+
+See [application settings](app/config/settings.py), [embeddings](app/config/embeddings.py), [vector-store setup](app/config/vector_store.py), and [user ownership and storage](project_documents/architectures%20diagram.md#data-ownership-and-access).
 
 ## Backend layout
 
@@ -148,7 +150,7 @@ See [application settings](app/config/settings.py), [embeddings](app/config/embe
 | `app/config/`, `app/security/`, and `app/guardrails/` | Settings, provider factories, Auth0 validation, and query and response guardrails |
 | `app/service/ingestion/` and `app/service/document_management/` | File parsing, enrichment, indexing, and original document persistence |
 | `app/service/retrieval/` and `app/service/agents/` | Query scope, retrieval, ReAct tool selection, specialist graphs, and grounded answer synthesis |
-| `app/service/query_management/` | Session and query history repositories, execution records, and review persistence |
+| `app/service/query_management/` | User email mappings, session and query history repositories, execution records, and review persistence |
 | `app/service/evaluation/`, `app/human_handoff/`, and `app/dataset_evaluation/` | Automated evaluation, calibration, reviewer notification, and dataset tools |
 | `app/observability/` | Request tracing, Langfuse callbacks, and LLM usage tracking |
 | `tests/` and `project_documents/` | Unit and integration tests and detailed engineering references |
@@ -177,7 +179,7 @@ uv run --locked python -m app.dataset_evaluation.dataset --check
 uv run --locked python -m app.dataset_evaluation.dataset_evaluation --check
 ```
 
-For a live evaluation, run the dataset module without `--check` to publish the cases to the configured Langfuse project. Run the evaluator module without `--check` against a running API. It reads `MARKETLENS_EVAL_URL` (default `http://127.0.0.1:8000`), `MARKETLENS_EVAL_TOKEN` for bearer authentication, and `MARKETLENS_EVAL_TIMEOUT` (default 330 seconds). Use `--help` for case-selection options.
+For a live evaluation, run the dataset module without `--check` to publish the cases to the configured Langfuse project. Run the evaluator module without `--check` against a running API. It reads `MARKETLENS_EVAL_URL` (default `http://127.0.0.1:8000`), `MARKETLENS_EVAL_TOKEN` for bearer authentication, and `MARKETLENS_EVAL_TIMEOUT` (default 330 seconds). Use `--help` for case-selection options. ML-43 uses the real query route and session ownership check against a local fixture with two identities. It verifies application isolation in a controlled run. Deployment-level Auth0 verification is separate.
 
 ## Operations and troubleshooting
 

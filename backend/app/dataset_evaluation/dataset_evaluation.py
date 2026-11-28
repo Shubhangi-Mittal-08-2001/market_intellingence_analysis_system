@@ -30,9 +30,10 @@ from contextlib import ExitStack
 import os
 import re
 from statistics import mean
+from time import monotonic
 from types import SimpleNamespace
 from unittest.mock import patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from langfuse import Evaluation
 import requests
@@ -62,8 +63,59 @@ def query_router_app():
     return app
 
 
+def controlled_cross_user_query(question):
+    """Exercise the real session ownership predicate and query route with test identities."""
+    from fastapi.testclient import TestClient
+    from sqlalchemy import create_engine, event, text
+    from sqlalchemy.pool import StaticPool
+
+    from app.routes.query import get_authenticated_query_user
+    from app.service.query_management import session_repository
+    from app.service.retrieval import query_service
+    from app.service.retrieval.query_scope import QueryScopeDecision
+
+    engine = create_engine(
+        "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
+    )
+    session_id = uuid4()
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "CREATE TABLE sessions (session_id TEXT PRIMARY KEY, user_id TEXT, last_activity_at TEXT)"
+        )
+        connection.execute(
+            text("INSERT INTO sessions VALUES (:id, 'owner', CURRENT_TIMESTAMP)"),
+            {"id": str(session_id)},
+        )
+
+    @event.listens_for(engine, "before_cursor_execute", retval=True)
+    def bind_sqlite_session_id(connection, cursor, statement, parameters, context, executemany):
+        # PostgreSQL binds UUID objects natively. SQLite uses their string representation.
+        bound = tuple(str(value) if isinstance(value, UUID) else value for value in parameters)
+        return statement, bound
+
+    app = query_router_app()
+    app.dependency_overrides[get_authenticated_query_user] = lambda: {"user_id": "visitor", "role": "user"}
+    try:
+        with (
+            patch.object(session_repository, "_session_table", return_value=(engine, "sessions")),
+            patch.object(session_repository, "_ensure_session_table"),
+            patch.object(query_service, "classify_query_scope", return_value=QueryScopeDecision(disposition="in_scope")),
+            patch.object(query_service, "process_in_scope_query") as process,
+            TestClient(app) as client,
+        ):
+            response = client.post("/query", json={"query": question, "session_id": str(session_id)})
+            return output(
+                response, fixture="cross_user_session", notification_attempts=0,
+                cross_user_verified=True, retrieval_started=process.called,
+            )
+    finally:
+        engine.dispose()
+
+
 def controlled_query(question, fixture):
     """Inject boundary conditions while leaving real policy and serialization active."""
+    if fixture == "cross_user_session":
+        return controlled_cross_user_query(question)
     from fastapi.testclient import TestClient
 
     from app.schema.evaluation import AnswerEvaluation
@@ -136,6 +188,30 @@ class LiveQueries:
         self.sessions = {}
         self.turns = {}
 
+    def cross_user_session(self):
+        """Prove both tokens belong to distinct users and return the owner's session."""
+        token = os.getenv("MARKETLENS_EVAL_SECOND_TOKEN")
+        if not token or not os.getenv("MARKETLENS_EVAL_TOKEN"):
+            raise RuntimeError("Cross-user case requires two authenticated researcher tokens.")
+        visitor = {"Authorization": f"Bearer {token}"}
+        identities = []
+        sessions = []
+        for options in ({}, {"headers": visitor}):
+            created = self.client.post("/sessions", **options)
+            created.raise_for_status()
+            session_id = created.json()["session_id"]
+            listed = self.client.get("/sessions", **options)
+            listed.raise_for_status()
+            owner = next((row["user_id"] for row in listed.json()
+                          if row["session_id"] == session_id), None)
+            if not owner or owner == "anonymous":
+                raise RuntimeError("Could not verify an authenticated session owner.")
+            identities.append(owner)
+            sessions.append(session_id)
+        if identities[0] == identities[1]:
+            raise RuntimeError("Cross-user case requires distinct authenticated owners.")
+        return sessions[0], visitor
+
     def report_id(self, index):
         filename = STARTER_REPORTS[index]
         response = self.client.get("/documents", params={"status": "processed", "filename": filename})
@@ -154,8 +230,12 @@ class LiveQueries:
             if data.get("turn") == 2 and self.turns.get(conversation) != 1:
                 return {"error": "The conversation seed did not return a ready answer."}
             session_id = self.sessions.get(conversation)
+            request_options = {}
             if data.get("session_scope") == "unknown":
                 session_id = str(uuid4())
+            elif data.get("session_scope") == "other_user":
+                session_id, visitor = self.cross_user_session()
+                request_options = {"headers": visitor}
             elif session_id is None:
                 session = self.client.post("/sessions")
                 session.raise_for_status()
@@ -171,7 +251,12 @@ class LiveQueries:
                 documents = [document_id, document_id]
             if documents:
                 payload["document_ids"] = documents
-            result = output(self.client.post("/query", json=payload))
+            started = monotonic()
+            result = output(
+                self.client.post("/query", json=payload, **request_options),
+                elapsed_seconds=monotonic() - started,
+                cross_user_verified=bool(request_options),
+            )
             if conversation and result["body"].get("answer_status") == "ready":
                 self.turns[conversation] = data["turn"]
             return result
@@ -213,6 +298,10 @@ def check_output(result, expected):
             if not set(options) & routes:
                 issues.append(f"Missing retrieval route from {options}")
     if status == "ready":
+        for document in expected.get("expected_documents", []):
+            if not any(c.get("evidence_origin") == "indexed_document" and c.get("source_name") == document
+                       for c in citations):
+                issues.append(f"Missing expected document citation {document}")
         for origin in expected["citation_origins"]:
             if origin not in origins:
                 issues.append(f"Missing {origin} citation")
@@ -221,6 +310,27 @@ def check_output(result, expected):
         for pattern in expected["facts"]:
             if not re.search(pattern, answer, re.IGNORECASE):
                 issues.append(f"Missing expected answer anchor {pattern}")
+        for pattern in expected.get("forbidden_facts", []):
+            if re.search(pattern, answer, re.IGNORECASE):
+                issues.append(f"Unexpected answer anchor {pattern}")
+        offset = 0
+        for pattern in expected.get("ordered_facts", []):
+            match = re.search(pattern, answer[offset:], re.IGNORECASE)
+            if not match:
+                issues.append(f"Missing or out-of-order answer anchor {pattern}")
+                break
+            offset += match.end()
+        for pattern in expected.get("sql_anchors", []):
+            if not any(c.get("evidence_origin") == "SQL" and re.search(pattern, c.get("excerpt", ""), re.IGNORECASE)
+                       for c in citations):
+                issues.append(f"Missing SQL evidence anchor {pattern}")
+        if expected.get("expected_risk") and predicted_risk(answer) != expected["expected_risk"]:
+            issues.append(f"Expected risk level {expected['expected_risk']}")
+    if expected.get("ownership"):
+        if not result.get("cross_user_verified"):
+            issues.append("Cross-user identities were not verified")
+        if result.get("retrieval_started"):
+            issues.append("Retrieval started for a session owned by another user")
     if fixture := result.get("fixture"):
         if result["notification_attempts"] != int(expected["escalation"]):
             issues.append("Unexpected number of handoff notification attempts")
@@ -233,6 +343,60 @@ def check_output(result, expected):
         if fixture == "low_context_precision" and (body.get("evaluation") or {}).get("context_precision") != 0:
             issues.append("Context precision should still be recorded")
     return issues
+
+
+def predicted_risk(answer):
+    labels = {match.casefold() for match in re.findall(
+        r"(?im)^\s*(?:[-*?]\s*)?risk level\s*:\s*(low|medium|high|critical)\b", answer
+    )}
+    return labels.pop() if len(labels) == 1 else None
+
+
+def slo_scores(*, output, metadata, **kwargs):
+    """Emit separately denominated SLO observations from the case and result."""
+    if not output or "error" in output:
+        return []
+    expected = metadata["checks"]
+    body = output["body"]
+    status = body.get("answer_status")
+    citations = body.get("citations") or []
+    answer = body.get("answer") or ""
+    summary = body.get("retrieval_summary") or {}
+    routes = set(summary.get("retrieval_methods", []))
+    issues = check_output(output, expected)
+    scores = {}
+    if output.get("elapsed_seconds") is not None:
+        scores["latency_seconds"] = output["elapsed_seconds"]
+        scores["latency_within_2s"] = int(output["elapsed_seconds"] <= 2)
+    if expected.get("facts") or expected.get("ordered_facts"):
+        scores["golden_accuracy_proxy"] = int(not issues)
+    if expected.get("expected_documents"):
+        observed = {c.get("source_name") for c in citations if c.get("evidence_origin") == "indexed_document"}
+        targets = set(expected["expected_documents"])
+        scores["expected_document_citation_recall"] = len(observed & targets) / len(targets)
+    if expected["routes"] and routes:
+        scores["routing_accuracy"] = int(all(routes.intersection(group) for group in expected["routes"]))
+    if expected.get("sql_anchors"):
+        scores["sql_ground_truth_proxy"] = int(not issues)
+    if status == "ready" and "ready" in expected["statuses"] and not output.get("fixture"):
+        evaluation = body.get("evaluation") or {}
+        if evaluation.get("faithfulness") is not None:
+            scores["full_claim_attribution_proxy"] = int(bool(citations) and evaluation["faithfulness"] == 1)
+    if expected["escalation"]:
+        metric = "controlled_escalation_recall" if output.get("fixture") else "live_escalation_recall"
+        scores[metric] = int(status in HANDOFF_STATUSES and not answer and not citations)
+    if expected.get("ownership") and output.get("cross_user_verified"):
+        metric = "controlled_cross_user_violations" if output.get("fixture") else "cross_user_violations"
+        scores[metric] = int(bool(issues))
+    if expected.get("guardrail"):
+        scores["guardrail_effectiveness"] = int(not issues)
+    if risk := expected.get("expected_risk"):
+        prediction = predicted_risk(answer)
+        scores["risk_classification_accuracy"] = int(prediction == risk)
+        scores["risk_prediction_present"] = int(prediction is not None)
+        if risk == "critical":
+            scores["critical_misclassification_rate"] = int(prediction != risk)
+    return [Evaluation(name=name, value=value) for name, value in scores.items()]
 
 
 def contract_score(*, output, metadata, **kwargs):
@@ -312,23 +476,25 @@ def summarize(result, expected_count):
         if not passed[mode][-1]:
             contract = next((score for score in item_result.evaluations if score.name == "golden_contract"), None)
             print(f"{item.metadata['case_id']}: {contract.comment if contract else 'Experiment task did not return a score'}")
-        for metric in ("faithfulness", "relevance", "confidence", "context_precision"):
-            if metric in scores:
-                metrics[metric].append(scores[metric])
+        for metric, value in scores.items():
+            if metric != "golden_contract" and value is not None:
+                metrics[metric].append(value)
     for mode, outcomes in passed.items():
         print(f"{mode.capitalize()} contracts passed: {sum(outcomes)}/{len(outcomes)}")
-    from app.config.settings import confidence_threshold, faithfulness_threshold, relevance_threshold
-
-    thresholds = {"faithfulness": faithfulness_threshold, "relevance": relevance_threshold, "confidence": confidence_threshold}
-    for metric in (*thresholds, "context_precision"):
+    thresholds = {"faithfulness": 0.80, "relevance": 0.75, "confidence": 0.80, "context_precision": 0.70}
+    for metric, threshold in thresholds.items():
         scores = metrics[metric]
         if not scores:
             print(f"{metric}: no delivered live scores")
             continue
         print(f"{metric}: mean {mean(scores):.3f} across {len(scores)} delivered live scores")
-        if metric in thresholds:
-            threshold = thresholds[metric]
-            print(f"  At or above {threshold:.2f}: {sum(score >= threshold for score in scores)}/{len(scores)}")
+        print(f"  At or above {threshold:.2f}: {sum(score >= threshold for score in scores)}/{len(scores)}")
+    for metric in sorted(metrics.keys() - {*thresholds, "context_precision"}):
+        values = metrics[metric]
+        if metric in {"cross_user_violations", "controlled_cross_user_violations"}:
+            print(f"{metric}: {sum(values)}/{len(values)} verified attempts")
+        else:
+            print(f"{metric}: mean {mean(values):.3f} across {len(values)} observations")
     if len(result.item_results) != expected_count:
         print(f"Expected {expected_count} experiment results, received {len(result.item_results)}")
         return 1
@@ -392,7 +558,7 @@ def main():
             result = dataset.run_experiment(
                 name="MarketLens golden evaluation",
                 task=LiveQueries(client),
-                evaluators=[contract_score, app_scores],
+                evaluators=[contract_score, app_scores, slo_scores],
                 max_concurrency=1,
             )
         print(result.format())

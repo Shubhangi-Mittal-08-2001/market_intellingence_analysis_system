@@ -27,6 +27,7 @@ from app.service.agents.market_trends_agent import run_market_trends
 from app.service.agents.pricing_analysis_agent import run_pricing_analysis
 from app.service.mcp.tavily_client import research_with_tavily
 from app.service.query_budget import remaining_seconds
+from app.service.retrieval.query_processor import is_explicit_market_data_request
 from app.service.retrieval.query_progress import QueryStage, report_progress, report_tool_options
 from app.service.retrieval.retrieval_planner import build_retrieval_plan
 from app.service.retrieval.retrieval_service import retrieve
@@ -87,6 +88,8 @@ def run_react_supervisor(
     standalone_upload_count = bool(
         _UPLOAD_COUNT_REQUEST.fullmatch(plan.normalized_query)
     )
+
+    market_records_requested = is_explicit_market_data_request(plan.normalized_query)
 
     def record_action(
         tool_name: str,
@@ -223,6 +226,12 @@ def run_react_supervisor(
                     if session_summary and resolved_query and not standalone_upload_count
                     else query
                 )
+                if (
+                    selected_method == "sql"
+                    and market_records_requested
+                    and not is_explicit_market_data_request(search_query)
+                ):
+                    search_query = query
                 action = record_action(
                     selected_name,
                     (decision_reason or "").strip()[:500]
@@ -640,6 +649,11 @@ def run_react_supervisor(
         "You are the ReAct supervisor for MarketLens. Decide which available "
         "tools to call and in what order. Use sql_search for stored record "
         "lookups and inventories, including product lists from database tables. "
+        "When the request explicitly asks for a fact from the market tables and "
+        "a fact from an uploaded report, call sql_search for the market-table "
+        "fact and a document-search tool for the report fact before finishing. "
+        "Use market-table results for facts requested from the database, even "
+        "when the report quotes the same value. "
         "Use hybrid_search_tool when both "
         "semantic and keyword document evidence are useful; it runs both "
         "retrievers and fuses them with RRF in one call. You may call retrieval tools, "
@@ -757,8 +771,6 @@ def run_react_supervisor(
                 )
             raise
 
-    # Legacy deterministic fallback execution is intentionally disabled. ReAct
-    # tool calls alone determine which retrieval/research/specialist tools run.
     used_methods = list(dict.fromkeys(executed_methods)) or list(
         plan.retrieval_methods
     )

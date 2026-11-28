@@ -8,7 +8,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from app.observability.tracing import observation
 from app.schema.query_session import QuerySessionResponse, QuerySessionSummary
-from app.security.security import get_authenticated_user
+from app.security.security import get_authenticated_query_user
 from app.service.query_management.errors import QueryManagementPersistenceError
 from app.service.query_management.session_repository import (
     create_query_session,
@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
     tags=["Sessions"],
 )
 async def create_session(
-    current_user: dict[str, Any] = Depends(get_authenticated_user),
+    current_user: dict[str, Any] = Depends(get_authenticated_query_user),
 ) -> QuerySessionResponse:
     """Create a session ID and persist its authenticated owner."""
     with observation(
@@ -57,7 +57,7 @@ async def list_sessions(
     user_id: str | None = None,
     limit: int = Query(default=10, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
-    current_user: dict[str, Any] = Depends(get_authenticated_user),
+    current_user: dict[str, Any] = Depends(get_authenticated_query_user),
 ) -> list[QuerySessionSummary]:
     """List own sessions; admins may select a user or omit it to list all."""
     role = current_user.get("role")

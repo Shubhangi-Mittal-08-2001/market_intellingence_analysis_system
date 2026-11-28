@@ -10,6 +10,17 @@ from app.service.retrieval.retrieval_planner import build_retrieval_plan
 
 
 class RetrievalPlanningTests(TestCase):
+    def test_explicit_market_sources_use_market_tables_alongside_reports(self):
+        for query in (
+            "Compare competitor market shares from SQL with the uploaded strategy report.",
+            "What does the release report say about forecasting, and what score does the market dataset record?",
+        ):
+            with self.subTest(query=query):
+                plan = build_retrieval_plan(query, selected_methods=["sql", "semantic"])
+                self.assertEqual(plan.structured_query.target, "market_data")
+        plan = build_retrieval_plan("Count processed uploads from the database", selected_methods=["sql"])
+        self.assertEqual(plan.structured_query.target, "document_metadata")
+
     def test_unicode_and_whitespace_normalization(self):
         self.assertEqual(normalize_query("  ＭＡＲＫＥＴ\n   Straße  "), "market strasse")
         with self.assertRaises(ValueError):

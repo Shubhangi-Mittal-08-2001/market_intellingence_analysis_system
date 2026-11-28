@@ -98,3 +98,10 @@ Scope, guardrails, and handoff
     and triggers human review. It returns HTTP 202 (pending_human_review) if
     the reviewer email is sent, or HTTP 503 (handoff_notification_failed) if
     the notification fails.
+
+21: sql:give me the details of the competitor and competitor product launched in year 2019
+
+22:do the SWOT analysis for the spotify as a digital product
+23:what is the exact number of current 2026 customer segment that sprofiy server to?
+24:give the number of customers (for example, Monthly Active Users or Premium subscribers) for the year 2026
+25:how good is the indian market currently for any other music application launch, do a research and answer in concise format

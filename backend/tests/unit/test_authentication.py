@@ -78,9 +78,10 @@ class AuthenticationTests(TestCase):
             self.assertEqual(raised.exception.detail, detail)
 
     def test_userinfo_returns_optional_email_and_handles_http_failure(self):
-        self.get.return_value.json.return_value = {"email": "analyst@example.test"}
+        self.get.return_value.json.return_value = {"sub": "owner", "email": "analyst@example.test"}
         self.assertEqual(security.get_user_email_from_auth0("fixture"), "analyst@example.test")
         self.get.assert_called_once_with("https://auth.example.test/userinfo", headers={"Authorization": "Bearer fixture"}, timeout=5)
+        self.assertIsNone(security.get_user_email_from_auth0("fixture", expected_subject="other"))
         self.get.return_value.raise_for_status.side_effect = RuntimeError("unavailable")
         self.assertIsNone(security.get_user_email_from_auth0("fixture"))
 
@@ -101,12 +102,18 @@ class AuthorizationTests(IsolatedAsyncioTestCase):
             patch.dict("os.environ", {"AUTH0_CUSTOM_NAMESPACE": "https://stateful-agent.com"}),
             patch.object(enabled, "observation", return_value=nullcontext(span)),
             patch.object(enabled, "get_user_email_from_auth0", return_value="profile@example.test") as profile,
+            patch.object(enabled, "save_user_email") as persist,
         ):
             identity = await enabled.get_authenticated_user(claims)
             self.assertEqual((identity["user_id"], identity["role"], identity["email"]), ("owner", "user", "unknown"))
             self.assertEqual((await enabled.get_authenticated_query_user(claims))["email"], "profile@example.test")
+            persist.assert_called_once_with(user_id="owner", email="profile@example.test")
             self.assertEqual((await enabled.get_authenticated_query_user({**claims, "email": "claim@example.test"}))["email"], "claim@example.test")
-            profile.assert_called_once_with("fixture")
+            persist.assert_called_with(user_id="owner", email="claim@example.test")
+            profile.assert_called_once_with("fixture", expected_subject="owner")
+            profile.return_value = None
+            self.assertIsNone((await enabled.get_authenticated_query_user(claims))["email"])
+            self.assertEqual(persist.call_count, 2)
         disabled = self.load_security(enabled=False)
         with patch.object(disabled, "observation", return_value=nullcontext(span)):
             self.assertEqual((await disabled.get_authenticated_user())["role"], "anonymous")

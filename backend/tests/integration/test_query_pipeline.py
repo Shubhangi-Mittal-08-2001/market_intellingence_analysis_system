@@ -63,6 +63,20 @@ class QueryPipelineTests(TestCase):
         self.assertEqual(self.supervisor.call_args.kwargs["request_deadline"], 12345)
         self.assertEqual(self.supervisor.call_args.kwargs["document_ids"], ["doc-1"])
 
+    def test_requested_market_row_survives_the_final_evidence_limit(self):
+        query = "Compare pricing from the market dataset and uploaded pricing report"
+        row = RetrievedEvidence(
+            text="Monthly price: $899", source="Market SQL", metadata={},
+            retrieval_methods=["sql"], is_shared_market_data=True,
+        )
+        self.supervisor_result(
+            plan=build_retrieval_plan(query, selected_methods=["sql", "semantic"]),
+            evidence=[self.report, RetrievedEvidence(text="Other passage", source="Other", metadata={}), row],
+        )
+        result = query_pipeline.process_in_scope_query(query=query, user_id="owner", top_k=2)
+        self.assertEqual(result.evidence, [row, self.report])
+        self.assertIn("cite supporting market SQL rows", self.generate.call_args.args[0])
+
     def test_external_status_distinguishes_unavailable_unverified_and_empty(self):
         for status, expected in (
             ("unavailable", "external research was unavailable"),

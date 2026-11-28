@@ -4,6 +4,8 @@ The backend handles market-entry and product-launch research through `POST /quer
 
 The streaming route sends request-body validation and authentication errors before the stream opens. Once open, it sends public milestones and available tool labels, followed by the result or a public error. A ready answer schedules the same turn summary on both routes. For streaming requests, the query task owns the summary so it can run after a client disconnect.
 
+When Auth0 is enabled, authentication resolves the caller's email from the validated access token or the matching Auth0 user profile. If an email is available, the backend attempts to save it in `market_user_identities` under the token's subject. A mapping write failure is logged and query processing can continue. Session ownership, history, and summary access all use the Auth0 subject as `user_id`.
+
 ```mermaid
 flowchart TD
     A["POST /query or POST /query/stream"] --> B["Authenticate and validate request body"]

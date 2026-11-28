@@ -33,6 +33,7 @@ from app.service.query_management.session_repository import (
     initialize_query_session_storage,
     touch_query_session,
 )
+from app.service.query_management.user_identity_repository import initialize_user_identity_storage
 from app.service.query_budget import set_local_statement_timeout
 
 logger = logging.getLogger(__name__)
@@ -73,6 +74,7 @@ def initialize_query_history_storage() -> None:
     engine, quoted_table = _query_table()
     _ensure_query_log_table(engine, quoted_table)
     initialize_query_session_storage()
+    initialize_user_identity_storage(engine)
 
 
 def begin_query_log(

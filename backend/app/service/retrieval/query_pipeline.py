@@ -13,6 +13,7 @@ from app.service.agents.react_supervisor import run_react_supervisor
 from app.service.retrieval.answer_service import generate_answer
 from app.service.retrieval.retrieval_planner import build_retrieval_plan
 from app.service.retrieval.query_progress import report_progress
+from app.service.retrieval.query_processor import is_explicit_market_data_request
 from app.service.query_budget import current_query_budget
 
 logger = logging.getLogger(__name__)
@@ -51,6 +52,15 @@ def _synthesize(state: dict[str, Any]) -> dict[str, Any]:
                 "limitation without treating it as proof that no external "
                 "information exists."
             )
+    if is_explicit_market_data_request(state["plan"].normalized_query):
+        market_row = next((item for item in evidence if item.is_shared_market_data), None)
+        if market_row is not None:
+            evidence = [market_row, *(item for item in evidence if item is not market_row)]
+        query += (
+            "\n\nFor requested market-table facts, cite supporting market SQL rows. "
+            "If those rows do not support a requested fact, say that the SQL evidence "
+            "is unavailable. Attribute any report-only facts to the report."
+        )
     evidence, omitted_evidence_count = _limit_answer_evidence(
         evidence,
         top_k=state["top_k"],

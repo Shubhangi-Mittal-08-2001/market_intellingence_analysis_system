@@ -130,8 +130,8 @@
 <text x="955" y="795" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#384d68" font-weight="400">Competitors, products, pricing</text>
 <text x="955" y="817" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#384d68" font-weight="400">and product features</text>
 <text x="1260" y="768" font-family="Segoe UI, Arial, sans-serif" font-size="18" fill="#132949" font-weight="700">Workspace records</text>
-<text x="1260" y="795" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#384d68" font-weight="400">Sessions, history, evaluations</text>
-<text x="1260" y="817" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#384d68" font-weight="400">Handoff and reviewer labels</text>
+<text x="1260" y="795" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#384d68" font-weight="400">User emails, sessions, history</text>
+<text x="1260" y="817" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#384d68" font-weight="400">Evaluations, handoffs, labels</text>
 <text x="38" y="881" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#384d68" font-weight="400">Blue panels: MarketLens applications and data store · Green panel and Auth0: external dependencies · Dashed arrow: conditional identity lookup</text>
 <text x="362" y="218" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#384d68">HTTP API</text>
 <text x="355" y="244" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#384d68">NDJSON chat</text>

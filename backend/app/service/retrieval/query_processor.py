@@ -24,7 +24,7 @@ _DOCUMENT_LIST_CUES = re.compile(
 )
 _MARKET_DATA_CUES = re.compile(
     r"\b(?:competitors?|companies|competitor products?|products?|features?|"
-    r"pricing|prices|market share|market segments?|segments?|funding|"
+    r"pricing|prices|market shares?|market segments?|segments?|funding|"
     r"headquarters|founded|launch year|product categor(?:y|ies)|"
     r"product status|pricing model|pricing tier|monthly price|"
     r"customer segment|pricing strategy|feature categor(?:y|ies)|"
@@ -78,6 +78,11 @@ _DATABASE_SOURCE_CUES = re.compile(
     r"(?:data|records?|tables?|dataset|database)\b",
     re.I,
 )
+_EXPLICIT_MARKET_SOURCE_CUES = re.compile(
+    r"\bmarket[- ](?:intelligence[- ])?(?:dataset|database|tables?|records?)\b",
+    re.I,
+)
+_SQL_SOURCE_CUE = re.compile(r"\bsql\b", re.I)
 _DOCUMENT_SOURCE_CUES = re.compile(
     r"\b(?:uploaded|provided|attached|my)\s+(?:[\w-]+\s+){0,3}"
     r"(?:docs?|documents?|files?|reports?|pdfs?|spreadsheets?)\b|"
@@ -91,7 +96,8 @@ _DOCUMENT_SUMMARY_CUES = re.compile(
     re.I,
 )
 _NEGATED_SOURCE_PREFIX = re.compile(
-    r"\b(?:do\s+not|don't|never|exclude|without)\s+(?:use\s+)?$"
+    r"\b(?:do\s+not|don't|never|exclude|without)\s+(?:use\s+)?"
+    r"(?:(?:the|any|market|intelligence|structured|internal)\s+)*$"
 )
 _KEYWORD_CUES = re.compile(
     r"\b(?:exact(?: match| phrase)?|keyword|literal match|contains)\b"
@@ -142,14 +148,22 @@ def is_database_source_request(query: str) -> bool:
     return _has_positive_source(query.casefold(), _DATABASE_SOURCE_CUES)
 
 
+def is_explicit_market_data_request(query: str) -> bool:
+    """Identify explicit requests for shared market records."""
+    query = query.casefold()
+    return _has_positive_source(query, _EXPLICIT_MARKET_SOURCE_CUES) or (
+        _has_positive_source(query, _SQL_SOURCE_CUE) and bool(_MARKET_DATA_CUES.search(query))
+    )
+
+
 def is_market_data_query(normalized_query: str) -> bool:
     """Identify questions about the shared competitor and product datasets."""
-    database_requested = _has_positive_source(
-        normalized_query, _DATABASE_SOURCE_CUES
-    )
-    return bool(_MARKET_DATA_CUES.search(normalized_query)) and (
-        database_requested
-        or not _DOCUMENT_CONTEXT_CUES.search(normalized_query)
+    return is_explicit_market_data_request(normalized_query) or (
+        bool(_MARKET_DATA_CUES.search(normalized_query))
+        and (
+            is_database_source_request(normalized_query)
+            or not _DOCUMENT_CONTEXT_CUES.search(normalized_query)
+        )
     )
 
 

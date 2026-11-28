@@ -61,7 +61,12 @@ _TABLE_CONTEXT = (
     "into a SQL score, weighted formula, or inferred market metric. Select "
     "available source columns and let the answer synthesis explain the trade-offs. "
     "For a product inventory, select product_name from competitor_products and "
-    "do not apply a narrower limit unless the user requests one."
+    "do not apply a narrower limit unless the user requests one. In requests "
+    "that also ask for a report, query only the requested market-table fields. "
+    "Match named products and tiers case-insensitively. For active-product "
+    "launch dates, filter on product_status, select product_name and launch_year, "
+    "and honor the requested year order. For a monthly tier price, use "
+    "pricing_intelligence.monthly_price_usd and pricing_tier."
 )
 _DERIVED_METRIC_REQUEST = re.compile(
     r"\b(?:calculate|compute|derive|aggregate|average|mean|sum|total|"

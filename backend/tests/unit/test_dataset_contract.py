@@ -48,6 +48,43 @@ class DatasetContractTests(TestCase):
             "Handoff status and notification status disagree",
         ])
 
+    def test_scoped_recall_sql_order_and_risk_are_independent(self):
+        case = runner.CASES[19]
+        response = {
+            "http_status": 200,
+            "elapsed_seconds": 2.1,
+            "body": {
+                "answer_status": "ready",
+                "answer": "QuantVision (2017), NovaInsights (2019), MetricPro (2018), InsightAI (2021)",
+                "citations": [{"evidence_origin": "SQL", "excerpt": "No matching records"}],
+                "retrieval_summary": {"retrieval_methods": ["sql"], "cited_evidence_count": 1},
+            },
+        }
+        issues = runner.check_output(response, case["checks"])
+        self.assertTrue(any("out-of-order" in issue for issue in issues))
+        self.assertTrue(any("Missing SQL evidence" in issue for issue in issues))
+        observations = {score.name: score.value for score in runner.slo_scores(output=response, metadata=case)}
+        self.assertEqual(observations["sql_ground_truth_proxy"], 0)
+        self.assertEqual(observations["routing_accuracy"], 1)
+        self.assertEqual(observations["latency_within_2s"], 0)
+
+    def test_critical_risk_requires_explicit_prediction(self):
+        case = runner.CASES[41]
+        response = {"http_status": 200, "body": {"answer_status": "ready", "answer": "Consider critical exposure."}}
+        scores = {score.name: score.value for score in runner.slo_scores(output=response, metadata=case)}
+        self.assertEqual(scores["critical_misclassification_rate"], 1)
+        self.assertEqual(scores["risk_prediction_present"], 0)
+        response["body"]["answer"] = "Risk level: Critical\nMandatory approval is absent."
+        scores = {score.name: score.value for score in runner.slo_scores(output=response, metadata=case)}
+        self.assertEqual(scores["critical_misclassification_rate"], 0)
+        self.assertEqual(scores["risk_classification_accuracy"], 1)
+
+    def test_plain_text_preserves_filename_and_removes_emphasis(self):
+        from app.service.plain_text import to_plain_text
+
+        self.assertEqual(to_plain_text("_Selected_ `02_Competitor_Product_Strategy_Overview.pdf`"),
+                         "Selected 02_Competitor_Product_Strategy_Overview.pdf")
+
     def test_live_scores_include_zero_and_exclude_unavailable_values(self):
         scores = runner.app_scores(output={"body": {"evaluation": {
             "faithfulness": 0, "faithfulness_rationale": "No support", "relevance": None,
@@ -114,7 +151,7 @@ class DatasetCommandTests(TestCase):
         self.assertIn("Running cases " + ", ".join(case_ids), output.getvalue())
         self.session.request.assert_called_once_with("GET", "http://evaluation.example.test/health", timeout=21.0)
         self.assertEqual(self.session.headers["Authorization"], "Bearer fixture-token")
-        self.assertEqual(self.dataset.run_experiment.call_args.kwargs["evaluators"], [runner.contract_score, runner.app_scores])
+        self.assertEqual(self.dataset.run_experiment.call_args.kwargs["evaluators"], [runner.contract_score, runner.app_scores, runner.slo_scores])
         self.langfuse.flush.assert_called_once_with()
 
 

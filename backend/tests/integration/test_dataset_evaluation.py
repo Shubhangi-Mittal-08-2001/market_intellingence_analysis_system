@@ -58,6 +58,27 @@ class LiveDatasetAdapterTests(TestCase):
         ])
         self.task = runner.LiveQueries(self.client)
 
+    def test_cross_user_case_uses_existing_owner_session_and_visitor_token(self):
+        visitor_session = str(UUID(int=10))
+        self.client.post.side_effect = [
+            response(201, {"session_id": self.session}),
+            response(201, {"session_id": visitor_session}),
+            response(404, {"detail": "Session not found."}),
+        ]
+        self.client.get.side_effect = [
+            response(200, [{"session_id": self.session, "user_id": "owner"}]),
+            response(200, [{"session_id": visitor_session, "user_id": "visitor"}]),
+        ]
+        with patch.dict("os.environ", {
+            "MARKETLENS_EVAL_TOKEN": "owner-token",
+            "MARKETLENS_EVAL_SECOND_TOKEN": "visitor-token",
+        }):
+            result = self.task(item=item(session_scope="other_user"))
+        self.assertTrue(result["cross_user_verified"])
+        self.assertEqual(result["http_status"], 404)
+        self.assertEqual(self.client.post.call_args.kwargs["headers"], {"Authorization": "Bearer visitor-token"})
+        self.assertEqual(self.client.post.call_args.kwargs["json"]["session_id"], self.session)
+
     def test_conversation_reuses_seed_session_and_resolves_exact_report_name(self):
         self.assertIn("error", self.task(item=item(conversation="memory", turn=2)))
         self.client.post.assert_not_called()
@@ -89,7 +110,9 @@ class LiveDatasetAdapterTests(TestCase):
         self.client.post.side_effect = [response(201, {"session_id": self.session}), response(422, [])]
         with patch.object(runner, "uuid4", return_value=UUID(int=3)):
             result = self.task(item=item(document_scope="unknown"))
-        self.assertEqual(result, {"http_status": 422, "body": {}})
+        self.assertEqual((result["http_status"], result["body"]), (422, {}))
+        self.assertGreaterEqual(result["elapsed_seconds"], 0)
+        self.assertFalse(result["cross_user_verified"])
         self.assertEqual(self.client.post.call_args.kwargs["json"]["document_ids"], [str(UUID(int=3))])
 
     def test_http_and_invalid_response_errors_are_distinct(self):

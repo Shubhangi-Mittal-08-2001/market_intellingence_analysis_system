@@ -9,6 +9,7 @@ from typing import Dict, Any, Optional
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.config.settings import (
     auth0_domain as AUTH0_DOMAIN,
@@ -17,6 +18,7 @@ from app.config.settings import (
     auth_enabled as AUTH_ENABLED,
 )
 from app.observability.tracing import observation
+from app.service.query_management.user_identity_repository import save_user_email
 
 logger = logging.getLogger(__name__)
 
@@ -141,10 +143,19 @@ def _decode_and_validate_token(token: str) -> Dict[str, Any]:
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    subject = payload.get("sub")
+    if not isinstance(subject, str) or not subject.strip():
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token is missing a valid subject.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     payload["_raw_token"] = token
     return payload
 
-def get_user_email_from_auth0(token: str) -> Optional[str]:
+def get_user_email_from_auth0(
+    token: str, *, expected_subject: str | None = None
+) -> Optional[str]:
     """
     Fetch user email from Auth0's userinfo endpoint using the access token.
     """
@@ -155,6 +166,8 @@ def get_user_email_from_auth0(token: str) -> Optional[str]:
             response = requests.get(userinfo_url, headers=headers, timeout=5)
             response.raise_for_status()
             userinfo = response.json()
+            if expected_subject is not None and userinfo.get("sub") != expected_subject:
+                return None
             if span is not None:
                 span.update(output={"email_present": bool(userinfo.get("email"))})
             return userinfo.get("email")
@@ -301,9 +314,9 @@ if AUTH_ENABLED:
     async def get_authenticated_query_user(
         payload: Dict[str, Any] = Depends(validate_token),
     ) -> Dict[str, Any]:
-        """Resolve email for query handoffs when it is absent from the JWT."""
+        """Resolve and store the email used for sessions and query handoffs."""
         user = {
-            "user_id": payload.get("sub", "unknown"),
+            "user_id": payload["sub"],
             "email": payload.get("email"),
             "role": get_user_role(payload),
             "iss": payload.get("iss"),
@@ -315,7 +328,17 @@ if AUTH_ENABLED:
                 user["email"] = await asyncio.to_thread(
                     get_user_email_from_auth0,
                     raw_token,
+                    expected_subject=user["user_id"],
                 )
+        email = user["email"]
+        if isinstance(email, str) and email.strip():
+            user["email"] = email.strip()
+            try:
+                await asyncio.to_thread(
+                    save_user_email, user_id=user["user_id"], email=user["email"]
+                )
+            except (OSError, SQLAlchemyError) as error:
+                logger.warning("Could not persist user email error_type=%s.", type(error).__name__)
         return user
 else:
     async def get_authenticated_query_user() -> Dict[str, Any]:

@@ -25,12 +25,12 @@ def to_plain_text(value: Any, *, preserve_bullets: bool = False) -> str:
         line = re.sub(r"!\[([^\]]*)\]\([^)]+\)", r"\1", line)
         line = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"\1 (\2)", line)
         line = re.sub(
-            r"\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~",
+            r"\*\*(.+?)\*\*|(?<!\w)__(.+?)__(?!\w)|~~(.+?)~~",
             lambda match: next(group for group in match.groups() if group is not None),
             line,
         )
         line = re.sub(
-            r"(?<!\*)\*([^*\n]+)\*(?!\*)|(?<!_)_([^_\n]+)_(?!_)",
+            r"(?<!\*)\*([^*\n]+)\*(?!\*)|(?<!\w)_([^_\n]+)_(?!\w)",
             lambda match: match.group(1) or match.group(2),
             line,
         )

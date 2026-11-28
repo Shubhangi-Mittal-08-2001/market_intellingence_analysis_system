@@ -4,6 +4,13 @@ MarketLens is a market and competitive intelligence workspace. A researcher can 
 
 This document describes the delivered application and its operating requirements. The frontend and backend READMEs contain the commands and configuration details for running each component.
 
+## Live deployment
+
+The MarketLens frontend is deployed on GitHub Pages, and the backend API is deployed on Vercel.
+
+- [Open the MarketLens frontend](https://shubhangi-mittal-08-2001.github.io/market_intellingence_analysis_system/)
+- [Open the MarketLens backend API](https://market-intellingence-analysis-syste.vercel.app)
+
 ## What users can expect
 
 | User | Delivered workflow | What appears in the workspace |
@@ -74,6 +81,7 @@ Administrators can submit relevance, faithfulness, and context precision labels 
 | Uploaded originals and metadata | PostgreSQL document records | Owner-scoped file listing and access. Content hashes and statuses support duplicate handling and retries. |
 | Searchable sources | PostgreSQL vector-store records | User and document filters apply to indexed evidence. Nodes retain source metadata, including page information where available. |
 | Shared market records | `competitors`, `competitor_products`, `pricing_intelligence`, and `product_feature_comparison` | Market SQL uses schema validation and bounded read-only execution. These tables and compatible data must be provisioned separately. |
+| User email mapping | PostgreSQL `market_user_identities` | Authenticated session and query requests save one email per Auth0 subject when Auth0 supplies it. The subject is the `user_id` used to link the owner to sessions, summaries, and query records. |
 | Conversations and history | PostgreSQL session and query history records | Session and query ownership govern normal access. Administrators can list sessions across users for workspace oversight. |
 | Execution and review details | PostgreSQL query execution records | Capture evidence, evaluation, model usage, handoff details, and reviewer labels as applicable. Administrator review can read withheld drafts. |
 | Operational traces | Application logs and configured Langfuse tracing | Request IDs correlate processing stages. Query responses, trace payloads, and handoff data use the applicable response guards or redaction. |

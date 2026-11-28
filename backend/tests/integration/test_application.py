@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi.testclient import TestClient
 
 from app.routes import document, sessions
-from app.security.security import get_authenticated_user
+from app.security.security import get_authenticated_query_user, get_authenticated_user
 from app.service.query_management.errors import QuerySessionPersistenceError
 
 with patch("logging.FileHandler", return_value=NullHandler()), patch("logging.basicConfig"):
@@ -21,6 +21,7 @@ class ApplicationTests(TestCase):
         self.timestamp = datetime(2025, 2, 1, tzinfo=timezone.utc)
         self.enterContext(patch.dict(main.app.dependency_overrides, {
             get_authenticated_user: lambda: self.identity,
+            get_authenticated_query_user: lambda: self.identity,
         }))
         self.enterContext(patch("app.observability.tracing.tracing_enabled", return_value=False))
         self.export = self.enterContext(patch.object(main, "export_graph_diagrams"))

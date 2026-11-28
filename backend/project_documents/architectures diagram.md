@@ -28,8 +28,8 @@ flowchart LR
     end
 
     UI <-->|"Sign-in and API access tokens"| Auth["Auth0"]
-    API -->|"JWKS and query-email lookup when needed"| Auth
-    API <-->|"SQL records, file bytes and vectors"| DB[("PostgreSQL + pgvector")]
+    API -->|"JWKS and email lookup for session and query requests"| Auth
+    API <-->|"SQL records, file bytes and vectors"| DB[("PostgreSQL + pgvector<br/>Includes user ID and email mapping")]
     API -->|"Document parsing"| Parse["LlamaParse"]
     API -->|"Chat and embeddings"| Azure["Azure OpenAI"]
     API -->|"Eligible specialist calls"| Gemini["Gemini"]
@@ -128,12 +128,25 @@ See [detailed query workflow](query-processing-workflow.md), [specialist workflo
 | --- | --- |
 | Originals and upload metadata | `document_uploads` by default. Includes original bytes, ownership, content hash, processing state, and ingestion statistics. Listing and content retrieval use the current user's identity. |
 | Searchable nodes and embeddings | LlamaIndex PostgreSQL vector store. Nodes retain provenance and document linkage. Semantic and BM25 retrieval enforce user/document scope and active data filters. |
+| Auth0 user email mapping | `market_user_identities`. Stores a single email per Auth0 subject, with `user_id` as the primary key. Email is backend metadata. |
 | Sessions and summaries | `market_query_sessions` by default. Stores session ownership, activity, and a rolling window of completed-turn summaries. Administrators can list sessions across users. |
 | Query history | `market_query_logs` by default. Stores the question, session and user linkage, processing outcome, and requester-facing result data. History reads use the current user's identity. |
 | Execution and review details | `market_query_execution_details` by default. Stores evidence, specialist execution details, generation and evaluation data, handoff metadata, and reviewer labels as applicable. Review endpoints require the admin role. |
 | Shared market data | Read-only query access to `competitors`, `competitor_products`, `pricing_intelligence`, and `product_feature_comparison`. User document selection applies to document retrieval. Shared market evidence remains eligible. |
 
-See [storage settings](../app/config/settings.py), [session repository](../app/service/query_management/session_repository.py), [query repository](../app/service/query_management/repository.py), and [market SQL retrieval](../app/service/retrieval/market_sql_retriever.py).
+To find the summaries for a user in the database, filter sessions by `user_id` and left join `market_user_identities` on `user_id`. Each session stores its own rolling summaries in `context_summary`. The left join preserves sessions whose owner has yet to supply an email.
+
+```sql
+SELECT s.user_id, u.email, s.session_id, s.context_summary
+FROM market_query_sessions AS s
+LEFT JOIN market_user_identities AS u ON u.user_id = s.user_id
+WHERE s.user_id = :user_id
+ORDER BY s.last_activity_at DESC;
+```
+
+The example uses the default session table name and a bound SQLAlchemy parameter. Match query history to sessions on `(session_id, user_id)` and execution records to query history on `(query_id, session_id, user_id)`.
+
+See [storage settings](../app/config/settings.py), [identity repository](../app/service/query_management/user_identity_repository.py), [session repository](../app/service/query_management/session_repository.py), [query repository](../app/service/query_management/repository.py), and [market SQL retrieval](../app/service/retrieval/market_sql_retriever.py).
 
 ## Security and trust boundaries
 

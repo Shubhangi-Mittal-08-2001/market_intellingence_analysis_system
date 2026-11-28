@@ -106,6 +106,8 @@ interface DocumentSummary extends DocumentStatistics {
 
 **`GET /sessions`** accepts optional `user_id`, `limit` (1–100, default 10), and `offset` (minimum 0, default 0). A user can list their own sessions. An administrator can supply `user_id` to filter by owner or omit it to list across users. Unauthorized listing returns 403. Mapped session persistence failures return 502.
 
+With Auth0 enabled, `user_id` is the token subject. The backend obtains email from Auth0 for its internal owner mapping. Clients continue to send the bearer token and use `user_id` for owner filters. The session response fields are listed below.
+
 ```ts
 interface SessionCreated {
   session_id: string
