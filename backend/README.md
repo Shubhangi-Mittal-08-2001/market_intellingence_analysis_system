@@ -72,7 +72,7 @@ AUTH_ENABLED=false
 LANGGRAPH_RENDER_DIAGRAMS=false
 ```
 
-For production, set `ENV=PROD` in the deployed backend environment or its `backend/.env` file. Configure `GEMINI_API_KEY` and `GEMINI_MODEL_NAME` to enable Gemini. Selected tasks use Gemini for retrieval intent, standalone upload counts, conversation summaries, table summaries, and image captions. Azure OpenAI handles fallback on API errors, empty responses, missing Gemini configuration, or during the Gemini HTTP 503 cooldown.
+For production, set `ENV=PROD` in the deployed backend environment or its `backend/.env` file. Selected text and vision tasks use Azure OpenAI in production. Use a vision-capable Azure chat deployment for image captions. Configure `GEMINI_API_KEY` and `GEMINI_MODEL_NAME` to enable Gemini for specialist plan, draft, and review stages in any environment, with Azure OpenAI fallback.
 
 Azure generation and embedding configuration is validated at import. Set `EMBEDDING_DIMENSION` to the output size of your embedding deployment and keep it consistent with the pgvector table. Langfuse prompt lookup and trace emission are separate. Even with tracing disabled, live query scope classification and synthesis need managed prompts. Publish the chat prompts with the `production` label and the variable layouts in the [prompt reference](project_documents/llm_prompt_reference.md). Set the LlamaParse key before testing uploads.
 
@@ -119,8 +119,8 @@ Use `POST /upload` with multipart field `file` to ingest a document. Use the ret
 | `AUTH0_ALGORITHMS`, `AUTH0_CUSTOM_NAMESPACE` | JWT algorithm allowlist and custom role namespace. Defaults are `RS256` and `https://stateful-agent.com`. |
 | `FRONTEND_ORIGINS` | Comma-separated CORS origins. Defaults to `http://localhost:5173,http://127.0.0.1:5173`. |
 | `TAVILY_API_KEY`, `TAVILY_MCP_URL` | Enable public-source search and extraction when requested by the workflow. The MCP URL defaults to `https://mcp.tavily.com/mcp/`. |
-| `ENV` | Defaults to `DEV`. `PROD` selects Gemini for eligible text and vision calls. All other values select Ollama for those calls. Azure OpenAI handles fallback. |
-| `GEMINI_API_KEY`, `GEMINI_MODEL_NAME`, `GEMINI_BASE_URL` | Configure eligible specialist calls in every environment and selected text and vision calls in `PROD`. The base URL defaults to `https://generativelanguage.googleapis.com/v1beta/openai/`. |
+| `ENV` | Defaults to `DEV`. `PROD` uses Azure OpenAI for text and vision calls that select Ollama locally. Other values use Ollama with Azure OpenAI fallback for those calls. |
+| `GEMINI_API_KEY`, `GEMINI_MODEL_NAME`, `GEMINI_BASE_URL` | Configure eligible specialist calls in every environment. The base URL defaults to `https://generativelanguage.googleapis.com/v1beta/openai/`. |
 | `OLLAMA_BASE_URL`, `OLLAMA_API_KEY`, `OLLAMA_MODEL_NAME`, `OLLAMA_VISION_MODEL_NAME` | Selected text and vision inference outside `PROD`. Defaults to `http://localhost:11434/v1`, `ollama`, `llama3.2`, and `llama3.2-vision`. Azure handles fallback for supported calls. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `APPLICATION_EMAIL`, `SUPPORT_EMAIL` | Configure handoff delivery, sender, and reviewer address. The default port is 587. |
 | `LANGFUSE_ENABLED`, `LANGGRAPH_RENDER_DIAGRAMS` | Enable tracing or startup diagram export. Tracing defaults to off and diagram export defaults to on. |

@@ -49,25 +49,19 @@ class ProviderRoutingTests(TestCase):
             self.assertIs(providers.chat_completion("scope", messages=[]), empty)
             self.assertEqual(current_llm_usage().llm_attempts[0].error_type, "EmptyModelResponse")
 
-    def test_prod_vision_uses_gemini_and_falls_back_to_azure_on_blank_output(self):
-        messages = [{"role": "user", "content": [
-            {"type": "image_url", "image_url": {"url": "https://example.test/chart.png"}},
-        ]}]
+    def test_prod_text_and_vision_use_azure(self):
+        messages = [{"role": "user", "content": "Describe the chart"}]
         reply = self.response("caption")
         with (
             patch.object(providers, "env", "PROD"),
-            patch.object(providers, "_chat_completion", side_effect=[
-                reply, providers.EmptyModelResponse(), reply,
-            ]) as complete,
+            patch.object(providers, "_chat_completion", return_value=reply) as complete,
         ):
-            for _ in range(2):
+            for vision in (False, True):
                 self.assertIs(providers.chat_completion(
-                    "image.caption", prefer_ollama=True, vision=True, messages=messages,
+                    "fixture", prefer_ollama=True, vision=vision, messages=messages,
                 ), reply)
-        self.assertEqual([call.args[0] for call in complete.call_args_list], ["gemini", "gemini", "azure"])
-        self.assertEqual(complete.call_args_list[0].args[1], "gemini-fixture")
+        self.assertEqual([call.args[0] for call in complete.call_args_list], ["azure", "azure"])
         self.assertEqual(complete.call_args.kwargs["messages"], messages)
-
     def test_gemini_consecutive_limit_routes_one_call_to_azure_then_resumes(self):
         backup = Mock()
         backup.complete.return_value.text = "azure"
@@ -156,23 +150,21 @@ class RoutedAdapterTests(IsolatedAsyncioTestCase):
             self.assertEqual(current_llm_usage().llm_provider, "ollama")
         local.achat.assert_awaited_once_with([])
 
-    async def test_prod_adapter_uses_gemini_and_falls_back_to_azure_on_failure(self):
+    async def test_prod_adapter_uses_azure_for_sync_and_async_chat(self):
         reply = SimpleNamespace(raw=None, message=SimpleNamespace(content="answer", additional_kwargs={}))
         with (
-            patch.multiple(
-                providers, env="PROD", gemini_api_key="fixture", gemini_model_name="gemini-fixture",
-                gemini_base_url="https://gemini.example.test", _gemini_resume_at=0.0,
-            ),
-            patch.object(providers._CompatibleChat, "chat", return_value=reply),
-            patch.object(providers._CompatibleChat, "achat", new_callable=AsyncMock, side_effect=IndexError),
+            patch.object(providers, "env", "PROD"),
+            patch.object(providers._RoutedAzureLLM, "_ollama") as ollama,
+            patch.object(providers.LlamaIndexAzureOpenAI, "_chat", return_value=reply),
             patch.object(providers.LlamaIndexAzureOpenAI, "_achat", new_callable=AsyncMock, return_value=reply),
             collect_llm_usage(),
         ):
             self.assertIs(self.llm._chat([]), reply)
             self.assertIs(await self.llm._achat([]), reply)
             self.assertEqual([attempt.provider for attempt in current_llm_usage().llm_attempts], [
-                "gemini", "gemini", "azure",
+                "azure", "azure",
             ])
+        ollama.assert_not_called()
 
     async def test_completion_tracks_timeout_and_empty_responses_for_both_adapters(self):
         sync_reply = SimpleNamespace(raw=None, text="result")

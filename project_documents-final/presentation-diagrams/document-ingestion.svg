@@ -54,13 +54,13 @@
 <path d="M3 4h18v16H3zM3 10h18m-18 5h18m-9-11v16" transform="translate(583 505)" fill="none" stroke="#19735b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="628" y="517" font-family="Segoe UI, Arial, sans-serif" font-size="19" fill="#142b4f" font-weight="700">Tables</text>
 <text x="628" y="540" font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#34506a" font-weight="400">Process tables detected in parsed pages.</text>
-<text x="628" y="561" font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#34506a" font-weight="400">Create searchable table content.</text>
+<text x="628" y="561" font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#34506a" font-weight="400">Summarize with Azure in PROD or Ollama locally.</text>
 <rect x="1056" y="482" width="480" height="88" rx="14" fill="#fff" stroke="#bad6c9"/>
 <rect x="1072" y="498" width="38" height="38" rx="8" fill="#e7f5ed" stroke="#e7f5ed"/>
 <path d="M3 4h18v16H3zM4 17l5-5 4 4 3-3 4 4M16 8h.1" transform="translate(1079 505)" fill="none" stroke="#19735b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="1124" y="517" font-family="Segoe UI, Arial, sans-serif" font-size="19" fill="#142b4f" font-weight="700">Images</text>
 <text x="1124" y="540" font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#34506a" font-weight="400">Extract supported images from the file.</text>
-<text x="1124" y="561" font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#34506a" font-weight="400">Generate searchable captions.</text>
+<text x="1124" y="561" font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#34506a" font-weight="400">Caption with Azure vision in PROD or Ollama locally.</text>
 <path d="M686 457V469H304V482" fill="none" stroke="#456488" stroke-width="2.4" marker-end="url(#arrow)"/>
 <path d="M800 457V482" fill="none" stroke="#456488" stroke-width="2.4" marker-end="url(#arrow)"/>
 <path d="M914 457V469H1296V482" fill="none" stroke="#456488" stroke-width="2.4" marker-end="url(#arrow)"/>

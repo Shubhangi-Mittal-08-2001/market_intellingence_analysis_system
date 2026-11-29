@@ -8,10 +8,10 @@ The inventory covers 17 prompt uses in the query, research, evaluation, memory, 
 
 | Provider | Model configuration | Routing role |
 | --- | --- | --- |
-| Azure OpenAI | `AZURE_OPENAI_LLM_DEPLOYMENT` | Primary for the scope gate, general ReAct, iteration limit, market SQL, answer generation, and answer evaluation. Fallback for Ollama and Gemini. |
+| Azure OpenAI | `AZURE_OPENAI_LLM_DEPLOYMENT` | Primary for the scope gate, general ReAct, iteration limit, market SQL, answer generation, and answer evaluation. Primary in `ENV=PROD` for retrieval intent, standalone upload count, conversation summaries, table summaries, and image captions. Image captions require a vision-capable chat deployment. Fallback for Ollama and Gemini. |
 | Ollama text | `OLLAMA_MODEL_NAME` | Outside `PROD`, primary for retrieval intent, standalone upload count, conversation summaries, and table summaries. |
 | Ollama vision | `OLLAMA_VISION_MODEL_NAME` | Outside `PROD`, primary for image captions. |
-| Gemini | `GEMINI_MODEL_NAME` | Preferred for specialist planning, drafting, and review in every environment. In `ENV=PROD`, also primary for retrieval intent, standalone upload count, conversation summaries, table summaries, and image captions. |
+| Gemini | `GEMINI_MODEL_NAME` | Preferred for specialist planning, drafting, and review in every environment. |
 
 Ollama and Gemini calls fall back to Azure on provider API errors or empty responses. Gemini also routes directly to Azure when configuration is incomplete, or during the 60-second HTTP 503 cooldown. The specialist route also sends one call to Azure after two consecutive Gemini specialist attempts. Gemini receives the specialist prompt as a user message with JSON response format. Azure uses the same text through the LlamaIndex completion interface. Coverage repair and compact refinement run as additional calls on the original Azure answer route.
 
@@ -38,9 +38,9 @@ Final answer evaluation uses the in-code judge prompt. ReAct, market SQL, covera
 | Prompt | Trace | Primary provider | Fallback provider |
 | --- | --- | --- | --- |
 | [Query scope classification](#1-query-scope-classification) | `query.scope.classify` | Azure OpenAI | None |
-| [Retrieval intent classification](#2-retrieval-intent-classification) | `retrieval.intent.classification` | Gemini in `PROD`, Ollama text otherwise | Azure OpenAI |
+| [Retrieval intent classification](#2-retrieval-intent-classification) | `retrieval.intent.classification` | Azure OpenAI in `PROD`, Ollama text otherwise | Azure OpenAI |
 | [ReAct supervisor](#3-react-supervisor) | `react.supervisor` | Azure OpenAI | None |
-| [Standalone upload count](#4-standalone-upload-count) | `react.upload_count` | Gemini in `PROD`, Ollama text otherwise | Azure OpenAI |
+| [Standalone upload count](#4-standalone-upload-count) | `react.upload_count` | Azure OpenAI in `PROD`, Ollama text otherwise | Azure OpenAI |
 | [ReAct iteration limit](#5-react-iteration-limit) | `react.early_stop` | Azure OpenAI | None |
 | [Market data SQL](#6-market-data-sql) | `sql.market_data` | Azure OpenAI | None |
 | [Specialist planning](#7-specialist-planning) | `specialist.plan` | Gemini | Azure OpenAI |
@@ -51,9 +51,9 @@ Final answer evaluation uses the in-code judge prompt. ReAct, market SQL, covera
 | [Answer coverage repair](#12-answer-coverage-repair) | `query.answer.generate` | Azure OpenAI | None |
 | [Additional evidence refinement](#13-additional-evidence-refinement) | `query.answer.generate` | Azure OpenAI | None |
 | [Final answer evaluation](#14-final-answer-evaluation) | `query.answer.evaluate` | Azure OpenAI | None |
-| [Conversation turn summary](#15-conversation-turn-summary) | `query.session.summarize` | Gemini in `PROD`, Ollama text otherwise | Azure OpenAI |
-| [Image caption](#16-image-caption) | `llm.image_caption` | Gemini in `PROD`, Ollama vision otherwise | Azure OpenAI |
-| [Table summary](#17-table-summary) | `llm.table_summary` | Gemini in `PROD`, Ollama text otherwise | Azure OpenAI |
+| [Conversation turn summary](#15-conversation-turn-summary) | `query.session.summarize` | Azure OpenAI in `PROD`, Ollama text otherwise | Azure OpenAI |
+| [Image caption](#16-image-caption) | `llm.image_caption` | Azure OpenAI in `PROD`, Ollama vision otherwise | Azure OpenAI |
+| [Table summary](#17-table-summary) | `llm.table_summary` | Azure OpenAI in `PROD`, Ollama text otherwise | Azure OpenAI |
 
 ## 1. Query scope classification
 
@@ -79,7 +79,7 @@ Return a JSON object with only disposition and research_excerpts. For mixed, res
 
 Selects semantic, BM25, and SQL retrieval for one- or two-word queries in automatic retrieval planning when no deterministic rule matches. The normalized query is sent as a separate user message.
 
-**Primary** Gemini in `PROD`, Ollama text otherwise · **Provider fallback** Azure OpenAI · **Trace** `retrieval.intent.classification`
+**Primary** Azure OpenAI in `PROD`, Ollama text otherwise · **Provider fallback** Azure OpenAI · **Trace** `retrieval.intent.classification`
 
 **Prompting techniques** Zero-shot routing, explicit class labels, structured output.
 
@@ -285,7 +285,7 @@ FunctionTool.from_defaults(
 
 Replaces the general supervisor instructions for standalone upload counts. The ReAct formatter stays in use and the upload metadata SQL is assembled directly in [sql_retriever.py](../app/service/retrieval/sql_retriever.py).
 
-**Primary** Gemini in `PROD`, Ollama text otherwise · **Provider fallback** Azure OpenAI · **Trace** `react.upload_count`
+**Primary** Azure OpenAI in `PROD`, Ollama text otherwise · **Provider fallback** Azure OpenAI · **Trace** `react.upload_count`
 
 **Prompting techniques** Task-specific instructions and constrained tool selection.
 
@@ -1150,7 +1150,7 @@ def _build_judge_prompt(
 
 Generates a brief memory for future turns after a response is sent. The backend redacts the returned summary, limits it to 500 characters, and stores it when nonempty. The prompt is a system message. The user message contains a JSON object with the redacted query and generated answer.
 
-**Primary** Gemini in `PROD`, Ollama text otherwise · **Provider fallback** Azure OpenAI · **Trace** `query.session.summarize`
+**Primary** Azure OpenAI in `PROD`, Ollama text otherwise · **Provider fallback** Azure OpenAI · **Trace** `query.session.summarize`
 
 **Prompting techniques** Conversation compression, concise output, untrusted-input isolation.
 
@@ -1168,7 +1168,7 @@ Summarize this query and answer for a future turn in at most two short sentences
 
 Creates an ingestion caption. A user message contains the instruction and an image data URL. Ingestion uses the managed prompt by default.
 
-**Primary** Gemini in `PROD`, Ollama vision otherwise · **Provider fallback** Azure OpenAI · **Trace** `llm.image_caption`
+**Primary** Azure OpenAI in `PROD`, Ollama vision otherwise · **Provider fallback** Azure OpenAI · **Trace** `llm.image_caption`
 
 **Prompting techniques** Multimodal grounding and exact transcription of visible content.
 
@@ -1186,7 +1186,7 @@ Describe only the visible content of this image in a concise caption. For charts
 
 Generates searchable text for an uploaded table. The table Markdown is compiled into a user message.
 
-**Primary** Gemini in `PROD`, Ollama text otherwise · **Provider fallback** Azure OpenAI · **Trace** `llm.table_summary`
+**Primary** Azure OpenAI in `PROD`, Ollama text otherwise · **Provider fallback** Azure OpenAI · **Trace** `llm.table_summary`
 
 **Prompting techniques** Structured-data summarization for indexing.
 

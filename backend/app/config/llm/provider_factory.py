@@ -108,15 +108,7 @@ def chat_completion(
     prompt_name: str, *, prefer_ollama: bool = False, vision: bool = False, **kwargs: Any,
 ) -> Any:
     """Use the environment's preferred provider for opted-in prompts."""
-    if prefer_ollama and env == "PROD":
-        if _gemini_available(prompt_name):
-            try:
-                return _chat_completion(
-                    "gemini", gemini_model_name, gemini_llm_timeout_seconds, prompt_name, **kwargs,
-                )
-            except (APIError, EmptyModelResponse) as error:
-                _gemini_fallback(prompt_name, error)
-    elif prefer_ollama:
+    if prefer_ollama and env != "PROD":
         model = ollama_vision_model_name if vision else ollama_model_name
         try:
             response = _chat_completion(
@@ -203,26 +195,10 @@ class _RoutedAzureLLM(LlamaIndexAzureOpenAI):
             additional_kwargs=self.additional_kwargs,
         )
 
-    def _gemini(self) -> _CompatibleChat:
-        return _CompatibleChat(
-            model=gemini_model_name, api_key=gemini_api_key, api_base=gemini_base_url,
-            timeout=request_timeout(gemini_llm_timeout_seconds, stage=self._prompt_name),
-            max_retries=0, reuse_client=False,
-            additional_kwargs=self.additional_kwargs,
-        )
-
     def _preferred_provider(self) -> str | None:
-        if not self._prefer_ollama:
+        if not self._prefer_ollama or env == "PROD":
             return None
-        if env == "PROD":
-            return "gemini" if _gemini_available(self._prompt_name) else None
         return "ollama"
-
-    def _preferred_fallback(self, provider: str, error: Exception) -> None:
-        if provider == "gemini":
-            _gemini_fallback(self._prompt_name, error)
-        else:
-            _log_fallback(self._prompt_name, provider, error)
 
     def _azure_attempt(self, messages, kwargs):
         timeout = request_timeout(azure_llm_timeout_seconds, stage=self._prompt_name)
@@ -236,7 +212,7 @@ class _RoutedAzureLLM(LlamaIndexAzureOpenAI):
         provider = self._preferred_provider()
         if provider:
             try:
-                llm = self._gemini() if provider == "gemini" else self._ollama()
+                llm = self._ollama()
                 with observe_llm_attempt(
                     self._prompt_name, provider, llm.model,
                     trace_input=model_trace_input(messages, prompt_name=self._prompt_name, timeout=llm.timeout),
@@ -246,7 +222,7 @@ class _RoutedAzureLLM(LlamaIndexAzureOpenAI):
                     _require_content(response.message.content)
                     return response
             except (APIError, EmptyModelResponse, IndexError) as error:
-                self._preferred_fallback(provider, error)
+                _log_fallback(self._prompt_name, provider, error)
         with self._azure_attempt(messages, kwargs) as attempt:
             response = super()._chat(messages, **kwargs)
             attempt.record_response(self._prompt_name, response.raw, response.message.content)
@@ -259,7 +235,7 @@ class _RoutedAzureLLM(LlamaIndexAzureOpenAI):
         provider = self._preferred_provider()
         if provider:
             try:
-                llm = self._gemini() if provider == "gemini" else self._ollama()
+                llm = self._ollama()
                 with observe_llm_attempt(
                     self._prompt_name, provider, llm.model,
                     trace_input=model_trace_input(messages, prompt_name=self._prompt_name, timeout=llm.timeout),
@@ -269,7 +245,7 @@ class _RoutedAzureLLM(LlamaIndexAzureOpenAI):
                     _require_content(response.message.content)
                     return response
             except (APIError, EmptyModelResponse, IndexError) as error:
-                self._preferred_fallback(provider, error)
+                _log_fallback(self._prompt_name, provider, error)
         with self._azure_attempt(messages, kwargs) as attempt:
             response = await super()._achat(messages, **kwargs)
             attempt.record_response(self._prompt_name, response.raw, response.message.content)

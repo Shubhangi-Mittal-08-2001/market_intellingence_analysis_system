@@ -85,12 +85,12 @@
 <rect x="1203" y="279" width="38" height="38" rx="9" fill="#edf3fb" stroke="#edf3fb"/>
 <path transform="translate(1210 286)" d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z" fill="none" stroke="#17755e" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="1253" y="295" font-family="Segoe UI, Arial, sans-serif" font-size="19" fill="#132949" font-weight="700">Azure OpenAI</text>
-<text x="1253" y="318" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#384d68" font-weight="400">Core models, embeddings, and fallback</text>
+<text x="1253" y="318" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#384d68" font-weight="400">Core chat, PROD text/vision, embeddings</text>
 <rect x="1190" y="339" width="354" height="65" rx="12" fill="#fff" stroke="#c7d4e4"/>
 <rect x="1203" y="352" width="38" height="38" rx="9" fill="#edf3fb" stroke="#edf3fb"/>
 <path transform="translate(1210 359)" d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z" fill="none" stroke="#17755e" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="1253" y="368" font-family="Segoe UI, Arial, sans-serif" font-size="19" fill="#132949" font-weight="700">Gemini / Ollama</text>
-<text x="1253" y="383" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#384d68" font-weight="400">Gemini for specialists and PROD text/vision</text>
+<text x="1253" y="383" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#384d68" font-weight="400">Gemini for eligible specialist calls</text>
 <text x="1253" y="398" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#384d68">Ollama for text/vision outside PROD</text>
 <rect x="1190" y="412" width="354" height="65" rx="12" fill="#fff" stroke="#c7d4e4"/>
 <rect x="1203" y="425" width="38" height="38" rx="9" fill="#edf3fb" stroke="#edf3fb"/>
