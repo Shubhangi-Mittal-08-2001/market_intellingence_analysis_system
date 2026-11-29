@@ -3,6 +3,7 @@
   "framework": "fastapi",
   "functions": {
     "main.py": {
+      "includeFiles": "nltk_data/**",
       "excludeFiles": "{app/logs/**,tests/**,project_documents/**,graph_diagrams/**,.coverage}"
     }
   }
