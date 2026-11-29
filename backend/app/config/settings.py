@@ -10,6 +10,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 load_dotenv()
+env = os.environ.get("ENV", "DEV").strip().upper()
 
 # Azure remains the embedding provider; retain these aliases for embeddings.py.
 api_key = os.environ.get("AZURE_OPENAI_API_KEY")

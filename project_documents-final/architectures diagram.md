@@ -12,7 +12,7 @@ The diagram shows the browser workspace, the API, the database, and the services
 
 - **Sign-in and access.** Auth0 signs users in and issues access tokens. When authentication is enabled, FastAPI checks the tokens and controls access based on roles and data ownership.
 - **Storage and search.** PostgreSQL stores uploaded files and application records. Its pgvector extension stores embeddings and helps find related passages in indexed documents.
-- **AI models.** Azure OpenAI handles core query tasks and creates embeddings. The backend can use Gemini for specialist analysis and Ollama for selected text and image tasks, with Azure OpenAI as a fallback.
+- **AI models.** Azure OpenAI handles core query tasks and creates embeddings. Eligible specialist calls use Gemini. Selected text and image tasks use Gemini in `ENV=PROD` and Ollama otherwise. Both routes fall back to Azure OpenAI.
 
 
 ```mermaid
@@ -31,9 +31,9 @@ flowchart LR
     API -->|"JWKS and email lookup for session and query requests"| Auth
     API <-->|"SQL records, file bytes and vectors"| DB[("PostgreSQL + pgvector<br/>Includes user ID and email mapping")]
     API -->|"Document parsing"| Parse["LlamaParse"]
-    API -->|"Chat and embeddings"| Azure["Azure OpenAI"]
-    API -->|"Eligible specialist calls"| Gemini["Gemini"]
-    API -->|"Selected text and vision calls"| Ollama["Ollama endpoint"]
+    API -->|"Core chat, fallback, and embeddings"| Azure["Azure OpenAI"]
+    API -->|"Eligible specialist calls and PROD text/vision"| Gemini["Gemini"]
+    API -->|"Selected text and vision outside PROD"| Ollama["Ollama endpoint"]
     API -->|"Public search and extraction via MCP"| Tavily["Tavily"]
     API <-->|"Managed prompts, traces and scores"| Observe["Langfuse"]
     API -->|"Handoff notification"| SMTP["Configured SMTP server"]
@@ -161,7 +161,7 @@ See [authentication](../app/security/security.py), [query guardrails](../app/gua
 
 | Area | Implemented behavior |
 | --- | --- |
-| Model routing | Azure OpenAI supplies embeddings and handles core query LLM stages. Eligible specialist stages use Gemini with Azure fallback. Selected operations, including table summaries, image captions, session summaries, and standalone upload-count tool selection, prefer Ollama with Azure fallback. |
+| Model routing | Azure OpenAI supplies embeddings and handles core query LLM stages. Eligible specialist stages use Gemini with Azure fallback. Selected operations, including retrieval intent, table summaries, image captions, session summaries, and standalone upload-count tool selection, use Gemini in `ENV=PROD` and Ollama otherwise, with Azure fallback. |
 | Request execution | The API runs synchronous query work in a thread pool and awaits completion. Upload processing also uses thread-pool calls and completes within the upload request. Ready-turn summarization is a FastAPI background task. |
 | Startup and shutdown | Startup exports graph diagrams and attempts to initialize query-history storage and the market SQL engine. Failed warmup is logged and those components can initialize lazily. Shutdown flushes traces. |
 | Observability | Request IDs correlate application logs and trace observations. Logs go to the console and `backend/app/logs/application.log`. Langfuse supports prompt retrieval, stage observations, and evaluation score publication. LLM attempt metadata is collected and persisted for query and ingestion operations. |

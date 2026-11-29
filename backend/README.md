@@ -16,7 +16,7 @@ MarketLens is a market and competitive intelligence API for researching markets,
 | Persistence | PostgreSQL, pgvector, SQLAlchemy, psycopg2, and asyncpg |
 | Ingestion | LlamaParse, PyMuPDF, semantic text chunking, table summaries, and image captions |
 | Retrieval and orchestration | LlamaIndex ReAct, semantic and BM25 search, reciprocal rank fusion, read-only market SQL, and conditional LangGraph specialist workflows |
-| Models | Azure OpenAI for core query stages and embeddings, Gemini for eligible specialist stages, and Ollama for selected text and vision calls |
+| Models | Azure OpenAI for core query stages and embeddings, Gemini for eligible specialist stages, and environment-based routing for selected text and vision calls |
 | External integrations | Auth0 for identity, Tavily MCP for public research, Langfuse for managed prompts and observability, and SMTP for reviewer notifications |
 | Testing | Python `unittest`, FastAPI `TestClient`, and coverage.py |
 
@@ -52,6 +52,7 @@ Structured market retrieval requires four existing tables with compatible column
 Create `backend/.env` and replace the placeholders with your own values. The file is ignored by Git.
 
 ```dotenv
+ENV=DEV
 DATABASE_URL=postgresql://marketlens:replace-me@localhost:5432/marketlens
 
 AZURE_OPENAI_API_KEY=replace-me
@@ -70,6 +71,8 @@ LLAMA_CLOUD_API_KEY=replace-me
 AUTH_ENABLED=false
 LANGGRAPH_RENDER_DIAGRAMS=false
 ```
+
+For production, set `ENV=PROD` in the deployed backend environment or its `backend/.env` file. Configure `GEMINI_API_KEY` and `GEMINI_MODEL_NAME` to enable Gemini. Selected tasks use Gemini for retrieval intent, standalone upload counts, conversation summaries, table summaries, and image captions. Azure OpenAI handles fallback on API errors, empty responses, missing Gemini configuration, or during the Gemini HTTP 503 cooldown.
 
 Azure generation and embedding configuration is validated at import. Set `EMBEDDING_DIMENSION` to the output size of your embedding deployment and keep it consistent with the pgvector table. Langfuse prompt lookup and trace emission are separate. Even with tracing disabled, live query scope classification and synthesis need managed prompts. Publish the chat prompts with the `production` label and the variable layouts in the [prompt reference](project_documents/llm_prompt_reference.md). Set the LlamaParse key before testing uploads.
 
@@ -116,8 +119,9 @@ Use `POST /upload` with multipart field `file` to ingest a document. Use the ret
 | `AUTH0_ALGORITHMS`, `AUTH0_CUSTOM_NAMESPACE` | JWT algorithm allowlist and custom role namespace. Defaults are `RS256` and `https://stateful-agent.com`. |
 | `FRONTEND_ORIGINS` | Comma-separated CORS origins. Defaults to `http://localhost:5173,http://127.0.0.1:5173`. |
 | `TAVILY_API_KEY`, `TAVILY_MCP_URL` | Enable public-source search and extraction when requested by the workflow. The MCP URL defaults to `https://mcp.tavily.com/mcp/`. |
-| `GEMINI_API_KEY`, `GEMINI_MODEL_NAME`, `GEMINI_BASE_URL` | Optional specialist model route. Azure handles fallback. |
-| `OLLAMA_BASE_URL`, `OLLAMA_API_KEY`, `OLLAMA_MODEL_NAME`, `OLLAMA_VISION_MODEL_NAME` | Selected text and vision inference. Defaults to `http://localhost:11434/v1`, `ollama`, `llama3.2`, and `llama3.2-vision`. Azure handles fallback for supported calls. |
+| `ENV` | Defaults to `DEV`. `PROD` selects Gemini for eligible text and vision calls. All other values select Ollama for those calls. Azure OpenAI handles fallback. |
+| `GEMINI_API_KEY`, `GEMINI_MODEL_NAME`, `GEMINI_BASE_URL` | Configure eligible specialist calls in every environment and selected text and vision calls in `PROD`. The base URL defaults to `https://generativelanguage.googleapis.com/v1beta/openai/`. |
+| `OLLAMA_BASE_URL`, `OLLAMA_API_KEY`, `OLLAMA_MODEL_NAME`, `OLLAMA_VISION_MODEL_NAME` | Selected text and vision inference outside `PROD`. Defaults to `http://localhost:11434/v1`, `ollama`, `llama3.2`, and `llama3.2-vision`. Azure handles fallback for supported calls. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `APPLICATION_EMAIL`, `SUPPORT_EMAIL` | Configure handoff delivery, sender, and reviewer address. The default port is 587. |
 | `LANGFUSE_ENABLED`, `LANGGRAPH_RENDER_DIAGRAMS` | Enable tracing or startup diagram export. Tracing defaults to off and diagram export defaults to on. |
 

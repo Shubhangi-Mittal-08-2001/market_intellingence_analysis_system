@@ -93,7 +93,7 @@ Provider requests can include content needed for the task, such as uploaded file
 ### Setup order
 
 1. Set up the backend with Python 3.13+, uv, PostgreSQL, pgvector, Azure OpenAI chat and embedding deployments, and Langfuse production prompts. Supply the LlamaParse key for uploads and load compatible market data for structured queries.
-2. Configure the enabled integrations. Browser sign-in requires Auth0 configuration in both applications. Tavily supports public research, Gemini and Ollama provide alternate model routes, and SMTP enables review notifications.
+2. Configure the enabled integrations. Browser sign-in requires Auth0 configuration in both applications. Tavily supports public research and SMTP enables review notifications. Selected text and vision tasks use Gemini in `ENV=PROD` and Ollama otherwise, with Azure OpenAI fallback.
 3. Start the FastAPI application and check `GET /health`. Start the frontend with Node.js, npm, and the configured Vite environment. The health response confirms API responsiveness. A session or query request exercises additional dependencies.
 4. Sign in as a researcher, upload a small supported file, ask a question against it, inspect the citations, and reopen the conversation. To exercise review, use an administrator account and an available handoff, open its stored draft and evidence, submit labels, and check calibration.
 
